@@ -1,0 +1,43 @@
+# UX Rationale Log
+
+Records why the dashboard looks and behaves the way it does. This is the
+companion to `docs/adr/`, split by audience:
+
+- `docs/adr/` covers architecture and stack decisions that are expensive to
+  reverse.
+- `docs/ux/` covers visual, interaction, and content decisions that are
+  empirical and cheap to reverse.
+
+## What belongs here
+
+- Layout and density choices (how a leaderboard compresses on small screens).
+- Interaction patterns (hover, click, keyboard, the shared time cursor).
+- State presentation (pre-race, live, finished, DNF, empty, loading, error).
+- Data encoding (status colors, pace and delta display, units).
+- Content and labeling.
+
+## What does not belong here
+
+Foundational decisions that are expensive to reverse go in ADRs: design tokens,
+component library, accessibility baseline, interaction model, i18n.
+
+## Naming and status
+
+- Files are numbered: `NNNN-short-title.md`.
+- Status: `proposed`, `accepted`, `superseded by NNNN`, `deprecated`.
+- Apps change fast. Revise or supersede freely; this log is not immutable like
+  accepted ADRs.
+
+## Index
+
+| ID   | Title                                   | Scope       | Status   |
+|------|-----------------------------------------|-------------|----------|
+| 0001 | Leaderboard density and responsive mode | visual      | proposed |
+| 0002 | Shared time cursor interaction          | interaction | proposed |
+| 0003 | Race states: pre, live, finished, DNF   | content     | proposed |
+| 0004 | Status color and data encoding          | visual      | proposed |
+| 0005 | Live vs archived presentation           | interaction | proposed |
+
+## Template
+
+Copy `template.md` to `NNNN-short-title.md` to start a new entry.
