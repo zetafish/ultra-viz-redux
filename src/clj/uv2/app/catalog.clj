@@ -50,4 +50,4 @@
     :event/end #inst "2026-05-10T12:00+02:00"}])
 
 (defn list-events []
-  events)
+  (reverse (sort-by :event/start events)))
