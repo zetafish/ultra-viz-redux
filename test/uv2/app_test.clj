@@ -18,10 +18,12 @@
 
 (deftest events-endpoint
   (let [resp (http/handler {:request-method :get :uri "/api/events"})
-        body (body resp)]
+        body (body resp)
+        ids (mapv :event/id body)]
     (is (= 200 (:status resp)))
-    (is (pos? (count body)))
-    (is (= "event/sittard-2022" (:event/id (first body))))))
+    (is (= 5 (count body)))
+    (is (= "event/sittard-2026" (first ids)))
+    (is (= "event/sittard-2022" (last ids)))))
 
 (deftest config-reads
   (is (pos-int? (get-in (config/read-config) [:server :port]))))

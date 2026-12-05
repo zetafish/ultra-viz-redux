@@ -1,12 +1,18 @@
 (ns uv2.core
   (:require [reagent.dom :as rdom]
             [re-frame.core :as rf]
+            [reitit.frontend :as rtf]
+            [reitit.frontend.easy :as rfe]
+            [uv2.routes :as routes]
             [uv2.views :as views]))
 
 (def ^:private api-base
   (if (= "9631" (.-port js/window.location))
     "http://localhost:3999"
     ""))
+
+(defonce router
+  (rtf/router routes/routes))
 
 (defn- load-events! []
   (-> (js/fetch (str api-base "/api/events")
@@ -21,8 +27,18 @@
       (.catch (fn [err]
                 (rf/dispatch [::events-failed (str err)])))))
 
+(defn- on-navigate [match]
+  (rf/dispatch [::navigated match]))
+
 (rf/reg-event-db ::initialize
   (fn [_ _] {:ready? true :loading? true}))
+
+(rf/reg-event-db ::navigated
+  (fn [db [_ match]]
+    (assoc db :route
+           (when match
+             {:name (get-in match [:data :name])
+              :params (:path-params match)}))))
 
 (rf/reg-event-fx ::load-events
   (fn [_ _]
@@ -41,6 +57,7 @@
 (rf/reg-sub ::events (fn [db _] (:events db)))
 (rf/reg-sub ::loading? (fn [db _] (:loading? db)))
 (rf/reg-sub ::error (fn [db _] (:error db)))
+(rf/reg-sub ::route (fn [db _] (:route db)))
 
 (defn ^:dev/after-load mount-root []
   (rdom/render [views/root] (.getElementById js/document "app")))
@@ -48,4 +65,5 @@
 (defn init []
   (rf/dispatch-sync [::initialize])
   (rf/dispatch [::load-events])
+  (rfe/start! router on-navigate {:use-fragment true})
   (mount-root))
