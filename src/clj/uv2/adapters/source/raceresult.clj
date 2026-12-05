@@ -1,0 +1,353 @@
+(ns uv2.adapters.source.raceresult
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
+            [jsonista.core :as json]
+            [org.httpkit.client :as http]
+            [uv2.ports.source :as source]))
+
+(def ^:private user-agent "ultra-viz")
+(def ^:private default-host "my.raceresult.com")
+(def ^:private mapper json/keyword-keys-object-mapper)
+(def ^:private request-timeout-ms 30000)
+(def ^:private event-timeout-ms 15000)
+(def ^:private detail-concurrency 8)
+
+(def ^:private headers
+  {"User-Agent" user-agent
+   "Accept" "application/json"})
+
+(defn- encode [s]
+  (java.net.URLEncoder/encode (str s) "UTF-8"))
+
+(defn- query [params]
+  (->> params
+       (remove (comp nil? val))
+       (map (fn [[k v]] (str (name k) "=" (encode v))))
+       (str/join "&")))
+
+(defn- http-json [url]
+  (let [{:keys [status body error]} @(http/get url {:headers headers
+                                                    :timeout request-timeout-ms})]
+    (cond
+      error
+      (throw (ex-info (str "raceresult request failed: " url)
+                      {:url url :error error}))
+
+      (>= status 400)
+      (throw (ex-info (str "raceresult request failed: " url " (" status ")")
+                      {:url url :status status :body body}))
+
+      :else
+      {:status status
+       :json (when (and body (not (str/blank? body)))
+               (json/read-value body mapper))})))
+
+(defn- config-url [cfg]
+  (str "https://" (or (:host cfg) default-host)
+       "/" (:event-id cfg)
+       "/" (or (:page cfg)
+               (throw (ex-info "raceresult source needs :page" {:config cfg})))
+       "/config?"
+       (query {:lang (or (:lang cfg) "en")
+               :sanitize "true"})))
+
+(defn- fetch-config [cfg]
+  (let [{:keys [json]} (http-json (config-url cfg))]
+    (when-not (:server json)
+      (throw (ex-info "raceresult config has no server"
+                      {:config cfg :response json})))
+    json))
+
+(defn- select-list [cfg config]
+  (let [lists (get-in config [:TabConfig :Lists])
+        wanted (:list cfg)
+        match #(when (or (= wanted (:Name %)) (= wanted (:ID %))) %)
+        picked (if wanted
+                 (or (some match lists)
+                     (throw (ex-info "raceresult list not found"
+                                     {:wanted wanted
+                                      :available (mapv :Name lists)})))
+                 (first lists))]
+    (or picked
+        (throw (ex-info "raceresult config has no lists" {:config config})))))
+
+(defn- api-page [cfg config]
+  (or (:page cfg) (get-in config [:Tab :URLName])))
+
+(defn- list-url [cfg base config list mid]
+  (let [page (api-page cfg config)]
+    (str base "/" (:event-id cfg) "/" page "/list?"
+         (query {:key (or (:key cfg) (:key config))
+                 :listname (:Name list)
+                 :page page
+                 :contest (or (:contest cfg) (:Contest list) "0")
+                 :r "all"
+                 :l "0"
+                 :openedGroups "{}"
+                 :term ""
+                 :selectorResult ""
+                 :f ""
+                 :mid mid}))))
+
+(defn- view-url [cfg base list pid]
+  (let [details (:Details list)]
+    (when-not details
+      (throw (ex-info "raceresult list has no :Details tab"
+                      {:list (:Name list)})))
+    (str base "/" (:event-id cfg) "/" details "/view?"
+         (query {:lang (or (:lang cfg) "en")
+                 :mid "0"
+                 :pid pid
+                 :contest (or (:contest cfg) (:Contest list))
+                 :embedded "1"}))))
+
+(defn- rows [list-response]
+  (let [data (:data list-response)]
+    (if (map? data)
+      (mapcat val data)
+      data)))
+
+(defn- id-index [list-response]
+  (first (keep-indexed (fn [i field] (when (= "ID" field) i))
+                       (:DataFields list-response))))
+
+(defn- participant-ids [list-response]
+  (when-let [i (id-index list-response)]
+    (->> (rows list-response)
+         (keep #(nth % i nil))
+         distinct)))
+
+(defn- map-bounded [f n coll]
+  (let [pool (java.util.concurrent.Executors/newFixedThreadPool (int n))]
+    (try
+      (->> coll
+           (mapv (fn [x]
+                   (.submit pool
+                            ^java.util.concurrent.Callable
+                            (fn [] (f x)))))
+           (mapv (fn [^java.util.concurrent.Future task] (.get task))))
+      (finally
+        (.shutdownNow pool)))))
+
+(defn- first-event [stream]
+  (with-open [rdr (io/reader stream)]
+    (let [line (future
+                 (try
+                   (loop []
+                     (when-let [l (.readLine rdr)]
+                       (if (str/starts-with? l "data:")
+                         l
+                         (recur))))
+                   (catch java.io.IOException _ nil)))]
+      (when-let [l (deref line event-timeout-ms nil)]
+        (json/read-value (str/trim (subs l 5)) mapper)))))
+
+(defn- fetch-view [url]
+  (let [{:keys [status body error]}
+        @(http/get url {:as :stream
+                        :timeout request-timeout-ms
+                        :headers (assoc headers "Accept" "text/event-stream")})]
+    (cond
+      error
+      (throw (ex-info (str "raceresult view failed: " url)
+                      {:url url :error error}))
+
+      (>= status 400)
+      (throw (ex-info (str "raceresult view failed: " url " (" status ")")
+                      {:url url :status status}))
+
+      :else
+      (first-event body))))
+
+(defn fetch
+  "Current raceresult state for the event in cfg, as a JSON string, or nil
+  when the list is unchanged since the previous fetch.
+
+  cfg keys: :event-id, :page (tab URL name), optional :list (name or ID,
+  defaults to the first list), :contest, :lang, :host, :server, :key."
+  [cfg previous]
+  (let [prev (try
+               (when previous (json/read-value previous mapper))
+               (catch Exception _ nil))
+        config (or (:config prev) (fetch-config cfg))
+        started-at (or (:started-at prev)
+                       (when-let [t (:Time config)]
+                         (- (System/currentTimeMillis) (* 1000 (long t)))))
+        base (str "https://" (or (:server cfg) (:server config)))
+        list (select-list cfg config)
+        {:keys [status json]}
+        (http-json (list-url cfg base config list (or (:mid prev) (:MID prev))))]
+    (when-not (or (= status 304) (= 304 (:status json)))
+      (let [details (map-bounded (fn [pid]
+                                   (fetch-view (view-url cfg base list pid)))
+                                 detail-concurrency
+                                 (participant-ids json))]
+        (json/write-value-as-string
+         {:mid (or (:mid json) (:MID json))
+          :interval (or (:LiveUpdateInterval json) 10)
+          :event-over (boolean (:EventOver config))
+          :started-at started-at
+          :config config
+          :list json
+          :details (vec details)})))))
+
+(defn- field-index [fields pred]
+  (first (keep-indexed (fn [i field] (when (pred (str field)) i)) fields)))
+
+(defn- cell [row i]
+  (when (and i (< i (count row))) (nth row i)))
+
+(defn- text [v]
+  (some-> v str str/trim not-empty))
+
+(defn- ->long [v]
+  (cond
+    (number? v) (long v)
+    (string? v) (try (Long/parseLong (str/trim v))
+                     (catch Exception _ nil))
+    :else nil))
+
+(defn- duration-seconds [v]
+  (when-let [s (text v)]
+    (when (re-matches #"\d+(?::\d{1,2}){1,2}" s)
+      (reduce (fn [acc part] (+ (* acc 60) (Long/parseLong part)))
+              0
+              (str/split s #":")))))
+
+(defn- sex-kw [v]
+  (case (some-> v text str/upper-case)
+    "M" :m
+    "F" :f
+    "X" :x
+    nil))
+
+(defn- runner-sex [fields row]
+  (or (sex-kw (cell row (field-index fields #(= "GenderMF" %))))
+      (some (fn [i]
+              (when (str/includes? (str (nth fields i)) "[SEX]")
+                (sex-kw (cell row i))))
+            (range (count fields)))))
+
+(defn- runner-age [fields row]
+  (let [v (cell row (field-index fields #(= "AGE" %)))
+        n (try (long (if (number? v) v (Long/parseLong (str/trim (str v)))))
+               (catch Exception _ nil))]
+    (when (and n (<= 12 n 120)) n)))
+
+(defn- country-code [v]
+  (or (some->> v str (re-find #"flags/([A-Za-z]{2,3})\.") second str/upper-case)
+      (let [t (text v)]
+        (when (and t (re-matches #"[A-Za-z]{2,3}" t))
+          (str/upper-case t)))))
+
+(defn- runner-country [fields row]
+  (country-code (cell row (field-index fields
+                                       #(re-matches #"(NATION|COUNTRY)\.(FLAG|CODE)" %)))))
+
+(defn- ->runner [fields row]
+  (let [id (text (cell row (field-index fields #(= "ID" %))))
+        bib (text (cell row (field-index fields #(= "BIB" %))))
+        name (text (cell row (field-index fields
+                                          #(contains? #{"DisplayName" "FLNAME" "Name"} %))))
+        sex (runner-sex fields row)
+        age (runner-age fields row)
+        country (runner-country fields row)]
+    (when (and id bib)
+      (cond-> {:runner/id id
+               :runner/name (or name "")
+               :runner/bib bib}
+        sex (assoc :runner/sex sex)
+        age (assoc :runner/age age)
+        country (assoc :runner/country country)))))
+
+(defn- lap-duration-expr? [field]
+  (let [e (str field)]
+    (or (str/includes? e "Hour{n}")
+        (str/starts-with? e "choose([{n}]")
+        (and (str/includes? e "TimeXXX")
+             (not (str/includes? e "Time1XXX"))))))
+
+(defn- detail-passings [started-at point-id detail]
+  (when-let [pid (some-> (get-in detail [:Data :PID]) str)]
+    (mapcat
+     (fn [[_ list]]
+       (let [fields (:DataFields list)
+             lap-i (field-index fields #(= "{n}" %))
+             dur-i (field-index fields lap-duration-expr?)
+             cum-i (field-index fields #(str/includes? % "Time1XXX"))
+             laps (when lap-i
+                    (->> (:Data list)
+                         (keep (fn [row]
+                                 (let [n (->long (cell row lap-i))
+                                       dur (duration-seconds (cell row dur-i))
+                                       cum (duration-seconds (cell row cum-i))]
+                                   (when (and (pos-int? n) dur)
+                                     {:n n :dur dur :cum cum}))))
+                         (sort-by :n)))]
+         (when (seq laps)
+           (loop [laps laps
+                  elapsed 0
+                  acc []]
+             (if-let [{:keys [n dur cum]} (first laps)]
+               (let [e (or cum (+ elapsed dur))]
+                 (recur (rest laps)
+                        e
+                        (conj acc {:passing/point-id point-id
+                                   :passing/runner-id pid
+                                   :passing/n n
+                                   :passing/at (java.time.Instant/ofEpochMilli
+                                                (+ started-at (* 1000 e)))
+                                   :passing/elapsed-s e
+                                   :passing/laps-s dur})))
+               acc)))))
+     (get-in detail [:Data :Data :Lists]))))
+
+(defn- dedupe-passings [passings]
+  (->> passings
+       (reduce (fn [acc p]
+                 (assoc acc [(:passing/runner-id p) (:passing/n p)] p))
+               {})
+       vals
+       vec))
+
+(defn- race-start-ms [{:keys [started-at config]}]
+  (or started-at
+      (when-let [t (:Time config)]
+        (- (System/currentTimeMillis) (* 1000 (long t))))
+      0))
+
+(defn parse [_cfg raw]
+  (let [m (try (json/read-value raw mapper) (catch Exception _ nil))
+        list (:list m)
+        fields (:DataFields list)
+        started-at (race-start-ms m)
+        runners (->> (rows list)
+                     (keep #(->runner fields %))
+                     (reduce (fn [acc r] (assoc acc (:runner/id r) r)) {})
+                     vals
+                     vec)
+        passings (->> (:details m)
+                      (mapcat #(detail-passings started-at "loop" %))
+                      dedupe-passings)]
+    {:runners runners
+     :passings passings}))
+
+(defrecord RaceResultSource [cfg]
+  source/Source
+  (fetch [_ previous] (fetch cfg previous))
+  (parse [_ raw] (parse cfg raw)))
+
+(comment
+  (def legends-byu-2026 (fetch {:event-id 387219 :page "live"} nil))
+  (def sittard-2024 (fetch {:event-id 272873 :page "results"} nil))
+  (def sittard-2025 (fetch {:event-id 336870 :page "results"} nil))
+  (def sittard-2026 (fetch {:event-id 383470 :page "results"} nil))
+
+  (def d (parse nil sittard-2024))
+
+  (spit "x.json" (json/write-value-as-string d
+                                             (json/object-mapper {:pretty true})))
+
+  (count (:passings d))
+  (count (:runners d)))
+

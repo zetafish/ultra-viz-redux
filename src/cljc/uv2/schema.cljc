@@ -1,0 +1,74 @@
+(ns uv2.schema
+  (:require [malli.core :as m]))
+
+(def service-name "uv2")
+
+(def Id [:string {:min 1}])
+(def Bib [:string {:min 1}])
+(def Seconds nat-int?)
+(def Metres nat-int?)
+(def Instant inst?)
+(def Tz [:string {:min 1}])
+
+(def Point
+  [:map
+   [:point/id Id]
+   [:point/at-m Metres] ; from the start of the course
+   [:point/name {:optional true} :string]
+   [:point/cutoff-s {:optional true} Seconds]])
+
+(def Runner
+  "Runner in the context of an event."
+  [:map
+   [:runner/id Id]
+   [:runner/name :string]
+   [:runner/bib Bib]
+   [:runner/sex {:optional true} [:enum :m :f :x]]
+   [:runner/age {:optional true} [:int {:min 12 :max 120}]]
+   [:runner/country {:optional true} :string]])
+
+(def Passing
+  "Crossed a point, the n-th time, at some time. Sources give different parts:
+  at least n or one time. lap-s alone needs n, to know which start it's from"
+  [:map
+   [:passing/point-id Id]
+   [:passing/runner-id Id]
+   [:passing/n pos-int?] ; the n-th time accross this point
+   [:passing/at Instant]
+   [:passing/elapsed-s Seconds] ; since the start
+   [:passing/laps-s Seconds] ; since the start this lap belongs to
+   ])
+
+(def Source
+  [:multi {:dispatch :source/type}
+   [:raceresult [:map
+                 [:source/id Id]
+                 [:source/type :keyword]
+                 [:event-id :int]
+                 [:page :string]]]])
+
+(def Rules
+  [:multi {:dispatch :rules/format}
+   [:timed [:map
+            [:rules/format [:= :timed]]
+            [:rules/duration-h pos-int?]]]
+   [:distance [:map
+               [:rules/format [:= :distance]]
+               [:rules/limit]]]])
+
+(def Event
+  [:map
+   [:event/id Id]
+   [:event/name :string]
+   [:event/tz {:optional true} Tz]
+   [:event/rules Rules]
+   [:event/start Instant]
+   [:event/end {:optional true} Instant]
+   [:event/runners [:vector Runner]]
+   [:event/source Source]])
+
+(def Snapshot
+  "What a source hands over: everything it knows now."
+  [:map
+   [:runners [:vector Runner]]
+   [:passings [:vector Passing]]])

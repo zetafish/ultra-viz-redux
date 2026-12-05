@@ -9,13 +9,15 @@ Clients mirror race state locally, then time travel, filter, sort, and inspect
 charts without further round-trips.
 
 Stack: Clojure backend, ClojureScript SPA, shared `.cljc`. The repository
-currently contains only documentation (`docs/adr`, `docs/ux`); code is not yet
-scaffolded.
+currently contains only documentation (`docs/adr`, `docs/ux`, `docs/sources`);
+code is not yet scaffolded.
 
 ## Read first
 
 1. `docs/adr/README.md` and every accepted ADR in `docs/adr/`.
 2. `docs/ux/README.md` and the UX entries in `docs/ux/`.
+3. The relevant file in `docs/sources/` before integrating an external data
+   source.
 
 These are the source of truth for architecture. Do not contradict an accepted
 ADR without superseding it.
@@ -54,6 +56,7 @@ src/cljs/     frontend (ClojureScript)
 src/cljc/     shared, pure only (no I/O)
 docs/adr/     architecture decisions
 docs/ux/      UX rationale log
+docs/sources/ external data source notes, one file per source
 ```
 
 ## Commands
@@ -70,10 +73,10 @@ Underlying commands:
   `bb release`).
 - `clj -P` — resolve/download dependencies.
 - `clj -M:test` — run backend tests.
-- `clj -M:run` — start the backend on `PORT` (default 3000).
+- `clj -M:run` — start the backend on `PORT` (default 3999).
 - `clj -T:build uber` — build the backend uberjar.
 - `docker compose up -d` — start the full stack: backend (host port `APP_PORT`,
-  default 3000), frontend (host port `FRONTEND_PORT`, default 9631),
+  default 3999), frontend (host port `FRONTEND_PORT`, default 9631),
   PostgreSQL (db `uv2`, user `uv2`, password `uv2`, port 5432), and Adminer
   (port 8080).
 - `docker compose build app` — rebuild the backend image.
@@ -122,6 +125,10 @@ Accessibility:
 - Never edit the substance of an `accepted` ADR. Supersede it with a new ADR and
   update the index table in `docs/adr/README.md`.
 - Update the relevant README index whenever you add an ADR or UX entry.
+- External data source: record what you find (endpoints, payload shapes, quirks,
+  normalization notes) in `docs/sources/`, one file per source named after it
+  (for example `docs/sources/raceresult.md`). These are references, not
+  decisions; keep architecture choices in an ADR.
 
 ## Avoid
 
@@ -130,3 +137,7 @@ Accessibility:
 - Putting I/O or environment-specific code in `.cljc`.
 - Sending full payloads for live updates instead of deltas.
 - Using WebSocket/Sente unless the SSE revisit trigger in ADR 0004 is met.
+
+## Forbidden
+
+- Do not look for other implementations outside the project folder

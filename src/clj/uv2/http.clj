@@ -1,18 +1,25 @@
 (ns uv2.http
-  (:require [org.httpkit.server :as http]
+  (:require [muuntaja.middleware :as muuntaja]
+            [org.httpkit.server :as http]
             [reitit.ring :as ring]
             [ring.middleware.content-type :refer [wrap-content-type]]
             [ring.middleware.resource :refer [wrap-resource]]
             [ring.util.response :as response]
-            [uv2.shared :as shared]))
+            [uv2.app.catalog :as catalog]
+            [uv2.schema :as schema]))
 
 (defn health [_]
-  (response/response {:status "ok" :service shared/service-name}))
+  (response/response {:status "ok" :service schema/service-name}))
+
+(defn events [_]
+  (response/response (catalog/list-events)))
 
 (def handler
   (-> (ring/ring-handler
        (ring/router
-        [["/api/health" {:get health}]]))
+        [["/api/health" {:get health}]
+         ["/api/events" {:get events}]]))
+      (muuntaja/wrap-format)
       (wrap-resource "public")
       (wrap-content-type)))
 
