@@ -2,12 +2,12 @@ services:
   app:
     build: .
     environment:
-      PORT: "3000"
+      PORT: "3999"
       DATABASE_URL: jdbc:postgresql://db:5432/uv2
       DATABASE_USER: uv2
       DATABASE_PASSWORD: uv2
     ports:
-      - "${APP_PORT:-3000}:3000"
+      - "${APP_PORT:-3999}:3999"
     depends_on:
       db:
         condition: service_healthy
