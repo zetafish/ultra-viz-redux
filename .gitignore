@@ -1,0 +1,9 @@
+.cpcache/
+.shadow-cljs/
+.nrepl-port
+.metrics/
+target/
+node_modules/
+resources/public/js/
+.DS_Store
+*.swp

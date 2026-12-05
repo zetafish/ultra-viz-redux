@@ -1,0 +1,4 @@
+{:server {:port #long #or [#env PORT "3000"]}
+ :database {:url #or [#env DATABASE_URL "jdbc:postgresql://localhost:5432/uv2"]
+            :user #or [#env DATABASE_USER "uv2"]
+            :password #or [#env DATABASE_PASSWORD "uv2"]}}

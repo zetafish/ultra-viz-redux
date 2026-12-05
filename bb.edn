@@ -1,0 +1,18 @@
+{:tasks
+ {dev     {:doc "Run backend and frontend watch"
+           :requires ([babashka.process :as p])
+           :task (let [backend (p/start ["clj" "-M:run"])]
+                   (try
+                     (shell "npm run dev")
+                     (finally
+                       (p/destroy-tree backend))))}
+  test    {:doc "Run backend tests"
+           :task (shell "clj" "-M:test")}
+  release {:doc "Build uberjar and frontend release"
+           :depends [test]
+           :task (do (shell "clj" "-T:build" "uber")
+                     (shell "npm" "run" "release"))}
+  up      {:doc "Start the Docker stack"
+           :task (shell "docker" "compose" "up" "-d")}
+  down    {:doc "Stop local services"
+           :task (shell "docker" "compose" "down")}}}
