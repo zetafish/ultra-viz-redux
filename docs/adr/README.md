@@ -30,6 +30,12 @@ interaction model, i18n).
 | 0007 | UI components and data grid                       | frontend      | accepted |
 | 0008 | Charting library                                  | frontend      | accepted |
 | 0009 | Live state contract: event-log snapshot + resume  | cross-cutting | accepted |
+| 0010 | Backend HTTP stack                                | backend       | accepted |
+| 0011 | System composition and lifecycle                  | backend       | accepted |
+| 0012 | Persistence and migrations                        | backend       | accepted |
+| 0013 | Configuration                                     | backend       | accepted |
+| 0014 | Build and runtime tooling                         | both          | accepted |
+| 0015 | Task runner: babashka tasks                       | both          | accepted |
 
 ## Template
 
