@@ -36,6 +36,7 @@ interaction model, i18n).
 | 0013 | Configuration                                     | backend       | accepted |
 | 0014 | Build and runtime tooling                         | both          | accepted |
 | 0015 | Task runner: babashka tasks                       | both          | accepted |
+| 0016 | Frontend unit structure: component/model/view      | frontend      | accepted |
 
 ## Template
 

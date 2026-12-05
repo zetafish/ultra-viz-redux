@@ -107,6 +107,8 @@ Wire and state:
 - Use Transit-JSON over SSE, not MessagePack.
 
 Frontend:
+- Organize features as units: `model.cljc` (pure logic), `view.cljc` (pure
+  hiccup), `component.cljs` (Reagent + JS interop + re-frame wiring). ADR 0016.
 - Keep JS interop at the leaf. Define grid column definitions once and pass
   `getRowId`. Batch incoming deltas; never re-render per event.
 - Manage chart instances imperatively (create once, `setOption`, dispose on
@@ -141,6 +143,8 @@ Accessibility:
 - Putting I/O or environment-specific code in `.cljc`.
 - Sending full payloads for live updates instead of deltas.
 - Using WebSocket/Sente unless the SSE revisit trigger in ADR 0004 is met.
+- Defining the same namespace in more than one of `src/clj`, `src/cljs`,
+  `src/cljc` (enforced by `test/uv2/source_roots_test.clj`).
 
 ## Forbidden
 

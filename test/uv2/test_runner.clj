@@ -1,8 +1,25 @@
 (ns uv2.test-runner
   (:require [clojure.test :as t]
-            [uv2.app-test]))
+            [uv2.app-test]
+            [uv2.model.country-test]
+            [uv2.model.event-test]
+            [uv2.source-roots-test]
+            [uv2.units.home.model-test]
+            [uv2.units.home.view-test]
+            [uv2.units.race.model-test]
+            [uv2.units.race.view-test]))
+
+(def ^:private test-namespaces
+  '[uv2.app-test
+    uv2.model.country-test
+    uv2.model.event-test
+    uv2.source-roots-test
+    uv2.units.home.model-test
+    uv2.units.home.view-test
+    uv2.units.race.model-test
+    uv2.units.race.view-test])
 
 (defn -main [& _]
-  (let [{:keys [fail error]} (t/run-tests 'uv2.app-test)]
+  (let [{:keys [fail error]} (apply t/run-tests test-namespaces)]
     (when (pos? (+ fail error))
       (System/exit 1))))

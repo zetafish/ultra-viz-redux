@@ -4,7 +4,8 @@
             [reitit.frontend :as rtf]
             [reitit.frontend.easy :as rfe]
             [uv2.routes :as routes]
-            [uv2.views :as views]))
+            [uv2.units.home.component :as home]
+            [uv2.units.race.component :as race]))
 
 (def ^:private api-base
   (if (= "9631" (.-port js/window.location))
@@ -59,8 +60,15 @@
 (rf/reg-sub ::error (fn [db _] (:error db)))
 (rf/reg-sub ::route (fn [db _] (:route db)))
 
+(defn- root []
+  (let [route @(rf/subscribe [::route])]
+    [:main {:style {:padding "2rem" :max-width "48rem" :margin "0 auto"}}
+     (case (:name route)
+       :uv2.routes/race [race/page (get-in route [:params :event-id])]
+       [home/page])]))
+
 (defn ^:dev/after-load mount-root []
-  (rdom/render [views/root] (.getElementById js/document "app")))
+  (rdom/render [root] (.getElementById js/document "app")))
 
 (defn init []
   (rf/dispatch-sync [::initialize])
