@@ -23,8 +23,10 @@ ADR without superseding it.
 ## Decided stack
 
 Backend:
-- Clojure backend. Ring + Reitit intended; the backend HTTP stack ADR is
-  pending.
+- Clojure backend with Ring + Reitit on http-kit (ADR 0010).
+- donut.system for system lifecycle (ADR 0011).
+- PostgreSQL via next.jdbc + HoneySQL, Migratus migrations (ADR 0012).
+- Aero for configuration, loaded before donut.system (ADR 0013).
 - Malli for all boundary validation and coercion (ADR 0002).
 - Transit for internal FE/BE traffic; plain JSON at public edges (ADR 0001).
 - Server-Sent Events for the live feed (ADR 0004).
@@ -32,7 +34,7 @@ Backend:
   (ADR 0009).
 
 Frontend:
-- ClojureScript with shadow-cljs. Build tooling ADR is pending.
+- ClojureScript with shadow-cljs (ADR 0014).
 - Reagent + re-frame for the app shell and state (ADR 0005).
 - reitit for client-side routing (ADR 0006).
 - MUI + MUI X Data Grid as a renderer (ADR 0007).
@@ -56,10 +58,31 @@ docs/ux/      UX rationale log
 
 ## Commands
 
-Not yet available; the build is not scaffolded. When it is, record the real
-commands here. Expected tooling: `deps.edn` for backend and tests, `shadow-cljs`
-for frontend build, test, and release. Do not run commands that do not exist in
-the repo.
+- `bb dev` — start the backend and the shadow-cljs watch on the host.
+- `bb test` — run backend tests.
+- `bb release` — build the uberjar and the frontend release.
+- `bb up` / `bb down` — start/stop the Docker stack (backend, frontend,
+  PostgreSQL, Adminer).
+
+Underlying commands:
+
+- `npm install` — install frontend dependencies (needed for `bb dev` and
+  `bb release`).
+- `clj -P` — resolve/download dependencies.
+- `clj -M:test` — run backend tests.
+- `clj -M:run` — start the backend on `PORT` (default 3000).
+- `clj -T:build uber` — build the backend uberjar.
+- `docker compose up -d` — start the full stack: backend (host port `APP_PORT`,
+  default 3000), frontend (host port `FRONTEND_PORT`, default 9631),
+  PostgreSQL (db `uv2`, user `uv2`, password `uv2`, port 5432), and Adminer
+  (port 8080).
+- `docker compose build app` — rebuild the backend image.
+- `docker compose build frontend` — rebuild the frontend dev image.
+- `docker compose down` — stop local services; add `-v` to wipe the database.
+
+Frontend hot reload runs in Docker. Open http://localhost:9631/index.html.
+Port 9630 is the shadow-cljs websocket that drives hot reload and must stay
+mapped to 9630; the compiled client bakes that port in.
 
 ## Conventions
 
