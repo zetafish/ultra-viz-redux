@@ -1,6 +1,6 @@
 # 0005. Live vs archived presentation
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-03
 - Scope: interaction
 - Related ADRs: 0004 (SSE), 0009 (live state contract)

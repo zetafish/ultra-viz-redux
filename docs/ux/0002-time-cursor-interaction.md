@@ -1,6 +1,6 @@
 # 0002. Shared time cursor interaction
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-03
 - Scope: interaction
 - Related ADRs: 0005 (re-frame), 0008 (charts), 0009 (live state contract)

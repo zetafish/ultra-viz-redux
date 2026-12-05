@@ -1,6 +1,6 @@
 # 0004. Status color and data encoding
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-03
 - Scope: visual
 - Related ADRs: 0007 (MUI theming), 0008 (ECharts theme)

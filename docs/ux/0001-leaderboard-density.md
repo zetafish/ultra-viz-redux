@@ -1,6 +1,6 @@
 # 0001. Leaderboard density and responsive mode
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-03
 - Scope: visual
 - Related ADRs: 0007 (data grid)

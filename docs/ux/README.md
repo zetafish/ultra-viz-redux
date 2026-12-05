@@ -32,11 +32,11 @@ component library, accessibility baseline, interaction model, i18n.
 
 | ID   | Title                                   | Scope       | Status   |
 |------|-----------------------------------------|-------------|----------|
-| 0001 | Leaderboard density and responsive mode | visual      | proposed |
-| 0002 | Shared time cursor interaction          | interaction | proposed |
-| 0003 | Race states: pre, live, finished, DNF   | content     | proposed |
-| 0004 | Status color and data encoding          | visual      | proposed |
-| 0005 | Live vs archived presentation           | interaction | proposed |
+| 0001 | Leaderboard density and responsive mode | visual      | accepted |
+| 0002 | Shared time cursor interaction          | interaction | accepted |
+| 0003 | Race states: pre, live, finished, DNF   | content     | accepted |
+| 0004 | Status color and data encoding          | visual      | accepted |
+| 0005 | Live vs archived presentation           | interaction | accepted |
 
 ## Template
 

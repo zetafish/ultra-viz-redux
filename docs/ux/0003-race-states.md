@@ -1,6 +1,6 @@
 # 0003. Race states: pre, live, finished, DNF
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-03
 - Scope: content
 - Related ADRs: 0009 (live state contract)
