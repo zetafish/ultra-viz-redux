@@ -83,6 +83,10 @@ Underlying commands:
 - `docker compose build frontend` — rebuild the frontend dev image.
 - `docker compose down` — stop local services; add `-v` to wipe the database.
 
+The backend exposes an nREPL server for live editing: port `NREPL_PORT`
+(default `7889`), published to host loopback only. Connect your editor to
+`localhost:7889`; it is plain nREPL (no CIDER middleware).
+
 Frontend hot reload runs in Docker. Open http://localhost:9631/index.html.
 Port 9630 is the shadow-cljs websocket that drives hot reload and must stay
 mapped to 9630; the compiled client bakes that port in.

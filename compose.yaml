@@ -3,11 +3,14 @@ services:
     build: .
     environment:
       PORT: "3999"
+      NREPL_PORT: "7889"
+      NREPL_BIND: "0.0.0.0"
       DATABASE_URL: jdbc:postgresql://db:5432/uv2
       DATABASE_USER: uv2
       DATABASE_PASSWORD: uv2
     ports:
       - "${APP_PORT:-3999}:3999"
+      - "127.0.0.1:${NREPL_PORT:-7889}:7889"
     depends_on:
       db:
         condition: service_healthy

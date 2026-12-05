@@ -11,7 +11,8 @@
         metosin/malli {:mvn/version "0.16.4"}
         metosin/jsonista {:mvn/version "0.3.13"}
         metosin/muuntaja {:mvn/version "0.6.11"}
-        com.cognitect/transit-clj {:mvn/version "1.0.333"}}
+        com.cognitect/transit-clj {:mvn/version "1.0.333"}
+        nrepl/nrepl {:mvn/version "1.7.0"}}
  :aliases
  {:run {:main-opts ["-m" "uv2.main"]}
   :test {:extra-paths ["test"]

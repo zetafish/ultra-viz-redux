@@ -14,6 +14,18 @@
 (defn events [_]
   (response/response (catalog/list-events)))
 
+(def ^:private cors-headers
+  {"Access-Control-Allow-Origin" "*"
+   "Access-Control-Allow-Methods" "GET, OPTIONS"
+   "Access-Control-Allow-Headers" "Content-Type, Accept"})
+
+(defn- wrap-cors [handler]
+  (fn [req]
+    (let [resp (if (= :options (:request-method req))
+                 (response/response "")
+                 (handler req))]
+      (reduce-kv response/header resp cors-headers))))
+
 (def handler
   (-> (ring/ring-handler
        (ring/router
@@ -21,10 +33,11 @@
          ["/api/events" {:get events}]]))
       (muuntaja/wrap-format)
       (wrap-resource "public")
-      (wrap-content-type)))
+      (wrap-content-type)
+      (wrap-cors)))
 
 (defn start-server [{:keys [port]}]
-  (http/run-server handler {:port port :join? false :legacy-return-value? false}))
+  (http/run-server #(handler %) {:port port :join? false :legacy-return-value? false}))
 
 (defn stop-server [server]
   (http/server-stop! server))

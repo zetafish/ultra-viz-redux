@@ -1,4 +1,6 @@
 {:server {:port #long #or [#env PORT "3999"]}
+ :nrepl {:port #long #or [#env NREPL_PORT "7889"]
+         :bind #or [#env NREPL_BIND "127.0.0.1"]}
  :database {:url #or [#env DATABASE_URL "jdbc:postgresql://localhost:5432/uv2"]
             :user #or [#env DATABASE_USER "uv2"]
             :password #or [#env DATABASE_PASSWORD "uv2"]}}

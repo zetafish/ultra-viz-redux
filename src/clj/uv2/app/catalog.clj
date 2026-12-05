@@ -43,7 +43,7 @@
     :event/source {:source/type :event/raceresult :source/event-id 383470 :source/page "result"}
     :event/tz "Europe/Amsterdam"
     :event/rules rules-24h
-    :event/name "24hrs Sittard"
+    :event/name "24hrs Sittard 2026"
     :event/city "Sittard"
     :event/country "NED"
     :event/start #inst "2026-05-09T12:00+02:00"
