@@ -2,7 +2,7 @@
 
 (def ^:private cell
   {:padding "0.35rem 0.6rem"
-   :border-bottom "1px solid #e5e5e5"
+   :border-bottom "1px solid var(--border)"
    :text-align "left"})
 
 (def ^:private columns
@@ -12,9 +12,9 @@
 (def ^:private action-button-style
   {:margin-right "0.35rem"
    :padding "0.2rem 0.5rem"
-   :border "1px solid #bbb"
+   :border "1px solid var(--border-input)"
    :border-radius "4px"
-   :background "white"
+   :background "var(--surface)"
    :font-size "0.8rem"
    :cursor "pointer"})
 
@@ -27,37 +27,39 @@
 
 (def ^:private input-style
   {:padding "0.35rem 0.5rem"
-   :border "1px solid #bbb"
+   :border "1px solid var(--border-input)"
    :border-radius "4px"
+   :background "var(--surface)"
+   :color "var(--text)"
    :font-size "0.95rem"})
 
 (defn- field [{:keys [field label type value error on-change placeholder step
                       disabled]}]
   [:div {:style {:display "flex" :flex-direction "column" :gap "0.25rem"}}
-   [:label {:for (name field) :style {:font-size "0.85rem" :color "#444"}} label]
+   [:label {:for (name field) :style {:font-size "0.85rem" :color "var(--label)"}} label]
    [:input (cond-> {:id (name field)
                     :name (name field)
                     :type (or type "text")
                     :value (or value "")
                     :placeholder placeholder
                     :style (cond-> input-style
-                             error (assoc :border-color "crimson")
-                             disabled (assoc :background "#f5f5f5" :color "#777"))
+                             error (assoc :border-color "var(--danger)")
+                             disabled (assoc :background "var(--disabled-bg)" :color "var(--disabled-fg)"))
                     :on-change (when on-change #(on-change field %))}
              error (assoc :aria-invalid "true")
              step (assoc :step step)
              disabled (assoc :disabled true :read-only true))]
    (when error
-     [:span {:style {:color "crimson" :font-size "0.8rem"}} error])])
+     [:span {:style {:color "var(--danger)" :font-size "0.8rem"}} error])])
 
 (defn- select-field [{:keys [field label value options on-change disabled]}]
   [:div {:style {:display "flex" :flex-direction "column" :gap "0.25rem"}}
-   [:label {:for (name field) :style {:font-size "0.85rem" :color "#444"}} label]
+   [:label {:for (name field) :style {:font-size "0.85rem" :color "var(--label)"}} label]
    [:select {:id (name field)
              :name (name field)
              :value (or value "")
              :style (cond-> input-style
-                      disabled (assoc :background "#f5f5f5" :color "#777"))
+                      disabled (assoc :background "var(--disabled-bg)" :color "var(--disabled-fg)"))
              :disabled disabled
              :on-change (when on-change #(on-change field %))}
     (for [[option option-label] options]
@@ -68,7 +70,7 @@
   (when (and message (not= :idle status))
     [:p {:role "status"
          :style {:margin "0" :font-size "0.9rem"
-                 :color (if (= :error status) "crimson" "#2e7d32")}}
+                 :color (if (= :error status) "var(--danger)" "var(--success)")}}
      message]))
 
 (defn- import-form [{:keys [import-url import on-url-change on-import]}]
@@ -76,7 +78,7 @@
     [:form {:on-submit on-import
             :aria-label "Import from raceresult"
             :style {:margin "0 0 1rem"}}
-     [:label {:for "import-url" :style {:font-size "0.85rem" :color "#444"}}
+     [:label {:for "import-url" :style {:font-size "0.85rem" :color "var(--label)"}}
       "Import from a raceresult URL"]
      [:div {:style {:display "flex" :gap "0.5rem" :margin-top "0.25rem"}}
       [:input {:id "import-url"
@@ -90,8 +92,8 @@
                 :style {:padding "0.35rem 0.9rem"
                         :border "none"
                         :border-radius "4px"
-                        :background (if loading? "#9e9e9e" "#1a0dab")
-                        :color "white"
+                        :background (if loading? "var(--button-loading)" "var(--link)")
+                        :color "var(--on-primary)"
                         :font-size "0.9rem"
                         :cursor (if loading? "default" "pointer")}}
        (if loading? "Importing..." "Import")]]
@@ -109,7 +111,7 @@
       (if editing?
         (str "Edit race" (when (:race-name edit) (str " · " (:race-name edit))))
         "Onboard a race")]
-     [:p {:style {:color "#555" :margin "0 0 1rem" :font-size "0.9rem"}}
+     [:p {:style {:color "var(--muted)" :margin "0 0 1rem" :font-size "0.9rem"}}
       (if editing?
         "Saving resets the race to onboarded and bumps its epoch; activate again to fetch the new source. Reset a race with live data before editing it."
         "Creates the race entry only. Activation is a separate step.")]
@@ -159,7 +161,7 @@
               :value (:source/contest form) :placeholder "1"
               :error (:source/contest errors) :on-change on-change})
       [:p {:style {:grid-column "1 / -1" :margin 0
-                   :color "#555" :font-size "0.85rem"}}
+                   :color "var(--muted)" :font-size "0.85rem"}}
        "Start is interpreted in the timezone above; an explicit offset such as "
        [:code "+02:00"] " is also accepted. For timed races the finish time is "
        "calculated from the start plus the duration."]
@@ -171,8 +173,8 @@
                  :style {:padding "0.45rem 1rem"
                          :border "none"
                          :border-radius "4px"
-                         :background (if submitting? "#9e9e9e" "#1a0dab")
-                         :color "white"
+                         :background (if submitting? "var(--button-loading)" "var(--link)")
+                         :color "var(--on-primary)"
                          :font-size "0.95rem"
                          :cursor (if submitting? "default" "pointer")}}
         (if editing?
@@ -191,7 +193,7 @@
     [:tr
      (for [column columns]
        ^{:key column}
-       [:th {:style (assoc cell :border-bottom "2px solid #ccc")} column])]]
+       [:th {:style (assoc cell :border-bottom "2px solid var(--border-strong)")} column])]]
    [:tbody
     (for [{:keys [id name date flag city source source-url race-status
                   activation-status state]} rows]
@@ -206,7 +208,7 @@
                :target "_blank"
                :rel "noopener noreferrer"
                :title source
-               :style {:color "#1a0dab"}}
+               :style {:color "var(--link)"}}
            source-url]
           source)]
        [:td {:style cell} race-status]
@@ -215,9 +217,9 @@
        (let [editable? (#{"onboarded" "archived"} state)]
          [:td {:style cell}
           (action-button "Edit" (when on-edit #(on-edit id))
-                          {:disabled (not editable?)
-                           :title (when-not editable?
-                                    "Reset this race before editing it.")})
+                         {:disabled (not editable?)
+                          :title (when-not editable?
+                                   "Reset this race before editing it.")})
           (action-button "Activate" (when on-activate #(on-activate id)) {})
           (action-button "Stop" (when on-stop #(on-stop id)) {})
           (action-button "Reset" (when on-reset #(on-reset id)) {})])])]])
@@ -228,7 +230,7 @@
    (onboarding-form data)
    (cond
      error
-     [:p {:style {:color "crimson"}} (str "Failed to load races: " error)]
+     [:p {:style {:color "var(--danger)"}} (str "Failed to load races: " error)]
 
      loading?
      [:p "Loading races..."]

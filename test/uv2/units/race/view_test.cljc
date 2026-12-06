@@ -111,7 +111,7 @@
     (is (= :div (first strip)))
     (is (= ["300 1 0" "320 1 0" "280 1 0"]
            (mapv #(get-in % [1 :style :flex]) bars)))
-    (is (= ["#cddcf0" "#cddcf0" "#cddcf0"]
+    (is (= ["var(--lap-pace-1)" "var(--lap-pace-1)" "var(--lap-pace-1)"]
            (mapv #(get-in % [1 :style :background]) bars)))
     (is (= "Anna de Vries · Lap 1 · 5:00 · 5:00/km"
            (get-in (first bars) [1 :data-tip])))))
@@ -121,13 +121,13 @@
         row (second (nth tbody 1))
         strip (nth (nth (nth row 3) 2) 2)
         bars (drop 2 strip)]
-    (is (= ["#9fc0e2" "#6f9fd0" "#2a5d9c" "#143d75"]
+    (is (= ["var(--lap-pace-2)" "var(--lap-pace-3)" "var(--lap-pace-5)" "var(--lap-pace-6)"]
            (mapv #(get-in % [1 :style :background]) bars)))))
 
 (deftest standings-states-test
   (is (= [:p "Loading standings..."]
          (last (render {:standings {:loading? true}}))))
-  (is (= [:p {:style {:color "crimson"}} "Failed to load standings: boom"]
+  (is (= [:p {:style {:color "var(--danger)"}} "Failed to load standings: boom"]
          (last (render {:standings {:error "boom"}}))))
   (is (= [:p "No standings."]
          (last (render {:standings {:rows []}})))))

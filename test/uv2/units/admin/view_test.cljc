@@ -7,7 +7,7 @@
          (last (view/admin-view {:rows [] :loading? true :error nil})))))
 
 (deftest error-state-test
-  (is (= [:p {:style {:color "crimson"}} "Failed to load races: boom"]
+  (is (= [:p {:style {:color "var(--danger)"}} "Failed to load races: boom"]
          (last (view/admin-view {:rows [] :loading? false :error "boom"})))))
 
 (deftest empty-state-test

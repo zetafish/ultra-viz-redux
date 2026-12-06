@@ -5,18 +5,18 @@
                 :align-items "baseline"
                 :gap "0.75rem"
                 :padding "0.4rem 0"
-                :border-bottom "1px solid #e5e5e5"}}
+                :border-bottom "1px solid var(--border)"}}
    [:a {:href href
-        :style {:font-weight 600 :color "#1a0dab" :text-decoration "none"}}
+        :style {:font-weight 600 :color "var(--link)" :text-decoration "none"}}
     name]
-   [:span {:style {:color "#555" :flex 1}} flag " " city]
-   [:span {:style {:color "#777" :font-variant-numeric "tabular-nums"}} date]])
+   [:span {:style {:color "var(--muted)" :flex 1}} flag " " city]
+   [:span {:style {:color "var(--faint)" :font-variant-numeric "tabular-nums"}} date]])
 
 (defn home-view [{:keys [rows loading? error]}]
-  [:<> 
+  [:<>
    [:h1 "UV2"]
    (cond
-     error [:p {:style {:color "crimson"}} (str "Failed to load races: " error)]
+     error [:p {:style {:color "var(--danger)"}} (str "Failed to load races: " error)]
      loading? [:p "Loading races..."]
      (empty? rows) [:p "No races."]
      :else

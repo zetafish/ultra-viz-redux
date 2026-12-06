@@ -1,23 +1,23 @@
 (ns uv2.units.runner.view)
 
 (defn- header [{:keys [name flag race date]}]
-  [:<> 
+  [:<>
    [:h1 name]
    [:div {:style {:display "flex"
                   :flex-wrap "wrap"
                   :align-items "baseline"
                   :gap "0.75rem"
-                  :color "#555"}}
+                  :color "var(--muted)"}}
     [:span flag]
     [:span (str race " · " date)]]])
 
 (def ^:private stat-box
-  {:border "1px solid #e5e5e5"
+  {:border "1px solid var(--border)"
    :border-radius "6px"
    :padding "0.75rem"})
 
 (def ^:private stat-label
-  {:color "#666"
+  {:color "var(--muted)"
    :font-size "0.8rem"
    :text-transform "uppercase"})
 
@@ -40,9 +40,9 @@
      (with-meta (stat item) {:key (:label item)}))])
 
 (defn runner-view [{:keys [race-href page state]}]
-  [:<> 
+  [:<>
    [:a {:href race-href
-        :style {:color "#1a0dab" :text-decoration "none"}}
+        :style {:color "var(--link)" :text-decoration "none"}}
     "← Back to race"]
    (cond
      page (header page)

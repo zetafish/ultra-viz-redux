@@ -39,6 +39,7 @@ component library, accessibility baseline, interaction model, i18n.
 | 0005 | Live vs archived presentation           | interaction | accepted |
 | 0006 | Admin race onboarding and activation    | interaction | accepted |
 | 0007 | Pace view with lap-duration strip       | visual      | accepted |
+| 0008 | Theme switcher on the top right         | interaction | accepted |
 
 ## Template
 

@@ -8,24 +8,24 @@
                   :flex-wrap "wrap"
                   :align-items "baseline"
                   :gap "0.75rem"
-                  :color "#555"}}
+                  :color "var(--muted)"}}
     [:span date]
     [:span flag " " place]
     (when-let [url results-url]
       [:a {:href url
            :target "_blank"
            :rel "noopener noreferrer"
-           :style {:color "#1a0dab" :text-decoration "underline"}}
+           :style {:color "var(--link)" :text-decoration "underline"}}
        "Official results ↗"])]])
 
 (def ^:private cell
   {:padding "0.1rem 0.6rem"
-   :border-bottom "0px solid #e5e5e5"
+   :border-bottom "0px solid var(--border)"
    :text-align "left"})
 
 (def ^:private num-cell
   {:padding "0.35rem 0.6rem"
-   :border-bottom "1px solid #e5e5e5"
+   :border-bottom "1px solid var(--border)"
    :text-align "right"
    :font-variant-numeric "tabular-nums"})
 
@@ -49,18 +49,18 @@
          :aria-label name}
     (if href
       [:a {:href href
-           :style {:color "#1a0dab" :text-decoration "none"}}
+           :style {:color "var(--link)" :text-decoration "none"}}
        name]
       name)]))
 
 (defn- lap-color [pace-s-per-km]
   (cond
-    (< pace-s-per-km 330) "#cddcf0"
-    (< pace-s-per-km 360) "#9fc0e2"
-    (< pace-s-per-km 420) "#6f9fd0"
-    (< pace-s-per-km 540) "#4a7fb8"
-    (< pace-s-per-km 690) "#2a5d9c"
-    :else "#143d75"))
+    (< pace-s-per-km 330) "var(--lap-pace-1)"
+    (< pace-s-per-km 360) "var(--lap-pace-2)"
+    (< pace-s-per-km 420) "var(--lap-pace-3)"
+    (< pace-s-per-km 540) "var(--lap-pace-4)"
+    (< pace-s-per-km 690) "var(--lap-pace-5)"
+    :else "var(--lap-pace-6)"))
 
 (defn- axis-max-seconds [rows]
   (let [max-s (apply max 0 (map :time-seconds rows))
@@ -71,13 +71,13 @@
 (defn- timeline-head [axis]
   [:thead
    [:tr
-    [:th {:style (assoc cell :border-bottom "2px solid #ccc"
+    [:th {:style (assoc cell :border-bottom "2px solid var(--border-strong)"
                         :width "2.5rem")} ""]
-    [:th {:style (assoc cell :border-bottom "2px solid #ccc"
+    [:th {:style (assoc cell :border-bottom "2px solid var(--border-strong)"
                         :width "10rem")} ""]
     [:th {:aria-label "Lap timeline"
           :style {:padding 0
-                  :border-bottom "2px solid #ccc"
+                  :border-bottom "2px solid var(--border-strong)"
                   :font-weight "normal"}}
      [:div {:style {:position "relative"
                     :height "1.5rem"
@@ -88,7 +88,7 @@
                         :left (str (* 100.0 (/ t axis)) "%")
                         :transform (when (pos? t) "translateX(-50%)")
                         :font-size "0.8rem"
-                        :color "#555"
+                        :color "var(--muted)"
                         :font-variant-numeric "tabular-nums"}}
          (str (quot t 3600) "h")])]]]])
 
@@ -112,14 +112,14 @@
                                  :min-width "1px"
                                  :background (lap-color pace)}}]))
               lap-seconds))])
-    [:span {:style {:color "#888"}} "—"]))
+    [:span {:style {:color "var(--faint)"}} "—"]))
 
 (defn- table-head [columns]
   [:thead
    [:tr
     (for [{:keys [label num?]} columns]
       ^{:key label}
-      [:th {:style (assoc (if num? num-cell cell) :border-bottom "2px solid #ccc")} label])]])
+      [:th {:style (assoc (if num? num-cell cell) :border-bottom "2px solid var(--border-strong)")} label])]])
 
 (defn- ranking-table [rows]
   [:table {:style {:width "100%"
@@ -159,7 +159,7 @@
 (defn- standings-table [{:keys [loading? error rows]} mode]
   (cond
     error
-    [:p {:style {:color "crimson"}} (str "Failed to load standings: " error)]
+    [:p {:style {:color "var(--danger)"}} (str "Failed to load standings: " error)]
 
     loading?
     [:p "Loading standings..."]
@@ -185,10 +185,10 @@
               :style {:padding "0.35rem 0.9rem"
                       :font-size "0.9rem"
                       :cursor (if on-mode "pointer" "default")
-                      :border "1px solid #1a0dab"
+                      :border "1px solid var(--link)"
                       :border-radius "4px"
-                      :background (if active? "#1a0dab" "#fff")
-                      :color (if active? "#fff" "#1a0dab")}}
+                      :background (if active? "var(--primary)" "var(--surface)")
+                      :color (if active? "var(--on-primary)" "var(--link)")}}
      label]))
 
 (defn- mode-switch [mode on-mode]
@@ -204,7 +204,7 @@
 (defn race-view [{:keys [home-href event loading? standings mode on-mode]}]
   [:<>
    [:a {:href home-href
-        :style {:color "#1a0dab" :text-decoration "none"}}
+        :style {:color "var(--link)" :text-decoration "none"}}
     "← All events"]
    (cond
      event (header event)

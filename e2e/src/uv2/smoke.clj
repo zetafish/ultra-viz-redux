@@ -56,11 +56,31 @@
         (when-not (contains? lap-fills fill)
           (h/fail (str "Unexpected lap fill: " (pr-str fill))))))))
 
+(defn- theme-scenario [url]
+  (h/with-page [pg url]
+    (h/click-button! pg "Night theme")
+    (h/assert-attribute pg "html" "data-theme" "dark")
+    (when-not (h/pressed? pg "Night")
+      (h/fail "Night theme should be selected"))
+
+    (page/reload pg)
+    (h/wait-visible pg "h1")
+    (h/assert-attribute pg "html" "data-theme" "dark")
+    (when-not (h/pressed? pg "Night")
+      (h/fail "Night theme should stay selected after a reload"))
+
+    (h/click-button! pg "Day theme")
+    (h/assert-attribute pg "html" "data-theme" "light")
+
+    (h/click-button! pg "System theme")
+    (h/assert-attribute pg "html" "data-theme" "light")))
+
 (defn -main [& _]
   (let [base-url (or (System/getenv "BASE_URL") default-base-url)]
     (doseq [[label path scenario] [["home" home-path home-scenario]
                                    ["race" race-path race-scenario]
-                                   ["pace" race-path pace-scenario]]
+                                   ["pace" race-path pace-scenario]
+                                   ["theme" home-path theme-scenario]]
             :let [url (str base-url path)]]
       (println "Visiting" label url)
       (scenario url)

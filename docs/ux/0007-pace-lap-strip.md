@@ -44,8 +44,8 @@ A shared clock makes the strips a timeline: race position, time lost, and late
 slowdowns are comparable across rows, and a short strip reads as an early finish
 or dropout rather than a low lap count. Length still exposes stop-and-go
 patterns. A light-to-dark pace ramp adds a second channel for near-equal laps,
-where width alone is hard to compare; the ramp assumes a light background (day
-theme).
+where width alone is hard to compare; the tokens swap values for the dark
+theme.
 
 ## Alternatives considered
 
@@ -60,7 +60,6 @@ theme).
 
 - Easier: read race progress against one clock, spot fast and slow laps, and
   compare pacing shape across runners; the view persists across visits.
-- Harder: the ramp is tuned for a light background; a dark theme would need its
-  own tones.
+- Harder: each theme needs its own ramp, kept in the design tokens.
 - Accessibility: bars carry text tooltips; the Ranking view remains the
   data-table alternative.

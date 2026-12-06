@@ -4,6 +4,7 @@
             [reitit.frontend :as rtf]
             [reitit.frontend.easy :as rfe]
             [uv2.routes :as routes]
+            [uv2.theme :as theme]
             [uv2.units.admin.component :as admin]
             [uv2.units.admin.model :as admin-model]
             [uv2.units.home.component :as home]
@@ -220,6 +221,7 @@
 (rf/reg-event-db ::initialize
   (fn [_ _]
     {:ready? true
+     :theme (theme/stored-mode)
      :loading? true
      :races-loading? true
      :admin-form (admin-model/initial-form)
@@ -462,19 +464,27 @@
 (rf/reg-sub ::admin-import (fn [db _] (:admin-import db)))
 
 (defn- nav []
-  [:nav {:style {:display "flex" :gap "1rem" :margin-bottom "1.5rem"
-                 :font-size "0.9rem"}}
+  [:nav {:style {:display "flex" :gap "1rem" :font-size "0.9rem"}}
    [:a {:href (rfe/href :uv2.routes/home)
-        :style {:color "#1a0dab" :text-decoration "none"}} "Races"]
+        :style {:color "var(--link)" :text-decoration "none"}} "Races"]
    [:a {:href (rfe/href :uv2.routes/admin-races)
-        :style {:color "#1a0dab" :text-decoration "none"}} "Admin"]])
+        :style {:color "var(--link)" :text-decoration "none"}} "Admin"]])
+
+(defn- top-bar []
+  [:div {:style {:display "flex"
+                 :justify-content "space-between"
+                 :align-items "center"
+                 :gap "1rem"
+                 :margin-bottom "1.5rem"}}
+   [nav]
+   [theme/theme-switch]])
 
 (defn- root []
   (let [route @(rf/subscribe [::route])]
     [:main {:style {:padding "2rem"
                     :max-width "80rem"
                     :margin "0 auto"}}
-     [nav]
+     [top-bar]
      (case (:name route)
        :uv2.routes/race [race/page (get-in route [:params :event-id])]
        :uv2.routes/runner [runner/page (get-in route [:params :event-id])
@@ -487,6 +497,7 @@
 
 (defn init []
   (rf/dispatch-sync [::initialize])
+  (theme/install! (theme/stored-mode))
   (rf/dispatch [::load-events])
   (rf/dispatch [::load-races])
   (rfe/start! router on-navigate {:use-fragment true})

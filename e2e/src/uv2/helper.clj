@@ -12,7 +12,8 @@
   [[pg url] & body]
   `(do
      (a/set-default-assertion-timeout! 10000)
-     (pw/with-testing-page {:viewport {:width 1280 :height 900}}
+     (pw/with-testing-page {:viewport {:width 1280 :height 900}
+                            :color-scheme "light"}
        [~pg]
        (page/navigate ~pg ~url)
        ~@body)))
@@ -25,6 +26,9 @@
 
 (defn assert-text [pg selector text]
   (a/has-text (a/assert-that (page/locator pg selector)) text))
+
+(defn assert-attribute [pg selector name value]
+  (a/has-attribute (a/assert-that (page/locator pg selector)) name value))
 
 (defn click-button! [pg name]
   (loc/click (page/get-by-role pg AriaRole/BUTTON {:name name})))
