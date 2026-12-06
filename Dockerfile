@@ -1,7 +1,7 @@
 FROM clojure:temurin-25-tools-deps AS build
 WORKDIR /app
 COPY deps.edn ./
-RUN clojure -P -M:migrate
+RUN clojure -P -M:migrate && clojure -P -T:build
 COPY build.clj ./
 COPY src ./src
 COPY resources ./resources

@@ -5,7 +5,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY package.json shadow-cljs.edn ./
-RUN npm install && npx shadow-cljs --version
+COPY package.json ./
+RUN npm install
+COPY shadow-cljs.edn ./
+RUN npx shadow-cljs --version
 
 CMD ["npm", "run", "dev"]
