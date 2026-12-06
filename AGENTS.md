@@ -8,9 +8,10 @@ A live dashboard for tracking ultra races: leaderboards, splits, and charts.
 Clients mirror race state locally, then time travel, filter, sort, and inspect
 charts without further round-trips.
 
-Stack: Clojure backend, ClojureScript SPA, shared `.cljc`. The repository
-currently contains only documentation (`docs/adr`, `docs/ux`, `docs/sources`);
-code is not yet scaffolded.
+Stack: Clojure backend, ClojureScript SPA, shared `.cljc`. The code lives in
+`src/clj` (backend), `src/cljs` (frontend), and `src/cljc` (shared pure code);
+tests are under `test/` and end-to-end tests under `e2e/`. Architecture and UX
+decisions are recorded in `docs/`.
 
 ## Read first
 

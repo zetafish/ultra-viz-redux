@@ -62,6 +62,9 @@
                  (handler req))]
       (reduce-kv response/header resp cors-headers))))
 
+(defn- not-found [_]
+  (response/not-found {:error "not found"}))
+
 (defn make-handler [{:keys [race-store]}]
   (-> (ring/ring-handler
        (ring/router
@@ -70,7 +73,8 @@
          ["/api/races/:event-id/standings" {:get race-standings}]
          ["/api/races/:event-id/standings/:runner-id" {:get race-runner}]
          ["/api/admin/races" {:get (partial admin-races race-store)
-                              :post (partial admin-onboard race-store)}]]))
+                              :post (partial admin-onboard race-store)}]])
+       not-found)
       (muuntaja/wrap-format)
       (wrap-resource "public")
       (wrap-content-type)

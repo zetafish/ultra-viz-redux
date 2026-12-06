@@ -84,6 +84,11 @@
   (is (= 404 (:status (http/handler {:request-method :get
                                      :uri "/api/races/nope/standings/119"})))))
 
+(deftest unknown-api-route
+  (let [resp (http/handler {:request-method :get :uri "/api/nope"})]
+    (is (= 404 (:status resp)))
+    (is (= "not found" (:error (body resp))))))
+
 (deftest config-reads
   (is (pos-int? (get-in (config/read-config) [:server :port]))))
 
