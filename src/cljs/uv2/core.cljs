@@ -74,6 +74,44 @@
       (.catch (fn [err]
                 (rf/dispatch [::admin-races-failed (str err)])))))
 
+(defn- fetch-json [url]
+  (-> (js/fetch url #js {:headers #js {"Accept" "application/json"}})
+      (.then (fn [resp]
+               (if (.-ok resp)
+                 (.json resp)
+                 (throw (js/Error. (str "HTTP " (.-status resp)))))))))
+
+(defn- fetch-text [url]
+  (-> (js/fetch url)
+      (.then (fn [resp]
+               (if (.-ok resp)
+                 (.text resp)
+                 (throw (js/Error. (str "HTTP " (.-status resp)))))))))
+
+(defn- page-ld-json [html]
+  (when-let [[_ body] (and html
+                           (re-find #"<script[^>]*type=\"application/ld\+json\"[^>]*>([\s\S]*?)</script>"
+                                    html))]
+    (try
+      (js->clj (js/JSON.parse body))
+      (catch :default _ nil))))
+
+(defn- import-race-url! [url]
+  (if-let [parsed (admin-model/parse-publish-url url)]
+    (let [base (str "https://" (:host parsed) "/" (:event-id parsed)
+                    "/" (:page parsed))]
+      (-> (js/Promise.all
+           #js [(fetch-json (str base "/config?lang=en&sanitize=true"))
+                (-> (fetch-text base) (.catch (fn [_] nil)))])
+          (.then (fn [results]
+                   (let [config (js->clj (aget results 0))
+                         ld (page-ld-json (aget results 1))]
+                     (rf/dispatch [::admin-imported
+                                   (admin-model/derive-form parsed config ld)]))))
+          (.catch (fn [err]
+                    (rf/dispatch [::admin-import-failed (str err)])))))
+    (rf/dispatch [::admin-import-failed "Not a raceresult URL"])))
+
 (defn- onboard-race! [dto]
   (-> (js/fetch (str api-base "/api/admin/races")
                 #js {:method "POST"
@@ -115,7 +153,9 @@
      :loading? true
      :admin-form (admin-model/initial-form)
      :admin-form-errors {}
-     :admin-submit {:status :idle}}))
+     :admin-submit {:status :idle}
+     :admin-import-url ""
+     :admin-import {:status :idle}}))
 
 (rf/reg-event-db ::navigated
   (fn [db [_ match]]
@@ -220,6 +260,29 @@
   (fn [db [_ error]]
     (assoc db :admin-submit {:status :error :message error})))
 
+(rf/reg-event-db ::admin-import-url-changed
+  (fn [db [_ value]]
+    (assoc db :admin-import-url value)))
+
+(rf/reg-fx ::fetch-import import-race-url!)
+
+(rf/reg-event-fx ::admin-import-url
+  (fn [{:keys [db]} _]
+    {:db (assoc db :admin-import {:status :loading :message "Importing..."})
+     ::fetch-import (:admin-import-url db)}))
+
+(rf/reg-event-db ::admin-imported
+  (fn [db [_ derived]]
+    (-> db
+        (update :admin-form merge (:form derived))
+        (assoc :admin-form-errors {}
+               :admin-submit {:status :idle}
+               :admin-import {:status :ok :message (:message derived)}))))
+
+(rf/reg-event-db ::admin-import-failed
+  (fn [db [_ error]]
+    (assoc db :admin-import {:status :error :message error})))
+
 (rf/reg-sub ::ready? (fn [db _] (:ready? db)))
 (rf/reg-sub ::events (fn [db _] (:events db)))
 (rf/reg-sub ::loading? (fn [db _] (:loading? db)))
@@ -235,6 +298,8 @@
 (rf/reg-sub ::admin-form (fn [db _] (:admin-form db)))
 (rf/reg-sub ::admin-form-errors (fn [db _] (:admin-form-errors db)))
 (rf/reg-sub ::admin-submit (fn [db _] (:admin-submit db)))
+(rf/reg-sub ::admin-import-url (fn [db _] (:admin-import-url db)))
+(rf/reg-sub ::admin-import (fn [db _] (:admin-import db)))
 
 (defn- nav []
   [:nav {:style {:display "flex" :gap "1rem" :margin-bottom "1.5rem"

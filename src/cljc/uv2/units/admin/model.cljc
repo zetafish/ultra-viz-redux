@@ -5,9 +5,10 @@
 (defn- label [v]
   (when v (name v)))
 
-(defn- source-label [{:source/keys [type event-id page]}]
-  (when-let [parts (seq (remove nil? [(label type) event-id page]))]
-    (str/join " · " (map str parts))))
+(defn- source-label [{:source/keys [type event-id page list contest]}]
+  (when-let [parts (seq (remove str/blank?
+                                (map str [(label type) event-id page list contest])))]
+    (str/join " · " parts)))
 
 (defn page-data [races ->date]
   {:rows (mapv (fn [race]
@@ -27,7 +28,6 @@
   {:race/slug ""
    :race/name ""
    :race/started-at ""
-   :race/finished-at ""
    :race/tz "Europe/Amsterdam"
    :race/country ""
    :race/city ""
@@ -35,18 +35,26 @@
    :rules/duration-h "24"
    :source/type "event/raceresult"
    :source/event-id ""
-   :source/page "results"})
+   :source/page "results"
+   :source/list ""
+   :source/contest ""})
 
 (defn- text [v]
   (let [s (some-> v str str/trim)]
     (when-not (str/blank? s) s)))
 
-(defn- ->instant [v]
+(def ^:private start-zone-re
+  #"^(.+?)\s+([A-Za-z_]+(?:/[A-Za-z0-9_+\-]+)*|Z|[+-]\d{2}:?\d{2})$")
+
+(defn- split-start
+  "Splits an inline zone off a start value, e.g.
+  \"2026-05-09T12:00 Europe/Amsterdam\" -> [\"2026-05-09T12:00\" \"Europe/Amsterdam\"];
+  \"2026-05-09T12:00+02:00\" stays intact."
+  [v]
   (when-let [s (text v)]
-    (cond
-      (re-matches #"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}" s) (str s ":00Z")
-      (re-matches #"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}" s) (str s "Z")
-      :else s)))
+    (if-let [[_ datetime zone] (re-find start-zone-re s)]
+      [datetime zone]
+      [s nil])))
 
 (defn- ->long [v]
   (when-let [s (text v)]
@@ -56,18 +64,21 @@
   "Turns the onboarding form into the request body. Values are strings or nil,
   matching what the backend coerces."
   [form]
-  (cond-> {:race/slug (text (:race/slug form))
-           :race/name (text (:race/name form))
-           :race/started-at (->instant (:race/started-at form))
-           :race/tz (text (:race/tz form))
-           :race/rules {:rules/format (keyword (or (text (:rules/format form)) "timed"))
-                        :rules/duration-h (->long (:rules/duration-h form))}
-           :race/source {:source/type (keyword (or (text (:source/type form)) "event/raceresult"))
-                         :source/event-id (->long (:source/event-id form))
-                         :source/page (text (:source/page form))}}
-    (text (:race/finished-at form)) (assoc :race/finished-at (->instant (:race/finished-at form)))
-    (text (:race/country form)) (assoc :race/country (text (:race/country form)))
-    (text (:race/city form)) (assoc :race/city (text (:race/city form)))))
+  (let [[start inline-tz] (split-start (:race/started-at form))]
+    (cond-> {:race/slug (text (:race/slug form))
+             :race/name (text (:race/name form))
+             :race/started-at start
+             :race/tz (or inline-tz (text (:race/tz form)))
+             :race/rules {:rules/format (keyword (or (text (:rules/format form)) "timed"))
+                          :rules/duration-h (->long (:rules/duration-h form))}
+             :race/source {:source/type (keyword (or (text (:source/type form)) "event/raceresult"))
+                           :source/event-id (->long (:source/event-id form))
+                           :source/page (text (:source/page form))
+                           :source/list (or (text (:source/list form)) "")
+                           :source/contest (or (text (:source/contest form)) "")}}
+      (text (:race/finished-at form)) (assoc :race/finished-at (text (:race/finished-at form)))
+      (text (:race/country form)) (assoc :race/country (text (:race/country form)))
+      (text (:race/city form)) (assoc :race/city (text (:race/city form))))))
 
 (defn- json-key [k]
   (if (keyword? k) (subs (str k) 1) (str k)))
@@ -107,3 +118,122 @@
 
 (defn valid? [form]
   (empty? (form-errors form)))
+
+(def ^:private publish-url-re
+  #"(?:https?://)?([^/]+)/(\d+)/([^/?#]+)")
+
+(defn parse-publish-url
+  "Parses a raceresult publish URL like
+  https://my.raceresult.com/336870/results#1_5E0213.
+  Returns {:host :event-id :page :contest :list} or nil."
+  [s]
+  (when-let [s (some-> s str str/trim not-empty)]
+    (let [[base fragment] (str/split s #"#" 2)
+          [_ host event-id page] (re-find publish-url-re (str/lower-case (or base "")))
+          [_ contest list-id] (re-find #"^(\d+)_([A-Za-z0-9]+)$" (or fragment ""))]
+      (when (and host event-id page)
+        {:host host
+         :event-id (parse-long event-id)
+         :page page
+         :contest contest
+         :list list-id}))))
+
+(defn- slugify [s]
+  (-> (str s)
+      str/lower-case
+      (str/replace #"[^a-z0-9]+" "-")
+      (str/replace #"^-+|-+$" "")))
+
+(defn- duration-hours [label]
+  (when-let [[_ n] (re-find #"^\s*(\d+)\s*(?:u?hrs?|hours?|uur)"
+                            (str/lower-case (str label)))]
+    (parse-long n)))
+
+(defn- pad2 [n]
+  (let [s (str n)]
+    (if (= 1 (count s)) (str "0" s) s)))
+
+(defn- info-start
+  "Extracts a start from TabConfig.InfoText when it states one, e.g.
+  \"START: 20-04-2024 @10:00\". Returns a datetime-local string or nil."
+  [info]
+  (when-let [[_ d m y hh mm]
+             (re-find #"start:\s*(\d{1,2})[-./](\d{1,2})[-./](\d{4})\s*@?\s*(\d{1,2}):(\d{2})"
+                      (str/lower-case (str info)))]
+    (str y "-" (pad2 (parse-long m)) "-" (pad2 (parse-long d))
+         "T" (pad2 (parse-long hh)) ":" (pad2 (parse-long mm)))))
+
+(def ^:private country-tz
+  {"NED" "Europe/Amsterdam" "BEL" "Europe/Brussels" "GER" "Europe/Berlin"
+   "FRA" "Europe/Paris" "GBR" "Europe/London" "IRL" "Europe/Dublin"
+   "ESP" "Europe/Madrid" "ITA" "Europe/Rome" "POR" "Europe/Lisbon"
+   "SUI" "Europe/Zurich" "AUT" "Europe/Vienna" "POL" "Europe/Warsaw"
+   "CZE" "Europe/Prague" "SVK" "Europe/Bratislava" "HUN" "Europe/Budapest"
+   "SWE" "Europe/Stockholm" "NOR" "Europe/Oslo" "DEN" "Europe/Copenhagen"
+   "FIN" "Europe/Helsinki"})
+
+(def ^:private review-labels
+  {:race/slug "slug"
+   :race/started-at "start time"
+   :race/tz "timezone"
+   :rules/duration-h "duration"
+   :source/list "list"
+   :source/contest "contest"})
+
+(defn- select-list [config parsed]
+  (let [lists (get-in config ["TabConfig" "Lists"] [])
+        contest (:contest parsed)]
+    (or (some #(when (= (:list parsed) (get % "ID")) %) lists)
+        (some #(when (and contest (= contest (get % "Contest"))) %) lists)
+        (first lists))))
+
+(defn derive-form
+  "Builds form updates from a parsed publish URL, the config JSON (string
+  keys, as decoded from the wire) and the page's schema.org JSON-LD map.
+  Returns {:form :review :message}; :review lists fields the admin should
+  confirm because they were inferred or could not be derived."
+  [parsed config ld]
+  (let [list (select-list config parsed)
+        contest (or (:contest parsed) (get list "Contest"))
+        label (get-in config ["contests" contest])
+        name (or (some-> (get config "eventname") str str/trim not-empty)
+                 (some-> (get ld "name") str str/trim not-empty))
+        start-date (some->> (get ld "startDate") (re-find #"^\d{4}-\d{2}-\d{2}"))
+        year (some-> start-date (subs 0 4))
+        info (get-in config ["TabConfig" "InfoText"])
+        explicit-start (info-start info)
+        start (or explicit-start (some-> start-date (str "T00:00")))
+        country-code (some-> (get-in ld ["location" "address" "addressCountry"])
+                             country/alpha3)
+        city (get-in ld ["location" "address" "addressLocality"])
+        duration (or (duration-hours label) (duration-hours name))
+        base-slug (some-> name slugify not-empty)
+        slug (cond
+               (nil? base-slug) nil
+               (or (nil? year) (str/ends-with? base-slug year)) base-slug
+               :else (str base-slug "-" year))
+        review (cond-> []
+                 true (conj :race/slug)
+                 (nil? explicit-start) (conj :race/started-at)
+                 true (conj :race/tz)
+                 (nil? duration) (conj :rules/duration-h)
+                 (nil? list) (conj :source/list)
+                 (str/blank? (str contest)) (conj :source/contest))
+        form (cond-> {:source/type "event/raceresult"
+                      :source/event-id (str (:event-id parsed))
+                      :source/page (:page parsed)
+                      :source/list (or (:list parsed) (get list "ID") "")
+                      :source/contest (or contest "")
+                      :rules/format "timed"
+                      :rules/duration-h (or (some-> duration str) "")}
+               name (assoc :race/name name)
+               slug (assoc :race/slug slug)
+               start (assoc :race/started-at start)
+               country-code (assoc :race/country country-code)
+               city (assoc :race/city city)
+               (get country-tz country-code) (assoc :race/tz (get country-tz country-code)))
+        message (if (seq review)
+                  (str "Imported " (or name "event") ". Confirm "
+                       (str/join ", " (map review-labels review)) ".")
+                  (str "Imported " (or name "event") "."))]
+    {:form form :review review :message message}))

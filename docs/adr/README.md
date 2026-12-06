@@ -40,6 +40,7 @@ interaction model, i18n).
 | 0017 | Snapshot storage and fetch engine                  | backend       | accepted |
 | 0018 | Race epoch and reset semantics                     | cross-cutting | accepted |
 | 0019 | Race identity: synthetic id and mnemonic slug      | cross-cutting | accepted |
+| 0020 | Source identity includes list and contest          | backend       | accepted |
 
 ## Template
 

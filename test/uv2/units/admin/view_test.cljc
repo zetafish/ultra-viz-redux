@@ -21,6 +21,12 @@
 (defn- by-tag [hiccup tag]
   (first (by-tags hiccup tag)))
 
+(defn- form-by-label [hiccup label]
+  (first (filter #(and (vector? %)
+                       (= :form (first %))
+                       (= label (get-in % [1 :aria-label])))
+                 (tree-seq vector? seq hiccup))))
+
 (deftest onboarding-form-test
   (let [hiccup (view/admin-view {:rows []
                                  :loading? false
@@ -29,8 +35,9 @@
                                  :form-errors {:race/slug "Slug is required"}
                                  :submit {:status :error :message "HTTP 409"}})
         section (by-tag hiccup :section)
-        form (by-tag section :form)
-        message (by-tag form :p)]
+        form (form-by-label section "Onboard a race")
+        message (first (filter #(= "status" (get-in % [1 :role]))
+                               (by-tags form :p)))]
     (is (= "Onboard a race" (last (by-tag section :h2))))
     (is (= :form (first form)))
     (is (= "HTTP 409" (last message)))
@@ -40,9 +47,20 @@
   (let [hiccup (view/admin-view {:rows [] :loading? false :error nil
                                  :form {} :form-errors {}
                                  :submit {:status :submitting}})
-        button (by-tag (by-tag hiccup :section) :button)]
+        button (by-tag (form-by-label hiccup "Onboard a race") :button)]
     (is (= "Onboarding..." (last button)))
     (is (true? (get-in button [1 :disabled])))))
+
+(deftest import-form-test
+  (let [hiccup (view/admin-view {:rows [] :loading? false :error nil
+                                 :form {} :form-errors {}
+                                 :import-url "https://my.raceresult.com/1/results"
+                                 :import {:status :error :message "boom"}})
+        form (form-by-label hiccup "Import from raceresult")
+        input (by-tag form :input)
+        message (by-tag form :p)]
+    (is (= "https://my.raceresult.com/1/results" (get-in input [1 :value])))
+    (is (= "boom" (last message)))))
 
 (deftest rows-test
   (let [row {:id "r1"

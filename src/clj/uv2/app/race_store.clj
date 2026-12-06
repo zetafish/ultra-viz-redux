@@ -51,7 +51,9 @@
    :race/city (:city row)
    :race/source {:source/type (keyword (:source_type row))
                  :source/event-id (:source_event_id row)
-                 :source/page (:source_page row)}
+                 :source/page (:source_page row)
+                 :source/list (:source_list row)
+                 :source/contest (:source_contest row)}
    :race/activation-state (keyword (:activation_state row))
    :race/epoch (:epoch row)
    :race/fetched-at (->date (:fetched_at row))
@@ -67,8 +69,9 @@
            datasource
            ["INSERT INTO race
                (slug, name, started_at, finished_at, tz, rules, country, city,
-                source_type, source_event_id, source_page)
-             VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?)
+                source_type, source_event_id, source_page, source_list,
+                source_contest)
+             VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?)
              RETURNING *"
             (:race/slug race)
             (:race/name race)
@@ -80,7 +83,9 @@
             (:race/city race)
             (source-type-str (get-in race [:race/source :source/type]))
             (get-in race [:race/source :source/event-id])
-            (get-in race [:race/source :source/page])]
+            (get-in race [:race/source :source/page])
+            (or (get-in race [:race/source :source/list]) "")
+            (or (get-in race [:race/source :source/contest]) "")]
            opts)
           row->race)
       (catch SQLException e

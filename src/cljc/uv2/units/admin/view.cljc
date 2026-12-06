@@ -48,7 +48,34 @@
                  :color (if (= :error status) "crimson" "#2e7d32")}}
      message]))
 
-(defn- onboarding-form [{:keys [form form-errors submit on-change on-submit]}]
+(defn- import-form [{:keys [import-url import on-url-change on-import]}]
+  (let [loading? (= :loading (:status import))]
+    [:form {:on-submit on-import
+            :aria-label "Import from raceresult"
+            :style {:margin "0 0 1rem"}}
+     [:label {:for "import-url" :style {:font-size "0.85rem" :color "#444"}}
+      "Import from a raceresult URL"]
+     [:div {:style {:display "flex" :gap "0.5rem" :margin-top "0.25rem"}}
+      [:input {:id "import-url"
+               :type "url"
+               :value (or import-url "")
+               :placeholder "https://my.raceresult.com/336870/results#1_5E0213"
+               :on-change on-url-change
+               :style (assoc input-style :flex 1)}]
+      [:button {:type "submit"
+                :disabled loading?
+                :style {:padding "0.35rem 0.9rem"
+                        :border "none"
+                        :border-radius "4px"
+                        :background (if loading? "#9e9e9e" "#1a0dab")
+                        :color "white"
+                        :font-size "0.9rem"
+                        :cursor (if loading? "default" "pointer")}}
+       (if loading? "Importing..." "Import")]]
+     (submit-message import)]))
+
+(defn- onboarding-form [{:keys [form form-errors submit on-change on-submit]
+                         :as data}]
   (let [form (or form {})
         errors (or form-errors {})
         submitting? (= :submitting (:status submit))]
@@ -56,6 +83,7 @@
      [:h2 {:style {:margin "0 0 0.25rem"}} "Onboard a race"]
      [:p {:style {:color "#555" :margin "0 0 1rem" :font-size "0.9rem"}}
       "Creates the race entry only. Activation is a separate step."]
+     (import-form data)
      [:form {:on-submit on-submit
              :aria-label "Onboard a race"
              :style {:display "grid"
@@ -67,14 +95,11 @@
       (field {:field :race/name :label "Name" :value (:race/name form)
               :placeholder "24hrs Sittard 2027"
               :error (:race/name errors) :on-change on-change})
-      (field {:field :race/started-at :label "Start (UTC)"
-              :type "datetime-local" :step 60
+      (field {:field :race/started-at
+              :label "Start (local time)"
+              :placeholder "2026-05-09T12:00"
               :value (:race/started-at form)
               :error (:race/started-at errors) :on-change on-change})
-      (field {:field :race/finished-at :label "Finished (UTC, optional)"
-              :type "datetime-local" :step 60
-              :value (:race/finished-at form)
-              :error (:race/finished-at errors) :on-change on-change})
       (field {:field :race/tz :label "Timezone" :value (:race/tz form)
               :error (:race/tz errors) :on-change on-change})
       (field {:field :rules/duration-h :label "Duration (hours)"
@@ -97,7 +122,20 @@
       (field {:field :source/page :label "Source page"
               :value (:source/page form)
               :error (:source/page errors) :on-change on-change})
-      [:div {:style {:display "flex" :align-items "center" :gap "0.75rem"}}
+      (field {:field :source/list :label "Source list (optional)"
+              :value (:source/list form) :placeholder "5E0213"
+              :error (:source/list errors) :on-change on-change})
+      (field {:field :source/contest :label "Contest (optional)"
+              :value (:source/contest form) :placeholder "1"
+              :error (:source/contest errors) :on-change on-change})
+      [:p {:style {:grid-column "1 / -1" :margin 0
+                   :color "#555" :font-size "0.85rem"}}
+       "Start is interpreted in the timezone above; an explicit offset such as "
+       [:code "+02:00"] " is also accepted. For timed races the finish time is "
+       "calculated from the start plus the duration."]
+      [:div {:style {:display "flex"
+                     :align-items "center"
+                     :gap "0.75rem"}}
        [:button {:type "submit"
                  :disabled submitting?
                  :style {:padding "0.45rem 1rem"

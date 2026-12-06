@@ -298,6 +298,57 @@ Race types seen: backyard ultra (6.704 km loop, laps), timed 24h on a fixed
 ~2 km loop (lap times, 6h/12h/50k/100k/100mi splits), and a multi-contest event
 (24h, 12h, 6h, 3h, CLOCK, 24h TEAM).
 
+## Onboarding auto-fill from a publish URL
+
+Observed with `https://my.raceresult.com/336870/results#1_5E0213` (2026-12).
+
+URL parts:
+
+- path `/{eventID}/{page}` - `336870`, `results`.
+- fragment `#<contest>_<listID>` - contest `1`, list `5E0213`. The fragment
+  never reaches the server, so parse it in the browser.
+
+Config (`/{eventID}/{page}/config`) yields:
+
+- `eventname` - display name, here `24hrs Sittard` (no year).
+- `contests` - contest id to label, here `1 -> 24hrs`. The selected contest's
+  label gives the rules, e.g. `24hrs` -> timed, 24h.
+- `EventOver` - finished state, which belongs to activation, not the form.
+- the matching `TabConfig.Lists[]` entry (same ID as the fragment) with `Name`,
+  `Contest`, and `Details`.
+
+The HTML page (`/{eventID}/{page}`) embeds schema.org JSON-LD (note the
+non-standard `context` key):
+
+```
+{"context":"https://schema.org","@type":"Event","name":"24hrs Sittard",
+ "startDate":"2025-05-03","endDate":"2025-05-04",
+ "location":{"@type":"Place","address":{"@type":"PostalAddress",
+   "streetAddress":"Sittard","addressLocality":"Sittard",
+   "postalCode":"6135 LD","addressCountry":"NL"}}}
+```
+
+- Dates are day precision, with no time of day.
+- Country is ISO alpha-2 (`NL`); the dashboard uses alpha-3 (`NED`).
+- `eventStatus` is `EventScheduled` even after the race finishes; ignore it.
+
+Auto-fillable without guessing: event id, page, source type, list id, contest,
+name, date, rules (format and duration from the selected contest), country,
+city. Ask the admin to confirm the slug, start time, and timezone.
+
+Not derivable:
+
+- Start time of day. `config.Time` is seconds since race start at generation,
+  not a wall clock, and it is frozen for finished events. Only
+  `TabConfig.InfoText` sometimes states `START: 20-04-2024 @10:00` (observed on
+  286349); the Sittard pages do not.
+- Finish instant. `endDate` is a day, not a timestamp; a multi-day backyard's
+  `endDate` is just the last scheduled day.
+- Timezone. It is not in the payload; infer from country/city (NL ->
+  Europe/Amsterdam) and let the admin override.
+- Slug. Derivable heuristically from name plus start year (`sittard-2025`), but
+  it must stay unique and immutable, so show it for confirmation.
+
 ## Mapping to the internal model (draft)
 
 - `Runner.id` <- row `ID` (participant id, event-scoped); `:runner/bib` <- `BIB`.

@@ -33,7 +33,9 @@
           :race/city "Sittard"
           :race/source {:source/type "event/raceresult"
                         :source/event-id 999999
-                        :source/page "results"}}
+                        :source/page "results"
+                        :source/list "5E0213"
+                        :source/contest "1"}}
          overrides))
 
 (deftest onboard-creates-onboarded-race
@@ -47,7 +49,9 @@
     (is (= "onboarded" (:race/activation-state race)))
     (is (= 1 (:race/epoch race)))
     (is (= "event/raceresult" (get-in race [:race/source :source/type])))
-    (is (= 999999 (get-in race [:race/source :source/event-id])))))
+    (is (= 999999 (get-in race [:race/source :source/event-id])))
+    (is (= "5E0213" (get-in race [:race/source :source/list])))
+    (is (= "1" (get-in race [:race/source :source/contest])))))
 
 (deftest list-returns-onboarded-races
   (let [handler (test-handler)]
@@ -75,13 +79,13 @@
   (let [handler (test-handler)
         resp (post-race handler (dissoc (dto {}) :race/finished-at))]
     (is (= 201 (:status resp)))
-    (is (nil? (:race/finished-at (body resp))))))
+    (is (= "2027-05-09T10:00:00Z" (:race/finished-at (body resp))))))
 
 (deftest onboard-with-null-finished-at
   (let [handler (test-handler)
         resp (post-race handler (assoc (dto {}) :race/finished-at nil))]
     (is (= 201 (:status resp)))
-    (is (nil? (:race/finished-at (body resp))))))
+    (is (= "2027-05-09T10:00:00Z" (:race/finished-at (body resp))))))
 
 (deftest onboard-from-ui-form
   (let [handler (test-handler)
@@ -106,3 +110,28 @@
                        :headers {"content-type" "application/json"}
                        :body (ByteArrayInputStream. (.getBytes "not json" "UTF-8"))})]
     (is (= 400 (:status resp)))))
+
+(deftest local-start-uses-timezone
+  (let [handler (test-handler)
+        resp (post-race handler
+                        (dissoc (dto {:race/started-at "2027-05-08T10:00:00"})
+                                :race/finished-at))
+        race (body resp)]
+    (is (= 201 (:status resp)))
+    (is (= "2027-05-08T08:00:00Z" (:race/started-at race)))
+    (is (= "2027-05-09T08:00:00Z" (:race/finished-at race)))))
+
+(deftest offset-start-is-normalized
+  (let [handler (test-handler)
+        resp (post-race handler
+                        (dissoc (dto {:race/started-at "2027-05-08T10:00:00+02:00"})
+                                :race/finished-at))
+        race (body resp)]
+    (is (= 201 (:status resp)))
+    (is (= "2027-05-08T08:00:00Z" (:race/started-at race)))))
+
+(deftest invalid-timezone-is-rejected
+  (let [handler (test-handler)
+        resp (post-race handler (dto {:race/tz "Mars/Base"}))]
+    (is (= 400 (:status resp)))
+    (is (= "invalid race" (:error (body resp))))))
