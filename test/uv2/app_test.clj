@@ -50,6 +50,7 @@
     (is (every? (fn [r]
                   (and (string? (:runner/id r))
                        (string? (:runner/name r))
+                       (string? (:runner/bib r))
                        (int? (:standing/laps r))
                        (number? (:standing/km r))
                        (pos-int? (:standing/time-seconds r))

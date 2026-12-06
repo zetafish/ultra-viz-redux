@@ -3,6 +3,7 @@
             ["echarts/components" :as components]
             ["echarts/core" :as echarts]
             ["echarts/renderers" :as renderers]
+            [clojure.string :as str]
             [reagent.core :as r]
             [re-frame.core :as rf]
             [reitit.frontend.easy :as rfe]
@@ -160,16 +161,90 @@
     (js/localStorage.setItem chart-mode-key (name mode))
     (catch :default _ nil)))
 
+(defn- runner-picker [runners current-id slug]
+  (r/with-let [open? (r/atom false)
+               query (r/atom "")
+               input (r/atom nil)]
+    (let [current (some (fn [r] (when (= (str current-id) (str (:id r))) r))
+                        runners)
+          q (str/trim @query)
+          matches (if (str/blank? q)
+                    runners
+                    (filterv (fn [{:keys [name bib]}]
+                               (or (str/includes? (str/lower-case (str name))
+                                                  (str/lower-case q))
+                                   (str/includes? (str bib) q)))
+                             runners))
+          select! (fn [id]
+                    (reset! open? false)
+                    (when (not= (str id) (str current-id))
+                      (rfe/push-state :uv2.routes/runner
+                                      {:event-id slug
+                                       :runner-id (str id)})))]
+      (r/after-render
+       (fn []
+         (when (and @open? @input)
+           (.focus @input))))
+      [:div {:class "runner-picker"}
+       (when @open?
+         [:div {:class "runner-picker-backdrop"
+                :on-click #(reset! open? false)}])
+       [:h1 {:class "runner-picker-heading"}
+        [:button {:type "button"
+                  :class "runner-picker-trigger"
+                  :aria-haspopup "listbox"
+                  :aria-expanded (str (boolean @open?))
+                  :on-click (fn []
+                              (swap! open? not)
+                              (reset! query ""))}
+         [:span (or (:name current) (str current-id))]
+         [:span {:class "runner-picker-caret" :aria-hidden "true"} "▾"]]]
+       (when @open?
+         [:div {:class "runner-picker-panel"}
+          [:input {:ref #(reset! input %)
+                   :class "runner-picker-filter"
+                   :type "text"
+                   :placeholder "Filter by name or bib"
+                   :value @query
+                   :on-change #(reset! query (.. % -target -value))
+                   :on-key-down (fn [e]
+                                  (when (= "Escape" (.-key e))
+                                    (reset! open? false)))}]
+          [:div {:class "runner-picker-list"
+                 :role "listbox"
+                 :aria-label "Runner"}
+           (if (seq matches)
+             (for [{:keys [id name bib position]} matches]
+               ^{:key id}
+               [:div {:class "runner-picker-option"
+                      :role "option"
+                      :aria-selected (str (= (str id) (str current-id)))
+                      :on-click #(select! id)}
+                [:span (if position (str position ". " name) name)]
+                (when bib
+                  [:span {:class "runner-picker-bib"} (str "bib " bib)])])
+             [:div {:class "runner-picker-empty"} "No runners match."])]])])))
+
+(defn- standing-row [standings runner-id]
+  (some (fn [r] (when (= (str runner-id) (str (:runner/id r))) r))
+        standings))
+
 (defn page [slug runner-id]
   (r/with-let [chart-mode (r/atom (stored-chart-mode))]
     (let [_theme @(rf/subscribe [:uv2.theme/mode])
           races @(rf/subscribe [:uv2.core/races])
           events @(rf/subscribe [:uv2.core/events])
+          standings @(rf/subscribe [:uv2.core/standings slug])
           state @(rf/subscribe [:uv2.core/runner slug runner-id])
-          page (model/page-data races events slug (:data state) format/date)]
+          rows (:data standings)
+          runner (or (:data state) (standing-row rows runner-id))
+          page (model/page-data races events slug runner format/date)]
       (view/runner-view
        {:race-href (rfe/href :uv2.routes/race {:event-id slug})
         :page page
+        :runner-select (when (seq rows)
+                         [runner-picker (model/runner-options rows)
+                          runner-id slug])
         :chart (when-let [data (:chart page)]
                  (pace-chart data (:name page) @chart-mode))
         :chart-mode @chart-mode

@@ -32,6 +32,7 @@
         time-s (:passing/elapsed-s p)]
     (cond-> {:runner/id (:runner/id runner)
              :runner/name (:runner/name runner)
+             :runner/bib (:runner/bib runner)
              :standing/laps laps
              :standing/km km
              :standing/time-seconds time-s

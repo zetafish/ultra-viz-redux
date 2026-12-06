@@ -218,7 +218,9 @@
       :uv2.routes/race
       (rf/dispatch [::load-standings (:event-id params)])
       :uv2.routes/runner
-      (rf/dispatch [::load-runner (:event-id params) (:runner-id params)])
+      (do
+        (rf/dispatch [::load-standings (:event-id params)])
+        (rf/dispatch [::load-runner (:event-id params) (:runner-id params)]))
       :uv2.routes/admin-races
       (rf/dispatch [::load-admin-races])
       nil)))

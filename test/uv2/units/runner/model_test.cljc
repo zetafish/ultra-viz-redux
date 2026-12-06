@@ -79,6 +79,15 @@
     (is (= [[7900 3500]] (:pace-over chart)))
     (is (= [280 3500] [(:pace-min chart) (last (last (:points chart)))]))))
 
+(deftest runner-options-test
+  (is (= [{:id "1" :name "Anna" :bib "10" :position 1}
+          {:id "2" :name "Bert" :bib "20" :position 2}]
+         (model/runner-options
+          [{:runner/id "2" :runner/name "Bert" :runner/bib "20"
+            :standing/position 2}
+           {:runner/id "1" :runner/name "Anna" :runner/bib "10"
+            :standing/position 1}]))))
+
 (deftest pace-chart-24h-axis-test
   (let [runner (assoc runner
                       :standing/lap-seconds [43200 43126]

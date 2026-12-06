@@ -143,3 +143,129 @@ body {
   pointer-events: none;
   z-index: 10;
 }
+
+.runner-race-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.runner-race-link:hover {
+  color: var(--text);
+}
+
+.runner-picker {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.runner-picker-heading {
+  margin: 0.67em 0;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.runner-picker-trigger {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  max-width: 100%;
+  padding: 0 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runner-picker-trigger:hover,
+.runner-picker-trigger[aria-expanded="true"] {
+  background: var(--hover);
+  border-color: var(--border);
+}
+
+.runner-picker-trigger:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
+}
+
+.runner-picker-caret {
+  color: var(--muted);
+  font-size: 0.8em;
+}
+
+.runner-picker-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.runner-picker-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 50;
+  width: 24rem;
+  max-width: 90vw;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+
+.runner-picker-filter {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.runner-picker-filter:focus {
+  outline: 2px solid var(--link);
+  outline-offset: -2px;
+}
+
+.runner-picker-list {
+  max-height: 24rem;
+  overflow-y: auto;
+  font-size: 1rem;
+}
+
+.runner-picker-option {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0.6rem;
+  line-height: 1.4;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.runner-picker-option:hover,
+.runner-picker-option[aria-selected="true"] {
+  background: var(--hover);
+}
+
+.runner-picker-bib {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.runner-picker-empty {
+  padding: 0.5rem 0.6rem;
+  color: var(--muted);
+}

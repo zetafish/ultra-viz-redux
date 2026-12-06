@@ -1,16 +1,15 @@
 (ns uv2.units.runner.view
   (:require [uv2.view.flag :as flag]))
 
-(defn- header [{:keys [name race date] flag-src :flag}]
+(defn- header [{:keys [name race date] flag-src :flag} runner-select race-href]
   [:<>
-   [:h1 name]
-   [:div {:style {:display "flex"
-                  :flex-wrap "wrap"
-                  :align-items "baseline"
-                  :gap "0.75rem"
-                  :color "var(--muted)"}}
+   [:a {:href race-href
+        :class "runner-race-link"}
     [:span (flag/icon flag-src)]
-    [:span (str race " · " date)]]])
+    [:span (str race " · " date)]]
+   (if runner-select
+     runner-select
+     [:h1 name])])
 
 (def ^:private stat-box
   {:border "1px solid var(--border)"
@@ -68,13 +67,11 @@
           ^{:key value}
           (chart-button value label mode on-mode))))
 
-(defn runner-view [{:keys [race-href page state chart chart-mode on-chart-mode]}]
+(defn runner-view [{:keys [race-href page state chart chart-mode on-chart-mode
+                           runner-select]}]
   [:<>
-   [:a {:href race-href
-        :style {:color "var(--link)" :text-decoration "none"}}
-    "← Back to race"]
    (cond
-     page (header page)
+     page (header page runner-select race-href)
      (:error state) [:h1 "Runner not found"]
      :else [:p "Loading runner..."])
    (when (and page chart)

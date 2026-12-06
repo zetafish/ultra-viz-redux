@@ -73,6 +73,14 @@
 (defn- find-race [races slug]
   (some (fn [race] (when (= slug (:race/slug race)) race)) races))
 
+(defn runner-options [standings]
+  (->> standings
+       (sort-by (fn [r] (or (:standing/position r) 0)))
+       (mapv (fn [r] {:id (:runner/id r)
+                      :name (:runner/name r)
+                      :bib (:runner/bib r)
+                      :position (:standing/position r)}))))
+
 (defn page-data [races events slug runner ->date]
   (when runner
     (let [race (find-race races slug)
