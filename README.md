@@ -1,0 +1,75 @@
+# uv2
+
+A live dashboard for ultra races: leaderboards, lap splits, and charts. Clients
+mirror race state locally, then time travel, filter, sort, and inspect charts
+without further round trips.
+
+Status: early. The UI runs on recorded raceresult fixtures. Live source
+ingestion, PostgreSQL snapshot storage, and admin onboarding are designed in
+ADRs 0017 and 0018 but not built yet.
+
+## Stack
+
+- Backend: Clojure, Ring + Reitit on http-kit, donut.system, PostgreSQL via
+  next.jdbc and HoneySQL with Migratus migrations, Aero, Malli.
+- Frontend: ClojureScript with shadow-cljs, Reagent + re-frame, reitit, MUI X
+  Data Grid, ECharts.
+- Shared: `.cljc` namespaces for schemas, routes, and pure domain logic.
+
+## Quick start
+
+Prerequisites: Clojure CLI, Babashka, Node/npm, and Docker for the full stack.
+
+Host development (backend plus shadow-cljs watch):
+
+```
+npm install
+bb dev
+```
+
+- Dashboard: http://localhost:9631/index.html
+- Backend: http://localhost:3999
+- nREPL: `localhost:7889` (plain nREPL, no CIDER middleware)
+
+Full Docker stack:
+
+```
+bb up
+```
+
+Dashboard on `9631`, backend on `3999`, PostgreSQL on `5432` (`uv2`/`uv2`), and
+Adminer on `8080`. `bb down` stops services; `docker compose down -v` also wipes
+the database. Port `9630` is the shadow-cljs websocket for hot reload and must
+stay mapped.
+
+Tests and release:
+
+```
+bb test
+bb release
+```
+
+## Layout
+
+```
+src/clj/       backend (I/O allowed)
+src/cljs/      frontend (ClojureScript)
+src/cljc/      shared pure code
+resources/     fixtures and public assets
+test/          backend and shared tests
+docs/adr/      architecture decisions
+docs/ux/       UX rationale log
+docs/sources/  external data source notes
+```
+
+## Documentation
+
+- Requirements: `REQS.md`
+- Architecture decisions: `docs/adr/README.md`
+- UX rationale: `docs/ux/README.md`
+- Data sources: `docs/sources/`
+- Agent guidance: `AGENTS.md`
+
+## License
+
+MIT. See `LICENSE`.
