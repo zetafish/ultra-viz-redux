@@ -5,7 +5,8 @@
             [reitit.frontend.easy :as rfe]
             [uv2.routes :as routes]
             [uv2.units.home.component :as home]
-            [uv2.units.race.component :as race]))
+            [uv2.units.race.component :as race]
+            [uv2.units.runner.component :as runner]))
 
 (def ^:private api-base
   (if (= "9631" (.-port js/window.location))
@@ -42,10 +43,32 @@
       (.catch (fn [err]
                 (rf/dispatch [::standings-failed slug (str err)])))))
 
+(defn- load-runner! [[slug runner-id]]
+  (-> (js/fetch (str api-base "/api/races/" (js/encodeURIComponent slug)
+                     "/standings/" (js/encodeURIComponent runner-id))
+                #js {:headers #js {"Accept" "application/json"}})
+      (.then (fn [resp]
+               (if (.-ok resp)
+                 (.json resp)
+                 (throw (js/Error. (str "HTTP " (.-status resp)))))))
+      (.then (fn [data]
+               (rf/dispatch [::runner-loaded
+                             slug
+                             runner-id
+                             (js->clj data :keywordize-keys true)])))
+      (.catch (fn [err]
+                (rf/dispatch [::runner-failed slug runner-id (str err)])))))
+
 (defn- on-navigate [match]
   (rf/dispatch [::navigated match])
-  (when (= :uv2.routes/race (get-in match [:data :name]))
-    (rf/dispatch [::load-standings (get-in match [:path-params :event-id])])))
+  (let [name (get-in match [:data :name])
+        params (:path-params match)]
+    (case name
+      :uv2.routes/race
+      (rf/dispatch [::load-standings (:event-id params)])
+      :uv2.routes/runner
+      (rf/dispatch [::load-runner (:event-id params) (:runner-id params)])
+      nil)))
 
 (rf/reg-event-db ::initialize
   (fn [_ _] {:ready? true :loading? true}))
@@ -79,6 +102,24 @@
   (fn [db [_ slug error]]
     (assoc-in db [:standings slug] {:loading? false :error error})))
 
+(rf/reg-fx ::fetch-runner load-runner!)
+
+(rf/reg-event-fx ::load-runner
+  (fn [{:keys [db]} [_ slug runner-id]]
+    (if (get-in db [:runner slug runner-id])
+      {}
+      {:db (assoc-in db [:runner slug runner-id] {:loading? true})
+       ::fetch-runner [slug runner-id]})))
+
+(rf/reg-event-db ::runner-loaded
+  (fn [db [_ slug runner-id data]]
+    (assoc-in db [:runner slug runner-id]
+              {:loading? false :data data :error nil})))
+
+(rf/reg-event-db ::runner-failed
+  (fn [db [_ slug runner-id error]]
+    (assoc-in db [:runner slug runner-id] {:loading? false :error error})))
+
 (rf/reg-event-db ::events-loaded
   (fn [db [_ events]]
     (assoc db :events events :loading? false :error nil)))
@@ -94,12 +135,16 @@
 (rf/reg-sub ::route (fn [db _] (:route db)))
 (rf/reg-sub ::standings
   (fn [db [_ slug]] (get-in db [:standings slug])))
+(rf/reg-sub ::runner
+  (fn [db [_ slug runner-id]] (get-in db [:runner slug runner-id])))
 
 (defn- root []
   (let [route @(rf/subscribe [::route])]
     [:main {:style {:padding "2rem" :max-width "48rem" :margin "0 auto"}}
      (case (:name route)
        :uv2.routes/race [race/page (get-in route [:params :event-id])]
+       :uv2.routes/runner [runner/page (get-in route [:params :event-id])
+                           (get-in route [:params :runner-id])]
        [home/page])]))
 
 (defn ^:dev/after-load mount-root []

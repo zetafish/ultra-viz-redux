@@ -3,4 +3,7 @@
 (def routes
   [["/" {:name ::home}]
    ["/race/:event-id" {:name ::race
-                       :parameters {:path [:map [:event-id :string]]}}]])
+                       :parameters {:path [:map [:event-id :string]]}}]
+   ["/race/:event-id/runner/:runner-id"
+    {:name ::runner
+     :parameters {:path [:map [:event-id :string] [:runner-id :string]]}}]])

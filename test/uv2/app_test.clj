@@ -33,7 +33,8 @@
     (is (= 8 (count body)))
     (is (= 1 (:standing/position (first body))))
     (is (every? (fn [r]
-                  (and (string? (:runner/name r))
+                  (and (string? (:runner/id r))
+                       (string? (:runner/name r))
                        (int? (:standing/laps r))
                        (number? (:standing/km r))
                        (pos-int? (:standing/time-seconds r))
@@ -44,6 +45,20 @@
 (deftest standings-unknown-event
   (is (= 404 (:status (http/handler {:request-method :get
                                      :uri "/api/races/nope/standings"})))))
+
+(deftest runner-endpoint
+  (let [resp (http/handler {:request-method :get
+                            :uri "/api/races/sittard-2024/standings/anna-de-vries"})
+        body (body resp)]
+    (is (= 200 (:status resp)))
+    (is (= "Anna de Vries" (:runner/name body)))
+    (is (= 1 (:standing/position body)))))
+
+(deftest runner-unknown
+  (is (= 404 (:status (http/handler {:request-method :get
+                                     :uri "/api/races/sittard-2024/standings/nope"}))))
+  (is (= 404 (:status (http/handler {:request-method :get
+                                     :uri "/api/races/nope/standings/anna-de-vries"})))))
 
 (deftest config-reads
   (is (pos-int? (get-in (config/read-config) [:server :port]))))

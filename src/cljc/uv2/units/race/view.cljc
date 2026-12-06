@@ -53,11 +53,16 @@
          ^{:key column}
          [:th {:style (assoc cell :border-bottom "2px solid #ccc")} column])]]
      [:tbody
-      (for [{:keys [position name laps km time avg-pace last-lap]} rows]
+      (for [{:keys [position name href laps km time avg-pace last-lap]} rows]
         ^{:key position}
         [:tr
          [:td {:style num-cell} position]
-         [:td {:style cell} name]
+         [:td {:style cell}
+          (if href
+            [:a {:href href
+                 :style {:color "#1a0dab" :text-decoration "none"}}
+             name]
+            name)]
          [:td {:style num-cell} laps]
          [:td {:style num-cell} km]
          [:td {:style num-cell} time]

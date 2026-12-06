@@ -12,14 +12,18 @@
 (def ^:private standings
   {:loading? false
    :error nil
-   :rows [{:position 1
+   :rows [{:id "r1"
+           :href "#/race/a/runner/r1"
+           :position 1
            :name "Anna de Vries"
            :laps 24
            :km 160.9
            :time "23:59:12"
            :avg-pace "4:29/km"
            :last-lap "12:38"}
-          {:position 2
+          {:id "r2"
+           :href "#/race/a/runner/r2"
+           :position 2
            :name "Marco Janssen"
            :laps 24
            :km 160.9
@@ -60,8 +64,10 @@
         row (first (nth tbody 1))]
     (is (= :table (first table)))
     (is (= ["Pos" "Name" "Laps" "km" "Time" "Avg pace" "Last lap"] headers))
-    (is (= [1 "Anna de Vries" 24 160.9 "23:59:12" "4:29/km" "12:38"]
-           (mapv last (rest row))))
+    (is (= "Anna de Vries" (last (nth (nth row 2) 2))))
+    (is (= "#/race/a/runner/r1" (get-in row [2 2 1 :href])))
+    (is (= [1 24 160.9 "23:59:12" "4:29/km" "12:38"]
+           (mapv (fn [i] (last (nth row i))) [1 3 4 5 6 7])))
     (is (= 2 (count (nth tbody 1))))))
 
 (deftest standings-states-test

@@ -48,14 +48,16 @@
     (is (= "1:01:40/km" (:avg-pace (first (model/table-rows [(row 3700)])))))))
 
 (deftest table-rows-test
-  (is (= [{:position 1
+  (is (= [{:id "r1"
+           :position 1
            :name "Anna de Vries"
            :laps 24
            :km 160.9
            :time "23:59:12"
            :avg-pace "4:29/km"
            :last-lap "12:38"}
-          {:position 2
+          {:id "r2"
+           :position 2
            :name "Marco Janssen"
            :laps 23
            :km 154.2
@@ -63,14 +65,16 @@
            :avg-pace "4:40/km"
            :last-lap "12:42"}]
          (model/table-rows
-          [{:standing/position 1
+          [{:runner/id "r1"
+            :standing/position 1
             :runner/name "Anna de Vries"
             :standing/laps 24
             :standing/km 160.9
             :standing/time-seconds 86352
             :standing/avg-pace-s-per-km 269
             :standing/last-lap-seconds 758}
-           {:standing/position 2
+           {:runner/id "r2"
+            :standing/position 2
             :runner/name "Marco Janssen"
             :standing/laps 23
             :standing/km 154.2

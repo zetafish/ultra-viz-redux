@@ -5,6 +5,10 @@
             [uv2.units.race.model :as model]
             [uv2.units.race.view :as view]))
 
+(defn- with-href [slug row]
+  (assoc row :href (rfe/href :uv2.routes/runner
+                             {:event-id slug :runner-id (:id row)})))
+
 (defn page [slug]
   (let [events @(rf/subscribe [:uv2.core/events])
         loading? @(rf/subscribe [:uv2.core/loading?])
@@ -16,5 +20,6 @@
       :standings (if standings
                    {:loading? (:loading? standings)
                     :error (:error standings)
-                    :rows (model/table-rows (:data standings))}
+                    :rows (mapv (partial with-href slug)
+                                (model/table-rows (:data standings)))}
                    {:loading? true})})))

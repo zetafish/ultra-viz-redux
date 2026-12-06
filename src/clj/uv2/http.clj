@@ -21,6 +21,13 @@
     (response/response (standings/fake-standings))
     (response/not-found {:error "event not found"})))
 
+(defn race-runner [{{:keys [event-id runner-id]} :path-params}]
+  (if-not (event/find-event (catalog/list-events) event-id)
+    (response/not-found {:error "event not found"})
+    (if-let [runner (standings/fake-runner runner-id)]
+      (response/response runner)
+      (response/not-found {:error "runner not found"}))))
+
 (def ^:private cors-headers
   {"Access-Control-Allow-Origin" "*"
    "Access-Control-Allow-Methods" "GET, OPTIONS"
@@ -38,7 +45,8 @@
        (ring/router
         [["/api/health" {:get health}]
          ["/api/events" {:get events}]
-         ["/api/races/:event-id/standings" {:get race-standings}]]))
+         ["/api/races/:event-id/standings" {:get race-standings}]
+         ["/api/races/:event-id/standings/:runner-id" {:get race-runner}]]))
       (muuntaja/wrap-format)
       (wrap-resource "public")
       (wrap-content-type)
