@@ -20,8 +20,13 @@ A `[Pace] [Cum Pace]` switch selects the series, plotted on the ECharts canvas:
 - laps slower than that bound (stops at an aid station, a long rest) are drawn
   as a small triangle on the top edge, labelled with their real pace, so they
   cannot flatten the rest of the chart;
+- each such lap also shades a gray, full-height column over its pause interval,
+  from the previous lap's elapsed time to the slow lap's elapsed time, in both
+  modes;
 - `Pace` plots each lap's pace; `Cum Pace` plots the running average pace,
-  total elapsed time divided by total distance covered so far;
+  total elapsed time divided by total distance covered so far, and draws the
+  segment through a slow lap dotted so a stop reads differently from real
+  pacing;
 - an open circle at the runner's fastest lap, filled with the page background so
   the line does not show through it;
 - line and axes use the theme tokens so day and night both read correctly, and
@@ -45,6 +50,11 @@ every ordinary lap collapses into a thin band at the bottom. A median-relative
 cap keeps the axis on the runner's working pace, while the off-scale triangles
 keep the stops discoverable instead of deleting them.
 
+In Cum Pace a stop appears as a straight rise in the running average, which can
+be mistaken for a real worsening of pace. Drawing the segment through the slow
+lap dotted, and shading a gray column over the same interval, makes it read as
+time stopped rather than pace drifting.
+
 ## Alternatives considered
 
 1. Lap number on the x-axis: hides when laps happened and compresses rest
@@ -61,5 +71,8 @@ keep the stops discoverable instead of deleting them.
   canvas output needs the textual stats and aria description for accessibility.
 - The median-relative cap is a heuristic: a runner whose whole race is unusually
   slow still gets a full-range axis, because the cap moves with the median.
+- The gray pause column uses the `--pause-band` theme token and draws through
+  the ECharts `markArea` component, which must be registered in the modular
+  build.
 - The mode persists in `localStorage` under `uv2.runner.chart-mode`.
 - Follow-up: the switch can host more chart types (for example elevation).

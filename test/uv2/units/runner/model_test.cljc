@@ -60,6 +60,7 @@
             :cum-points [[300 300] [620 310] [900 300]]
             :cum-runs [{:slow? false
                         :points [[300 300] [620 310] [900 300]]}]
+            :pauses []
             :x-max 900
             :x-axis-max 1440
             :x-interval 120
@@ -82,7 +83,8 @@
     (is (= [280 3500] [(:pace-min chart) (last (last (:points chart)))]))
     (is (= [{:slow? false :points [[300 300] [620 310] [900 300]]}
             {:slow? true :points [[900 300] [7900 1580]]}]
-           (:cum-runs chart)))))
+           (:cum-runs chart)))
+    (is (= [[900 7900]] (:pauses chart)))))
 
 (deftest runner-options-test
   (is (= [{:id "1" :name "Anna" :bib "10" :position 1}

@@ -89,10 +89,14 @@
                                               (when (> pace cap) i))
                                             paces))
                          [])
+          pauses (->> slow-indices
+                      (filter pos?)
+                      (mapv (fn [i] [(nth times (dec i)) (nth times i)])))
           cum-runs (line-runs cum-points slow-indices)]
       {:points points
        :cum-points cum-points
        :cum-runs cum-runs
+       :pauses pauses
        :x-max (peek times)
        :x-axis-max (* interval 12)
        :x-interval interval

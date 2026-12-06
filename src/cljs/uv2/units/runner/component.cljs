@@ -16,6 +16,7 @@
                   components/GridComponent
                   components/TooltipComponent
                   components/MarkPointComponent
+                  components/MarkAreaComponent
                   components/AriaComponent
                   renderers/CanvasRenderer])
 
@@ -76,7 +77,16 @@
                       :data (clj->js points)}))
     arr))
 
-(defn- chart-option [{:keys [points cum-runs x-axis-max x-interval
+(defn- pause-area [pauses]
+  (when (seq pauses)
+    #js {:silent true
+         :z 0
+         :itemStyle #js {:color (css-var "--pause-band")}
+         :data (clj->js (mapv (fn [[start end]]
+                                [{:xAxis start} {:xAxis end}])
+                              pauses))}))
+
+(defn- chart-option [{:keys [points cum-runs pauses x-axis-max x-interval
                             pace-min pace-max pace-over
                             cum-pace-min cum-pace-max fastest]} name mode]
   (let [cum? (= :cum-pace mode)
@@ -96,20 +106,24 @@
                            " above the visible range at the top edge.")))
         cum-note (when (some :slow? cum-runs)
                    " Dotted segments mark laps slower than three times the median, such as stops.")
+        pause-note (when (seq pauses) " Gray bands mark pauses.")
+        pause (pause-area pauses)
         pace-series (line-series "Pace" points line)
         _ (when-not cum?
             (aset pace-series "markPoint"
                   #js {:data (mark-data fastest pace-over y-max
                                         background muted line)}))
-        series (if cum? (cum-series cum-runs line) #js [pace-series])]
+        series (if cum? (cum-series cum-runs line) #js [pace-series])
+        _paused (when (and pause (pos? (alength series)))
+                  (aset (aget series 0) "markArea" pause))]
     #js {:animation false
          :aria #js {:enabled true
                     :description (if cum?
                                    (str "Cumulative average pace over elapsed time for "
-                                        name "." cum-note)
+                                        name "." cum-note pause-note)
                                    (str "Lap pace over elapsed time for " name
                                         ". An open circle marks the fastest lap."
-                                        over-note))}
+                                        over-note pause-note))}
          :grid #js {:left 8 :right 16 :top 16 :bottom 8 :containLabel true}
          :tooltip #js {:trigger "axis"
                        :backgroundColor surface

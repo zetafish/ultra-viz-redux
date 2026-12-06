@@ -24,6 +24,7 @@
   --tooltip-bg: #f8f8f8;
   --tooltip-fg: #000000;
   --tooltip-border: #999999;
+  --pause-band: #e4e4e4;
   --lap-pace-1: #cddcf0;
   --lap-pace-2: #9fc0e2;
   --lap-pace-3: #6f9fd0;
@@ -58,6 +59,7 @@
   --tooltip-bg: #2a2a2a;
   --tooltip-fg: #f5f5f5;
   --tooltip-border: #555555;
+  --pause-band: #2e2e2e;
   --lap-pace-1: #2e4a66;
   --lap-pace-2: #3f6385;
   --lap-pace-3: #5787ad;
