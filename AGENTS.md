@@ -14,13 +14,15 @@ code is not yet scaffolded.
 
 ## Read first
 
-1. `docs/adr/README.md` and every accepted ADR in `docs/adr/`.
-2. `docs/ux/README.md` and the UX entries in `docs/ux/`.
-3. The relevant file in `docs/sources/` before integrating an external data
+1. `REQS.md` for the current requirements and their status markers.
+2. `docs/adr/README.md` and every accepted ADR in `docs/adr/`.
+3. `docs/ux/README.md` and the UX entries in `docs/ux/`.
+4. The relevant file in `docs/sources/` before integrating an external data
    source.
 
 These are the source of truth for architecture. Do not contradict an accepted
-ADR without superseding it.
+ADR without superseding it. Keep `REQS.md` status markers current when you
+implement or change a requirement.
 
 ## Decided stack
 
