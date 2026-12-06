@@ -19,6 +19,12 @@
    :standing/avg-pace-s-per-km 269
    :standing/last-lap-seconds 758})
 
+(def ^:private races
+  [{:race/slug "test-2027"
+    :race/name "Test 24h"
+    :race/country "NED"
+    :race/started-at "2027-05-08T10:00:00Z"}])
+
 (deftest page-data-test
   (is (= {:name "Anna de Vries"
           :flag "🇳🇱"
@@ -30,8 +36,21 @@
                   {:label "Time" :value "23:59:12"}
                   {:label "Avg pace" :value "4:29"}
                   {:label "Last lap" :value "12:38"}]}
-         (model/page-data events "a" runner (constantly "DATE")))))
+         (model/page-data [] events "a" runner (constantly "DATE")))))
+
+(deftest race-context-test
+  (is (= {:name "Anna de Vries"
+          :flag "🇳🇱"
+          :race "Test 24h"
+          :date "DATE"
+          :stats [{:label "Position" :value "1"}
+                  {:label "Laps" :value "24"}
+                  {:label "Distance" :value "160.9 km"}
+                  {:label "Time" :value "23:59:12"}
+                  {:label "Avg pace" :value "4:29"}
+                  {:label "Last lap" :value "12:38"}]}
+         (model/page-data races [] "test-2027" runner (constantly "DATE")))))
 
 (deftest missing-test
-  (is (nil? (model/page-data events "a" nil (constantly "DATE"))))
-  (is (nil? (model/page-data events "z" runner (constantly "DATE")))))
+  (is (nil? (model/page-data [] events "a" nil (constantly "DATE"))))
+  (is (nil? (model/page-data [] events "z" runner (constantly "DATE")))))

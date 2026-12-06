@@ -11,12 +11,19 @@
    {:label "Avg pace" :value (time/pace (:standing/avg-pace-s-per-km runner))}
    {:label "Last lap" :value (time/minutes-seconds (:standing/last-lap-seconds runner))}])
 
-(defn page-data [events slug runner ->date]
-  (when-let [e (event/find-event events slug)]
-    (when runner
-      (let [code (:event/country e)]
+(defn- find-race [races slug]
+  (some (fn [race] (when (= slug (:race/slug race)) race)) races))
+
+(defn page-data [races events slug runner ->date]
+  (when runner
+    (let [race (find-race races slug)
+          e (event/find-event events slug)
+          name (or (:race/name race) (:event/name e))
+          code (or (:race/country race) (:event/country e))
+          start (or (:race/started-at race) (:event/start e))]
+      (when name
         {:name (:runner/name runner)
          :flag (country/flag code)
-         :race (:event/name e)
-         :date (->date (:event/start e))
+         :race name
+         :date (->date start)
          :stats (stats runner)}))))

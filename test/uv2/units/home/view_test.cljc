@@ -19,6 +19,7 @@
              :name "A"
              :city "Sittard"
              :flag "🇳🇱"
+             :href "/race/test-2027"
              :date "DATE"}
         hiccup (view/home-view {:rows [row] :loading? false :error nil})
         list (last hiccup)
@@ -26,7 +27,8 @@
     (is (= :ul (first list)))
     (is (= :li (first li)))
     (is (= "1" (:key (meta li))))
-    (is (= :span (first (nth li 2))))
+    (is (= :a (first (nth li 2))))
     (is (= "A" (nth (nth li 2) 2)))
+    (is (= "/race/test-2027" (get-in li [2 1 :href])))
     (is (= ["🇳🇱" " " "Sittard"] (vec (drop 2 (nth li 3)))))
     (is (= "DATE" (last (nth li 4))))))

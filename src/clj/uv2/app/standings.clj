@@ -31,9 +31,9 @@
      :standing/avg-pace-s-per-km (long (Math/round (/ (double time-s) km)))
      :standing/last-lap-seconds (:passing/laps-s p)}))
 
-(defn- derive [fixture]
-  (let [runners (into {} (map (juxt :runner/id identity) (:runners fixture)))]
-    (->> (latest-passings (:passings fixture))
+(defn derive-standings [snapshot]
+  (let [runners (into {} (map (juxt :runner/id identity) (:runners snapshot)))]
+    (->> (latest-passings (:passings snapshot))
          (keep (fn [[runner-id p]]
                  (when-let [r (get runners runner-id)]
                    (standing r p))))
@@ -41,13 +41,19 @@
          (map-indexed (fn [i row] (assoc row :standing/position (inc i))))
          vec)))
 
+(defn standings-from-snapshot [snapshot]
+  (if snapshot (derive-standings snapshot) []))
+
+(defn find-standing [standings runner-id]
+  (first (filter #(= runner-id (:runner/id %)) standings)))
+
 (def ^:private derived
   (into {}
-        (map (fn [slug] [slug (delay (derive (read-fixture slug)))]))
+        (map (fn [slug] [slug (delay (derive-standings (read-fixture slug)))]))
         fixture-slugs))
 
 (defn fake-standings [slug]
   (or (some-> (get derived slug) deref) []))
 
 (defn fake-runner [slug runner-id]
-  (first (filter #(= runner-id (:runner/id %)) (fake-standings slug))))
+  (find-standing (fake-standings slug) runner-id))

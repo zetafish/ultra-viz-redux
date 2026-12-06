@@ -21,17 +21,33 @@
 (defn events [_]
   (response/response (catalog/list-events)))
 
-(defn race-standings [{{:keys [event-id]} :path-params}]
-  (if (event/find-event (catalog/list-events) event-id)
-    (response/response (standings/fake-standings event-id))
-    (response/not-found {:error "event not found"})))
+(defn- snapshot-standings [snapshot-store race]
+  (standings/standings-from-snapshot
+   (snapshots/get-snapshot snapshot-store
+                           (:race/id race)
+                           (:race/epoch race))))
 
-(defn race-runner [{{:keys [event-id runner-id]} :path-params}]
-  (if-not (event/find-event (catalog/list-events) event-id)
-    (response/not-found {:error "event not found"})
-    (if-let [runner (standings/fake-runner event-id runner-id)]
+(defn- race-standings [race-store snapshot-store
+                       {{:keys [event-id]} :path-params}]
+  (if-let [race (races/find-by-slug race-store event-id)]
+    (response/response (snapshot-standings snapshot-store race))
+    (if (event/find-event (catalog/list-events) event-id)
+      (response/response (standings/fake-standings event-id))
+      (response/not-found {:error "event not found"}))))
+
+(defn- race-runner [race-store snapshot-store
+                    {{:keys [event-id runner-id]} :path-params}]
+  (if-let [race (races/find-by-slug race-store event-id)]
+    (if-let [runner (standings/find-standing
+                     (snapshot-standings snapshot-store race)
+                     runner-id)]
       (response/response runner)
-      (response/not-found {:error "runner not found"}))))
+      (response/not-found {:error "runner not found"}))
+    (if-not (event/find-event (catalog/list-events) event-id)
+      (response/not-found {:error "event not found"})
+      (if-let [runner (standings/fake-runner event-id runner-id)]
+        (response/response runner)
+        (response/not-found {:error "runner not found"})))))
 
 (defn- list-races [store _]
   (response/response (races/list! store)))
@@ -115,8 +131,10 @@
         [["/api/health" {:get health}]
          ["/api/events" {:get events}]
          ["/api/races" {:get (partial list-races race-store)}]
-         ["/api/races/:event-id/standings" {:get race-standings}]
-         ["/api/races/:event-id/standings/:runner-id" {:get race-runner}]
+         ["/api/races/:event-id/standings"
+          {:get (partial race-standings race-store snapshot-store)}]
+         ["/api/races/:event-id/standings/:runner-id"
+          {:get (partial race-runner race-store snapshot-store)}]
          ["/api/admin/races" {:get (partial list-races race-store)
                               :post (partial admin-onboard race-store)}]
          ["/api/admin/races/:id/activate"

@@ -87,6 +87,9 @@
 (defn list! [race-store]
   (store/list-races race-store))
 
+(defn find-by-slug [race-store slug]
+  (some #(when (= slug (:race/slug %)) %) (store/list-races race-store)))
+
 (defn- require-race [race-store race-id]
   (or (store/get-race race-store race-id)
       (throw (ex-info "race not found" {:type :not-found}))))

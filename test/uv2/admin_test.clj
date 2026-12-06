@@ -255,3 +255,45 @@
 (deftest activation-unknown-race
   (let [{:keys [handler]} (activation-handler (fn [_] nil))]
     (is (= 404 (:status (post-action handler 999 "activate"))))))
+
+(defn- handler-with-snapshot []
+  (let [races (race-store/memory)
+        snapshots (snapshot-store/memory)
+        handler (http/make-handler {:race-store races
+                                    :snapshot-store snapshots})]
+    (post-race handler (dto {}))
+    (snapshot-store/put-snapshot!
+     snapshots 1 1
+     {:runners [{:runner/id "119" :runner/name "Tibor Erős"}
+                {:runner/id "7" :runner/name "Second"}]
+      :passings [{:passing/point-id "loop" :passing/runner-id "119"
+                  :passing/n 2 :passing/elapsed-s 7200
+                  :passing/laps-s 3600 :passing/km 13.4}
+                 {:passing/point-id "loop" :passing/runner-id "7"
+                  :passing/n 1 :passing/elapsed-s 4000
+                  :passing/laps-s 4000 :passing/km 6.7}]})
+    handler))
+
+(deftest standings-from-stored-snapshot
+  (let [handler (handler-with-snapshot)
+        body (body (handler {:request-method :get
+                             :uri "/api/races/test-2027/standings"}))]
+    (is (= 2 (count body)))
+    (is (= "Tibor Erős" (:runner/name (first body))))
+    (is (= 1 (:standing/position (first body))))
+    (is (= 2 (:standing/laps (first body))))))
+
+(deftest runner-from-stored-snapshot
+  (let [handler (handler-with-snapshot)
+        resp (handler {:request-method :get
+                       :uri "/api/races/test-2027/standings/7"})
+        runner (body resp)]
+    (is (= 200 (:status resp)))
+    (is (= "Second" (:runner/name runner)))
+    (is (= 2 (:standing/position runner)))))
+
+(deftest standings-without-snapshot-empty
+  (let [handler (test-handler)]
+    (post-race handler (dto {}))
+    (is (= [] (body (handler {:request-method :get
+                              :uri "/api/races/test-2027/standings"}))))))

@@ -23,17 +23,36 @@
           :flag "🇳🇱"
           :place "Sittard, Netherlands"
           :results-url "https://my.raceresult.com/272873/results"}
-         (model/page-data events "a" (constantly "DATE"))))
+         (model/page-data [] events "a" (constantly "DATE"))))
   (is (= {:name "Race B"
           :date "DATE"
           :flag "🇧🇪"
           :place "Elsewhere, Belgium"
           :results-url nil}
-         (model/page-data events "b" (constantly "DATE")))))
+         (model/page-data [] events "b" (constantly "DATE")))))
+
+(def ^:private races
+  [{:race/id 1
+    :race/slug "test-2027"
+    :race/name "Test 24h"
+    :race/city "Sittard"
+    :race/country "NED"
+    :race/started-at "2027-05-08T10:00:00Z"
+    :race/source {:source/type :event/raceresult :source/event-id 999999}}])
+
+(deftest race-page-data-test
+  (is (= {:name "Test 24h"
+          :date "DATE"
+          :flag "🇳🇱"
+          :place "Sittard, Netherlands"
+          :results-url "https://my.raceresult.com/999999/results"}
+         (model/page-data races [] "test-2027" (constantly "DATE"))))
+  (is (= "Test 24h"
+         (:name (model/page-data races events "test-2027" (constantly "DATE"))))))
 
 (deftest not-found-test
-  (is (nil? (model/page-data events "z" identity)))
-  (is (nil? (model/page-data [] "a" identity))))
+  (is (nil? (model/page-data [] events "z" identity)))
+  (is (nil? (model/page-data [] [] "a" identity))))
 
 (deftest pace-format-test
   (let [row (fn [pace]

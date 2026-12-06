@@ -19,26 +19,26 @@ alone.
 
 The home page shows the races onboarded into the system, newest first.
 
-## R2. Race page for catalog fixtures (✅ DONE)
+## R2. Race page for onboarded races (✅ DONE)
 
-The race page for the stub catalog fixtures is reachable by direct URL. The
-header shows the event name, date, flag + city, country, and a link to the
-official results. The header is followed by the standings table (R3). The home
-page no longer links to it; wiring onboarded races to a detail page is out of
-scope.
+Clicking a race on the home page opens its race page by slug. The header shows
+the race name, date, flag + city, country, and the raceresult results link. It
+is followed by the standings table (R3). The stub catalog fixtures remain
+reachable by direct URL.
 
 ## R3. Race standings table (✅ DONE)
 
 The race page shows the standings at the current moment in a table with these
-columns: position, name, laps, km, time, avg pace, last lap. Data is derived
-from the sittard fixtures until a live source is wired in.
+columns: position, name, laps, km, time, avg pace, last lap. For onboarded races
+the rows are derived from the race's stored snapshot; the catalog fixtures
+remain for the direct-URL fixture pages.
 
 ## R4. Runner detail page (✅ DONE)
 
 Clicking a runner in the standings table navigates to a runner detail page.
 The page shows the runner's name, event context, and current stats: position,
-laps, distance, time, avg pace, and last lap. Data is derived from the sittard
-fixtures until a live source is wired in.
+laps, distance, time, avg pace, and last lap. For onboarded races the stats come
+from the stored snapshot; the catalog fixtures remain for fixture pages.
 
 ## R5. Admin onboards races (✅ DONE)
 
