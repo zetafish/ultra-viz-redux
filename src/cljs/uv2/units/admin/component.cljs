@@ -28,7 +28,7 @@
         import-url @(rf/subscribe [:uv2.core/admin-import-url])
         import @(rf/subscribe [:uv2.core/admin-import])]
     (view/admin-view
-     (assoc (model/page-data races format/date)
+     (assoc (model/page-data races format/date (.now js/Date))
             :loading? loading?
             :error error
             :form form

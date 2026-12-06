@@ -6,14 +6,16 @@
   (let [races [{:race/id 1
                 :race/slug "test-2027"
                 :race/name "Test 24h"
-                :race/started-at "2027-05-08T10:00"
+                :race/started-at "2027-05-08T10:00:00Z"
+                :race/finished-at "2027-05-09T10:00:00Z"
                 :race/country "NED"
                 :race/city "Sittard"
                 :race/activation-state :onboarded
                 :race/source {:source/type :event/raceresult
                               :source/event-id 999999
                               :source/page "results"}}]
-        data (model/page-data races (constantly "DATE"))]
+        data (model/page-data races (constantly "DATE")
+                              (inst-ms #inst "2027-05-08T12:00:00Z"))]
     (is (= {:rows [{:key "1"
                     :id 1
                     :slug "test-2027"
@@ -22,11 +24,27 @@
                     :flag "🇳🇱"
                     :city "Sittard"
                     :source "raceresult · 999999 · results"
+                    :race-status "started"
                     :state "onboarded"}]}
            data))))
 
+(deftest race-status-test
+  (let [race {:race/started-at "2027-05-08T10:00:00Z"
+              :race/finished-at "2027-05-09T10:00:00Z"}]
+    (is (= :not-started
+           (model/race-status race (inst-ms #inst "2027-05-08T09:00:00Z"))))
+    (is (= :started
+           (model/race-status race (inst-ms #inst "2027-05-08T12:00:00Z"))))
+    (is (= :finished
+           (model/race-status race (inst-ms #inst "2027-05-09T11:00:00Z"))))))
+
+(deftest race-status-without-finish-test
+  (let [race {:race/started-at "2027-05-08T10:00:00Z"}]
+    (is (= :started
+           (model/race-status race (inst-ms #inst "2028-01-01T00:00:00Z"))))))
+
 (deftest empty-races-test
-  (is (= {:rows []} (model/page-data [] identity))))
+  (is (= {:rows []} (model/page-data [] identity 0))))
 
 (def ^:private filled-form
   {:race/slug "sittard-2027"

@@ -123,4 +123,4 @@ in-place edit.
 
 - Related ADRs: 0004 (SSE and `Last-Event-ID`), 0009 (live state contract),
   0012 (persistence), 0017 (snapshot storage and fetch engine)
-- References: UX 0006 (admin onboarding and activation), R5 in `REQS.md`
+- References: UX 0006 (admin onboarding and activation), R6 in `REQS.md`

@@ -10,12 +10,14 @@
 
 Add an admin page at `/admin/races`, separate from the public dashboard.
 
-**Race list.** A table of races with: name, date, source, activation state,
-last fetched, and row actions. Activation states are `onboarded` (entry exists,
-no data), `fetching` (full fetch running), `polling` (live data), `paused`
-(poller stopped, data kept), `archived` (finished, no poller), and `error`
-(last activation or fetch failed). Race state (pre/live/finished) is shown
-separately from activation state.
+**Race list.** A table of races with: name, date, source, race status,
+activation status, last fetched, and row actions. Race status is `not started`,
+`started`, or `finished`, derived from the start and finish times. Activation
+status is `deactivated` (`onboarded`, `paused`, or `error`) or `activated`
+(`fetching`, `polling`, or `archived`); it is shown separately from race status.
+Internally these map to the finer activation states `onboarded`, `fetching`,
+`polling`, `paused`, `archived`, and `error`, and the per-action outcome text
+reports paused and error separately.
 
 **Onboarding.** A form collects the source type (`raceresult`), source event id,
 page, and display metadata (name, date, timezone, rules). Submitting creates the
@@ -107,6 +109,6 @@ single action with the same underlying semantics.
 
 ## References
 
-- Requirement R5 in `REQS.md`.
+- Requirements R5 and R6 in `REQS.md`.
 - ADR 0009 (sequence and resume), ADR 0017 (fetch engine states, finished
   races), ADR 0018 (epoch and reset).

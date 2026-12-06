@@ -5,12 +5,42 @@
 (defn- label [v]
   (when v (name v)))
 
+(defn- ->ms [v]
+  (cond
+    (nil? v) nil
+    (number? v) v
+    (inst? v) (inst-ms v)
+    (string? v) #?(:clj (try
+                          (.toEpochMilli (java.time.Instant/parse v))
+                          (catch Exception _ nil))
+                   :cljs (let [n (js/Date.parse v)]
+                           (when-not (js/isNaN n) n)))
+    :else nil))
+
+(defn race-status
+  "Returns :not-started, :started, or :finished for a race at now-ms."
+  [race now-ms]
+  (let [start (->ms (:race/started-at race))
+        finish (->ms (:race/finished-at race))]
+    (cond
+      (and finish now-ms (>= now-ms finish)) :finished
+      (and start now-ms (>= now-ms start)) :started
+      :else :not-started)))
+
+(def ^:private status-labels
+  {:not-started "not started"
+   :started "started"
+   :finished "finished"})
+
+(defn- status-label [status]
+  (get status-labels status))
+
 (defn- source-label [{:source/keys [type event-id page list contest]}]
   (when-let [parts (seq (remove str/blank?
                                 (map str [(label type) event-id page list contest])))]
     (str/join " · " parts)))
 
-(defn page-data [races ->date]
+(defn page-data [races ->date now-ms]
   {:rows (mapv (fn [race]
                  (let [code (:race/country race)]
                    {:key (str (:race/id race))
@@ -21,6 +51,7 @@
                     :flag (country/flag code)
                     :city (:race/city race)
                     :source (source-label (:race/source race))
+                    :race-status (status-label (race-status race now-ms))
                     :state (label (:race/activation-state race))}))
                races)})
 
