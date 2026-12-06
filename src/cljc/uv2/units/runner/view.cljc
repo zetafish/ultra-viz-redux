@@ -40,7 +40,7 @@
    (for [item items]
      (with-meta (stat item) {:key (:label item)}))])
 
-(defn runner-view [{:keys [race-href page state]}]
+(defn runner-view [{:keys [race-href page state chart]}]
   [:<>
    [:a {:href race-href
         :style {:color "var(--link)" :text-decoration "none"}}
@@ -49,5 +49,13 @@
      page (header page)
      (:error state) [:h1 "Runner not found"]
      :else [:p "Loading runner..."])
+   (when (and page chart)
+     [:section {:style {:margin-top "1.5rem"}}
+      [:h2 {:style {:font-size "1rem"
+                    :font-weight "normal"
+                    :color "var(--muted)"
+                    :margin "0 0 0.5rem"}}
+       "Pace"]
+      chart])
    (when page
      (stats (:stats page)))])

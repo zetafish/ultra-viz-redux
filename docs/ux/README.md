@@ -42,6 +42,7 @@ component library, accessibility baseline, interaction model, i18n.
 | 0008 | Theme switcher on the top right         | interaction | accepted |
 | 0009 | Rectangular flag icons                  | visual      | accepted |
 | 0010 | Delete race requires typing the slug     | interaction | accepted |
+| 0011 | Runner pace chart                       | visual      | accepted |
 
 ## Template
 

@@ -32,7 +32,7 @@
 
 (deftest stats-test
   (let [hiccup (render {})
-        stats (nth hiccup 3)
+        stats (last hiccup)
         rows (mapv (fn [d] [(last (nth d 2)) (last (nth d 3))])
                    (nth stats 2))]
     (is (= :dl (first stats)))
@@ -43,6 +43,14 @@
             ["Avg pace" "4:29"]
             ["Last lap" "12:38"]]
            rows))))
+
+(deftest chart-test
+  (let [chart [:div "chart"]
+        hiccup (render {:chart chart})
+        section (nth hiccup 3)]
+    (is (= chart (last section)))
+    (is (= "Pace" (last (nth section 2))))
+    (is (= (last (render {})) (last hiccup)))))
 
 (deftest states-test
   (is (= [:p "Loading runner..."]

@@ -51,6 +51,18 @@
                   {:label "Last lap" :value "12:38"}]}
          (model/page-data races [] "test-2027" runner (constantly "DATE")))))
 
+(deftest pace-chart-test
+  (let [runner (assoc runner
+                      :standing/lap-seconds [300 320 280]
+                      :standing/lap-paces [300 320 280])
+        page (model/page-data [] events "a" runner (constantly "DATE"))]
+    (is (= {:points [[300 300] [620 320] [900 280]]
+            :x-max 900
+            :pace-min 280
+            :pace-max 320}
+           (:chart page))))
+  (is (nil? (:chart (model/page-data [] events "a" runner (constantly "DATE"))))))
+
 (deftest missing-test
   (is (nil? (model/page-data [] events "a" nil (constantly "DATE"))))
   (is (nil? (model/page-data [] events "z" runner (constantly "DATE")))))

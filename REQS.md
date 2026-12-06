@@ -36,9 +36,10 @@ remain for the direct-URL fixture pages.
 ## R4. Runner detail page (✅ DONE)
 
 Clicking a runner in the standings table navigates to a runner detail page.
-The page shows the runner's name, event context, and current stats: position,
-laps, distance, time, avg pace, and last lap. For onboarded races the stats come
-from the stored snapshot; the catalog fixtures remain for fixture pages.
+The page shows the runner's name, event context, a Pace chart of lap pace over
+elapsed time, and current stats: position, laps, distance, time, avg pace, and
+last lap. For onboarded races the stats come from the stored snapshot; the
+catalog fixtures remain for fixture pages.
 
 ## R5. Admin onboards races (✅ DONE)
 
