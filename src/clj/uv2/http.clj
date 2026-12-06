@@ -1,15 +1,17 @@
 (ns uv2.http
-  (:require [muuntaja.middleware :as muuntaja]
+  (:require [malli.core :as m]
+            [muuntaja.middleware :as muuntaja]
             [org.httpkit.server :as http]
             [reitit.ring :as ring]
             [ring.middleware.content-type :refer [wrap-content-type]]
             [ring.middleware.resource :refer [wrap-resource]]
             [ring.util.response :as response]
-            [uv2.adapters.source.raceresult]
+            [uv2.adapters.source.raceresult :as raceresult]
             [uv2.adapters.standings.fake :as fixtures]
             [uv2.adapters.store.race :as race-store]
             [uv2.adapters.store.snapshot :as snapshot-store]
             [uv2.app.catalog :as catalog]
+            [uv2.app.onboarding :as onboarding]
             [uv2.app.races :as races]
             [uv2.app.standings :as standings]
             [uv2.model.event :as event]
@@ -70,6 +72,22 @@
             :conflict (-> (response/response {:error "race already exists"})
                           (response/status 409))
             (throw e)))))))
+
+(defn- admin-prefill [fetch-metadata req]
+  (let [body (:body-params req)]
+    (if-let [explain (m/explain schema/PrefillRequest body)]
+      (response/bad-request {:error "invalid prefill request"
+                             :details (pr-str explain)})
+      (try
+        (response/response (onboarding/prefill fetch-metadata (:url body)))
+        (catch clojure.lang.ExceptionInfo e
+          (if (= :invalid-url (:type (ex-data e)))
+            (response/bad-request {:error "invalid raceresult URL"})
+            (-> (response/response {:error "could not fetch race details"})
+                (response/status 502))))
+        (catch Exception _
+          (-> (response/response {:error "could not fetch race details"})
+              (response/status 502)))))))
 
 (defn- parse-id [s]
   (try
@@ -146,9 +164,10 @@
 (defn- not-found [_]
   (response/not-found {:error "not found"}))
 
-(defn make-handler [{:keys [race-store snapshot-store make-source]
+(defn make-handler [{:keys [race-store snapshot-store make-source fetch-metadata]
                      :or {snapshot-store (snapshot-store/memory)
-                          make-source source/create}}]
+                          make-source source/create
+                          fetch-metadata raceresult/fetch-prefill-metadata}}]
   (-> (ring/ring-handler
        (ring/router
         [["/api/health" {:get health}]
@@ -160,6 +179,8 @@
           {:get (partial race-runner race-store snapshot-store)}]
          ["/api/admin/races" {:get (partial list-races race-store)
                               :post (partial admin-onboard race-store)}]
+         ["/api/admin/races/prefill"
+          {:post (partial admin-prefill fetch-metadata)}]
          ["/api/admin/races/:id/activate"
           {:post (partial admin-activate race-store snapshot-store make-source)}]
          ["/api/admin/races/:id/source"

@@ -87,6 +87,12 @@
    [:race/city {:optional true} :string]
    [:race/source Source]])
 
+(def PrefillRequest
+  "Admin input that asks the server to derive an onboarding form from a
+  published source URL."
+  [:map
+   [:url [:string {:min 1}]]])
+
 (def Snapshot
   "What a source hands over: everything it knows now."
   [:map

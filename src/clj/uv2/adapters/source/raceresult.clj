@@ -14,6 +14,7 @@
 
 (def ^:private headers
   {"User-Agent" user-agent
+   "Accept-Encoding" "identity"
    "Accept" "application/json"})
 
 (defn- encode [s]
@@ -25,8 +26,11 @@
        (map (fn [[k v]] (str (name k) "=" (encode v))))
        (str/join "&")))
 
-(defn- http-json [url]
-  (let [{:keys [status body error]} @(http/get url {:headers headers
+(defn- http-get
+  "Fetches url and returns the body, throwing on transport or HTTP errors."
+  [url accept]
+  (let [{:keys [status body error]} @(http/get url {:headers (assoc headers
+                                                                    "Accept" accept)
                                                     :timeout request-timeout-ms})]
     (cond
       error
@@ -37,10 +41,20 @@
       (throw (ex-info (str "raceresult request failed: " url " (" status ")")
                       {:url url :status status :body body}))
 
-      :else
-      {:status status
-       :json (when (and body (not (str/blank? body)))
-               (json/read-value body mapper))})))
+      :else body)))
+
+(defn- http-json [url]
+  (let [body (http-get url "application/json")]
+    {:json (when (and body (not (str/blank? body)))
+             (json/read-value body mapper))}))
+
+(defn- page-ld-json [html]
+  (when-let [[_ body] (and html
+                           (re-find #"<script[^>]*type=\"application/ld\+json\"[^>]*>([\s\S]*?)</script>"
+                                    html))]
+    (try
+      (json/read-value body)
+      (catch Exception _ nil))))
 
 (defn- config-url [cfg]
   (str "https://" (or (:host cfg) default-host)
@@ -57,6 +71,21 @@
       (throw (ex-info "raceresult config has no server"
                       {:config cfg :response json})))
     json))
+
+(defn fetch-prefill-metadata
+  "Fetches the raceresult config and the page's schema.org JSON-LD for a
+  parsed publish URL. Config keeps string keys because the prefill form
+  derivation reads the raw wire shape."
+  [{:keys [host event-id page] :as parsed}]
+  (let [cfg {:host host :event-id event-id :page page}
+        config-body (http-get (config-url cfg) "application/json")
+        config (when-not (str/blank? (str config-body))
+                 (json/read-value config-body))
+        base (str "https://" (or host default-host) "/" event-id "/" page)
+        ld (try
+             (page-ld-json (http-get base "text/html"))
+             (catch Exception _ nil))]
+    {:config config :ld ld :parsed parsed}))
 
 (defn- select-list [cfg config]
   (let [lists (get-in config [:TabConfig :Lists])

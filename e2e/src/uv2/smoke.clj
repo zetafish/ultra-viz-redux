@@ -21,7 +21,7 @@
   (h/with-page [pg url]
     (h/assert-text pg "h1" "UV2")
     (h/wait-visible pg "a:has-text('24hrs Sittard 2025: 24 hours')")
-    (h/assert-text pg "li:has-text('24hrs Sittard 2025')" #"24hrs Sittard 2025: 24 hours")
+    (h/assert-text pg "li:has-text('24hrs Sittard 2025: 24 hours')" #"24hrs Sittard 2025: 24 hours")
 
     (let [href (loc/get-attribute
                 (page/locator pg "a:has-text('24hrs Sittard 2025: 24 hours')")

@@ -15,6 +15,10 @@ A published event page (`https://my.raceresult.com/{eventID}/{page}`) loads
 `{page}` is the tab's URL name (`live`, `results`). `{details}` is a details tab
 name from the config (`details0`, `details1`), not the page name.
 
+The publish page HTML can be served gzip-encoded even for plain requests. The
+server-side metadata scraper sends `Accept-Encoding: identity` so the embedded
+JSON-LD can be read without decompressing.
+
 ## Base URL
 
 Start at `https://my.raceresult.com` (or the event's own host). The config

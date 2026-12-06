@@ -25,6 +25,30 @@
             :body (ByteArrayInputStream.
                    (.getBytes (json/write-value-as-string dto) "UTF-8"))}))
 
+(def ^:private prefill-config
+  {"eventname" "24hrs Sittard"
+   "contests" {"1" "24hrs"}
+   "TabConfig" {"InfoText" "<p>CLICK ON THE PARTICIPANT</p>"
+                "Lists" [{"ID" "5E0213" "Contest" "1" "Details" "details1"}]}})
+
+(def ^:private prefill-ld
+  {"name" "24hrs Sittard"
+   "startDate" "2025-05-03"
+   "location" {"address" {"addressLocality" "Sittard"
+                          "addressCountry" "NL"}}})
+
+(defn- prefill-handler [fetch-metadata]
+  (http/make-handler {:race-store (race-store/memory)
+                      :fetch-metadata fetch-metadata}))
+
+(defn- post-prefill [handler dto]
+  (handler {:request-method :post
+            :uri "/api/admin/races/prefill"
+            :headers {"content-type" "application/json"
+                      "accept" "application/json"}
+            :body (ByteArrayInputStream.
+                   (.getBytes (json/write-value-as-string dto) "UTF-8"))}))
+
 (defn- dto [overrides]
   (merge {:race/slug "test-2027"
           :race/name "Test 24h"
@@ -450,3 +474,33 @@
     (post-race handler (dto {}))
     (is (= [] (body (handler {:request-method :get
                               :uri "/api/races/test-2027/standings"}))))))
+
+(deftest prefill-derives-form
+  (let [parsed (atom nil)
+        handler (prefill-handler (fn [p]
+                                   (reset! parsed p)
+                                   {:config prefill-config :ld prefill-ld}))
+        resp (post-prefill handler
+                           {:url "https://my.raceresult.com/336870/results#1_5E0213"})
+        body (body resp)]
+    (is (= 200 (:status resp)))
+    (is (= 336870 (:event-id @parsed)))
+    (is (= "24hrs Sittard 2025: 24 hours" (get-in body [:form :race/name])))
+    (is (= "24hrs-sittard-2025" (get-in body [:form :race/slug])))
+    (is (= "336870" (get-in body [:form :source/event-id])))
+    (is (= "5E0213" (get-in body [:form :source/list])))
+    (is (= ["race/slug" "race/started-at" "race/tz"] (:review body)))))
+
+(deftest prefill-rejects-invalid-url
+  (let [handler (prefill-handler (fn [_] (throw (ex-info "should not fetch" {}))))]
+    (is (= 400 (:status (post-prefill handler {:url "not a url"}))))
+    (is (= 400 (:status (post-prefill handler {}))))
+    (is (= 400 (:status (post-prefill handler
+                                      {:url "https://evil.test/123/results"}))))))
+
+(deftest prefill-fetch-failure-is-bad-gateway
+  (let [handler (prefill-handler (fn [_] (throw (ex-info "boom" {}))))
+        resp (post-prefill handler
+                           {:url "https://my.raceresult.com/336870/results"})]
+    (is (= 502 (:status resp)))
+    (is (= "could not fetch race details" (:error (body resp))))))

@@ -88,43 +88,27 @@
       (.catch (fn [err]
                 (rf/dispatch [::admin-races-failed (str err)])))))
 
-(defn- fetch-json [url]
-  (-> (js/fetch url #js {:headers #js {"Accept" "application/json"}})
+(defn- import-race-url! [url]
+  (-> (js/fetch (str api-base "/api/admin/races/prefill")
+                #js {:method "POST"
+                     :headers #js {"Content-Type" "application/json"
+                                   "Accept" "application/json"}
+                     :body (js/JSON.stringify #js {:url url})})
       (.then (fn [resp]
                (if (.-ok resp)
                  (.json resp)
-                 (throw (js/Error. (str "HTTP " (.-status resp)))))))))
-
-(defn- fetch-text [url]
-  (-> (js/fetch url)
-      (.then (fn [resp]
-               (if (.-ok resp)
-                 (.text resp)
-                 (throw (js/Error. (str "HTTP " (.-status resp)))))))))
-
-(defn- page-ld-json [html]
-  (when-let [[_ body] (and html
-                           (re-find #"<script[^>]*type=\"application/ld\+json\"[^>]*>([\s\S]*?)</script>"
-                                    html))]
-    (try
-      (js->clj (js/JSON.parse body))
-      (catch :default _ nil))))
-
-(defn- import-race-url! [url]
-  (if-let [parsed (admin-model/parse-publish-url url)]
-    (let [base (str "https://" (:host parsed) "/" (:event-id parsed)
-                    "/" (:page parsed))]
-      (-> (js/Promise.all
-           #js [(fetch-json (str base "/config?lang=en&sanitize=true"))
-                (-> (fetch-text base) (.catch (fn [_] nil)))])
-          (.then (fn [results]
-                   (let [config (js->clj (aget results 0))
-                         ld (page-ld-json (aget results 1))]
-                     (rf/dispatch [::admin-imported
-                                   (admin-model/derive-form parsed config ld)]))))
-          (.catch (fn [err]
-                    (rf/dispatch [::admin-import-failed (str err)])))))
-    (rf/dispatch [::admin-import-failed "Not a raceresult URL"])))
+                 (-> (.json resp)
+                     (.catch (fn [_] (js/Promise.resolve nil)))
+                     (.then (fn [body]
+                              (throw (js/Error.
+                                      (or (some-> body .-error)
+                                          (str "HTTP " (.-status resp)))))))))))
+      (.then (fn [data]
+               (rf/dispatch [::admin-imported
+                             (js->clj data :keywordize-keys true)])))
+      (.catch (fn [err]
+                (rf/dispatch [::admin-import-failed
+                              (or (.-message err) (str err))])))))
 
 (defn- onboard-race! [dto]
   (-> (js/fetch (str api-base "/api/admin/races")

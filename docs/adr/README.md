@@ -42,6 +42,7 @@ interaction model, i18n).
 | 0019 | Race identity: synthetic id and mnemonic slug      | cross-cutting | accepted |
 | 0020 | Source identity includes list and contest          | backend       | accepted |
 | 0021 | Theming and design tokens                         | frontend      | accepted |
+| 0022 | Server-side race prefill                          | cross-cutting | accepted |
 
 ## Template
 
