@@ -48,11 +48,15 @@ onboarding state.
 
 ## R6. Activate onboarded races (🚧 WIP)
 
-Activation is a separate action from onboarding:
+Activation is a separate action from onboarding and runs one synchronous full
+fetch:
 
-- no data yet: run a full fetch and store the fold;
-- data exists and the race is finished: do nothing;
-- data exists and the race is not finished: start the poller.
+- no snapshot: run a full fetch and store the fold; archive the race if the
+  source says finished or it is past its finish time, otherwise leave it
+  `paused`;
+- snapshot exists and the race is finished: do nothing;
+- snapshot exists and the race is not finished: leave it `paused` (polling is
+  R7).
 
 Activation is idempotent. The page lists each race with two status columns:
 
@@ -65,4 +69,12 @@ Activation is idempotent. The page lists each race with two status columns:
 
 The page reports the outcome of each action. Activation can be stopped, and a
 mis-activated race can be reset to `onboarded` before editing its source and
-activating again.
+activating again. Starting and stopping a live poller is R7.
+
+## R7. Poll live races (⬜ TODO)
+
+When activation stores data for a race that has not finished, keep its fold
+current by polling the source until the race finishes, then archive it. Polling
+is idempotent and keeps one poller per race. Stop pauses the poller and keeps
+the data; reactivation resumes it. Reset stops the poller before bumping the
+epoch and re-onboarding.
