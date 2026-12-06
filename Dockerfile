@@ -1,6 +1,8 @@
 FROM clojure:temurin-25-tools-deps AS build
 WORKDIR /app
-COPY deps.edn build.clj ./
+COPY deps.edn ./
+RUN clojure -P -M:migrate
+COPY build.clj ./
 COPY src ./src
 COPY resources ./resources
 RUN clojure -T:build uber
