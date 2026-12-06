@@ -30,7 +30,7 @@
       (response/response runner)
       (response/not-found {:error "runner not found"}))))
 
-(defn- admin-races [store _]
+(defn- list-races [store _]
   (response/response (races/list! store)))
 
 (defn- admin-onboard [store req]
@@ -70,9 +70,10 @@
        (ring/router
         [["/api/health" {:get health}]
          ["/api/events" {:get events}]
+         ["/api/races" {:get (partial list-races race-store)}]
          ["/api/races/:event-id/standings" {:get race-standings}]
          ["/api/races/:event-id/standings/:runner-id" {:get race-runner}]
-         ["/api/admin/races" {:get (partial admin-races race-store)
+         ["/api/admin/races" {:get (partial list-races race-store)
                               :post (partial admin-onboard race-store)}]])
        not-found)
       (muuntaja/wrap-format)

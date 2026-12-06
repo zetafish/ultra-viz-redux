@@ -31,6 +31,19 @@
       (.catch (fn [err]
                 (rf/dispatch [::events-failed (str err)])))))
 
+(defn- load-races! []
+  (-> (js/fetch (str api-base "/api/races")
+                #js {:headers #js {"Accept" "application/json"}})
+      (.then (fn [resp]
+               (if (.-ok resp)
+                 (.json resp)
+                 (throw (js/Error. (str "HTTP " (.-status resp)))))))
+      (.then (fn [data]
+               (rf/dispatch [::races-loaded
+                             (js->clj data :keywordize-keys true)])))
+      (.catch (fn [err]
+                (rf/dispatch [::races-failed (str err)])))))
+
 (defn- load-standings! [slug]
   (-> (js/fetch (str api-base "/api/races/" (js/encodeURIComponent slug) "/standings")
                 #js {:headers #js {"Accept" "application/json"}})
@@ -151,6 +164,7 @@
   (fn [_ _]
     {:ready? true
      :loading? true
+     :races-loading? true
      :admin-form (admin-model/initial-form)
      :admin-form-errors {}
      :admin-submit {:status :idle}
@@ -167,6 +181,11 @@
 (rf/reg-event-fx ::load-events
   (fn [_ _]
     (load-events!)
+    {}))
+
+(rf/reg-event-fx ::load-races
+  (fn [_ _]
+    (load-races!)
     {}))
 
 (rf/reg-fx ::fetch-standings load-standings!)
@@ -211,6 +230,14 @@
 (rf/reg-event-db ::events-failed
   (fn [db [_ error]]
     (assoc db :error error :loading? false)))
+
+(rf/reg-event-db ::races-loaded
+  (fn [db [_ races]]
+    (assoc db :races races :races-loading? false :races-error nil)))
+
+(rf/reg-event-db ::races-failed
+  (fn [db [_ error]]
+    (assoc db :races-error error :races-loading? false)))
 
 (rf/reg-fx ::fetch-admin-races load-admin-races!)
 
@@ -287,6 +314,9 @@
 (rf/reg-sub ::events (fn [db _] (:events db)))
 (rf/reg-sub ::loading? (fn [db _] (:loading? db)))
 (rf/reg-sub ::error (fn [db _] (:error db)))
+(rf/reg-sub ::races (fn [db _] (:races db)))
+(rf/reg-sub ::races-loading? (fn [db _] (:races-loading? db)))
+(rf/reg-sub ::races-error (fn [db _] (:races-error db)))
 (rf/reg-sub ::route (fn [db _] (:route db)))
 (rf/reg-sub ::standings
   (fn [db [_ slug]] (get-in db [:standings slug])))
@@ -305,7 +335,7 @@
   [:nav {:style {:display "flex" :gap "1rem" :margin-bottom "1.5rem"
                  :font-size "0.9rem"}}
    [:a {:href (rfe/href :uv2.routes/home)
-        :style {:color "#1a0dab" :text-decoration "none"}} "Events"]
+        :style {:color "#1a0dab" :text-decoration "none"}} "Races"]
    [:a {:href (rfe/href :uv2.routes/admin-races)
         :style {:color "#1a0dab" :text-decoration "none"}} "Admin"]])
 
@@ -326,5 +356,6 @@
 (defn init []
   (rf/dispatch-sync [::initialize])
   (rf/dispatch [::load-events])
+  (rf/dispatch [::load-races])
   (rfe/start! router on-navigate {:use-fragment true})
   (mount-root))

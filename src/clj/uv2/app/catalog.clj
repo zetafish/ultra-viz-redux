@@ -10,8 +10,8 @@
     :event/name "24hrs Sittard 2022"
     :event/country "NED"
     :event/city "Sittard"
-    :event/start #inst "2022-03-19T16:00"
-    :event/end #inst "2022-03-20T16:00"}
+    :event/start #inst "2022-03-19T16:00+01:00"
+    :event/end #inst "2022-03-20T16:00+01:00"}
    {:event/id :event/sittard-2023
     :event/source {:source/type :event/raceresult :source/event-id 236109 :source/page "results"}
     :event/tz "Europe/Amsterdam"

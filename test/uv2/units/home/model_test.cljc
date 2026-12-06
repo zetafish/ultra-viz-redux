@@ -3,19 +3,18 @@
             [uv2.units.home.model :as model]))
 
 (deftest page-data-test
-  (let [events [{:event/id "event/a"
-                 :event/name "A"
-                 :event/city "Sittard"
-                 :event/country "NED"
-                 :event/start "2024-03-23T16:00:00.000+01:00"}]
-        data (model/page-data events #(str "/race/" %) (constantly "DATE"))]
-    (is (= [{:key "event/a"
+  (let [races [{:race/id 1
+                :race/name "A"
+                :race/city "Sittard"
+                :race/country "NED"
+                :race/started-at "2024-03-23T16:00:00.000+01:00"}]
+        data (model/page-data races (constantly "DATE"))]
+    (is (= [{:key "1"
              :name "A"
              :city "Sittard"
              :flag "🇳🇱"
-             :href "/race/a"
              :date "DATE"}]
            (:rows data)))))
 
-(deftest empty-events-test
-  (is (= {:rows []} (model/page-data [] identity identity))))
+(deftest empty-races-test
+  (is (= {:rows []} (model/page-data [] identity))))

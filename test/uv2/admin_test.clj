@@ -63,6 +63,16 @@
       (is (= 1 (count races)))
       (is (= "test-2027" (:race/slug (first races)))))))
 
+(deftest public-races-lists-onboarded-races
+  (let [handler (test-handler)]
+    (is (= [] (body (handler {:request-method :get :uri "/api/races"}))))
+    (post-race handler (dto {}))
+    (let [resp (handler {:request-method :get :uri "/api/races"})
+          races (body resp)]
+      (is (= 200 (:status resp)))
+      (is (= 1 (count races)))
+      (is (= "test-2027" (:race/slug (first races)))))))
+
 (deftest duplicate-race-conflicts
   (let [handler (test-handler)]
     (is (= 201 (:status (post-race handler (dto {})))))
