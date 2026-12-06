@@ -78,8 +78,10 @@ Underlying commands:
   `bb release`).
 - `clj -P` — resolve/download dependencies.
 - `clj -M:test` — run backend tests.
-- `clj-paren-repair <files>` — repair unbalanced delimiters; never hand-fix
-  them. It also formats the files with cljfmt.
+- `clj-skill repair <files>` — repair unbalanced delimiters; never hand-fix
+  them. It formats the files with cljfmt when a `.cljfmt.edn` config applies.
+  The rest of `clj-skill` (outline, find, replace, repl eval) is documented in
+  the `clojure-skills` skill.
 - `clj -M:run` — start the backend on `PORT` (default 3999).
 - `clj -T:build uber` — build the backend uberjar.
 - `clj -M:migrate [--migrate | --rollback]` — apply migrations or roll back one,
