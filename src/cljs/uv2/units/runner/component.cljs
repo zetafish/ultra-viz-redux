@@ -14,6 +14,7 @@
 (echarts/use #js [charts/LineChart
                   components/GridComponent
                   components/TooltipComponent
+                  components/MarkPointComponent
                   components/AriaComponent
                   renderers/CanvasRenderer])
 
@@ -21,17 +22,28 @@
   (.trim (.getPropertyValue (js/getComputedStyle js/document.documentElement)
                             name)))
 
-(defn- pace-option [{:keys [points x-max pace-min pace-max]} name]
+(defn- chart-time [s]
+  (let [s (js/Math.round s)
+        hours (quot s 3600)
+        minutes (quot (mod s 3600) 60)]
+    (cond
+      (zero? hours) (str minutes "m")
+      (zero? minutes) (str hours "h")
+      :else (str hours "h" minutes))))
+
+(defn- pace-option [{:keys [points x-axis-max x-interval pace-min pace-max fastest]} name]
   (let [muted (css-var "--muted")
         border (css-var "--border")
         surface (css-var "--surface")
+        background (css-var "--bg")
         text (css-var "--text")
         line (css-var "--link")
         y-min (if (= pace-min pace-max) (dec pace-min) pace-min)
         y-max (if (= pace-min pace-max) (inc pace-max) pace-max)]
     #js {:animation false
          :aria #js {:enabled true
-                    :description (str "Lap pace over elapsed time for " name)}
+                    :description (str "Lap pace over elapsed time for " name
+                                      ". An open circle marks the fastest lap.")}
          :grid #js {:left 8 :right 16 :top 16 :bottom 8 :containLabel true}
          :tooltip #js {:trigger "axis"
                        :backgroundColor surface
@@ -45,10 +57,13 @@
                                            (time/pace pace) "/km")))}
          :xAxis #js {:type "value"
                      :min 0
-                     :max x-max
+                     :max x-axis-max
+                     :interval x-interval
                      :axisLine #js {:lineStyle #js {:color border}}
                      :axisLabel #js {:color muted
-                                     :formatter (fn [v] (time/hms v))}
+                                     :formatter (fn [v]
+                                                  (when-not (zero? v)
+                                                    (chart-time v)))}
                      :splitLine #js {:show false}}
          :yAxis #js {:type "value"
                      :min y-min
@@ -59,9 +74,17 @@
                      :splitLine #js {:lineStyle #js {:color border}}}
          :series #js [#js {:name "Pace"
                            :type "line"
-                           :symbolSize 4
+                           :symbol "circle"
+                           :symbolSize 5
                            :lineStyle #js {:color line :width 2}
                            :itemStyle #js {:color line}
+                           :markPoint #js {:symbol "circle"
+                                           :symbolSize 12
+                                           :itemStyle #js {:color background
+                                                           :borderColor line
+                                                           :borderWidth 2}
+                                           :label #js {:show false}
+                                           :data #js [#js {:coord (clj->js fastest)}]}
                            :data (clj->js points)}]}))
 
 (defn- pace-chart [data name]

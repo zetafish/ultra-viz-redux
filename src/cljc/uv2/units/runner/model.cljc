@@ -16,15 +16,29 @@
         (range (count lap-seconds))
         lap-seconds))
 
+(def ^:private nice-intervals
+  [60 120 300 600 900 1800 3600 7200 10800 14400 21600 28800 32400 43200 86400])
+
+(defn- chunky-interval [x-max]
+  (let [target (/ x-max 12.0)]
+    (or (some (fn [step] (when (>= step target) step)) nice-intervals)
+        (loop [step 86400]
+          (if (>= step target) step (recur (* 2 step)))))))
+
 (defn- pace-chart [runner]
   (when-let [seconds (seq (:standing/lap-seconds runner))]
     (let [seconds (vec seconds)
           paces (effective-paces seconds (:standing/lap-paces runner))
-          times (vec (rest (reductions + 0 seconds)))]
+          times (vec (rest (reductions + 0 seconds)))
+          interval (chunky-interval (peek times))]
       {:points (mapv vector times paces)
        :x-max (peek times)
+       :x-axis-max (* interval 12)
+       :x-interval interval
        :pace-min (reduce min paces)
-       :pace-max (reduce max paces)})))
+       :pace-max (reduce max paces)
+       :fastest (reduce (fn [a b] (if (< (second b) (second a)) b a))
+                        (mapv vector times paces))})))
 
 (defn- find-race [races slug]
   (some (fn [race] (when (= slug (:race/slug race)) race)) races))
