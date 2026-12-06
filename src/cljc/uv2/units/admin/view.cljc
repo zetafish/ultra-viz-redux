@@ -8,6 +8,108 @@
 (def ^:private columns
   ["Name" "Date" "Location" "Source" "State"])
 
+(def ^:private input-style
+  {:padding "0.35rem 0.5rem"
+   :border "1px solid #bbb"
+   :border-radius "4px"
+   :font-size "0.95rem"})
+
+(defn- field [{:keys [field label type value error on-change placeholder step]}]
+  [:div {:style {:display "flex" :flex-direction "column" :gap "0.25rem"}}
+   [:label {:for (name field) :style {:font-size "0.85rem" :color "#444"}} label]
+   [:input (cond-> {:id (name field)
+                    :name (name field)
+                    :type (or type "text")
+                    :value (or value "")
+                    :placeholder placeholder
+                    :style (cond-> input-style error (assoc :border-color "crimson"))
+                    :on-change (when on-change #(on-change field %))}
+             error (assoc :aria-invalid "true")
+             step (assoc :step step))]
+   (when error
+     [:span {:style {:color "crimson" :font-size "0.8rem"}} error])])
+
+(defn- select-field [{:keys [field label value options on-change]}]
+  [:div {:style {:display "flex" :flex-direction "column" :gap "0.25rem"}}
+   [:label {:for (name field) :style {:font-size "0.85rem" :color "#444"}} label]
+   [:select {:id (name field)
+             :name (name field)
+             :value (or value "")
+             :style input-style
+             :on-change (when on-change #(on-change field %))}
+    (for [[option option-label] options]
+      ^{:key option}
+      [:option {:value option} option-label])]])
+
+(defn- submit-message [{:keys [status message]}]
+  (when (and message (not= :idle status))
+    [:p {:role "status"
+         :style {:margin "0" :font-size "0.9rem"
+                 :color (if (= :error status) "crimson" "#2e7d32")}}
+     message]))
+
+(defn- onboarding-form [{:keys [form form-errors submit on-change on-submit]}]
+  (let [form (or form {})
+        errors (or form-errors {})
+        submitting? (= :submitting (:status submit))]
+    [:section {:style {:margin-top "2rem"}}
+     [:h2 {:style {:margin "0 0 0.25rem"}} "Onboard a race"]
+     [:p {:style {:color "#555" :margin "0 0 1rem" :font-size "0.9rem"}}
+      "Creates the race entry only. Activation is a separate step."]
+     [:form {:on-submit on-submit
+             :aria-label "Onboard a race"
+             :style {:display "grid"
+                     :grid-template-columns "repeat(2, minmax(0, 1fr))"
+                     :gap "0.75rem 1rem"}}
+      (field {:field :race/slug :label "Slug" :value (:race/slug form)
+              :placeholder "sittard-2027"
+              :error (:race/slug errors) :on-change on-change})
+      (field {:field :race/name :label "Name" :value (:race/name form)
+              :placeholder "24hrs Sittard 2027"
+              :error (:race/name errors) :on-change on-change})
+      (field {:field :race/started-at :label "Start (UTC)"
+              :type "datetime-local" :step 60
+              :value (:race/started-at form)
+              :error (:race/started-at errors) :on-change on-change})
+      (field {:field :race/finished-at :label "Finished (UTC, optional)"
+              :type "datetime-local" :step 60
+              :value (:race/finished-at form)
+              :error (:race/finished-at errors) :on-change on-change})
+      (field {:field :race/tz :label "Timezone" :value (:race/tz form)
+              :error (:race/tz errors) :on-change on-change})
+      (field {:field :rules/duration-h :label "Duration (hours)"
+              :type "number" :step 1
+              :value (:rules/duration-h form)
+              :error (:rules/duration-h errors) :on-change on-change})
+      (field {:field :race/country :label "Country code (optional)"
+              :value (:race/country form) :placeholder "NED"
+              :error (:race/country errors) :on-change on-change})
+      (field {:field :race/city :label "City (optional)"
+              :value (:race/city form) :placeholder "Sittard"
+              :error (:race/city errors) :on-change on-change})
+      (select-field {:field :source/type :label "Source"
+                     :value (:source/type form)
+                     :options [["event/raceresult" "raceresult"]]
+                     :on-change on-change})
+      (field {:field :source/event-id :label "Source event id"
+              :value (:source/event-id form) :placeholder "999999"
+              :error (:source/event-id errors) :on-change on-change})
+      (field {:field :source/page :label "Source page"
+              :value (:source/page form)
+              :error (:source/page errors) :on-change on-change})
+      [:div {:style {:display "flex" :align-items "center" :gap "0.75rem"}}
+       [:button {:type "submit"
+                 :disabled submitting?
+                 :style {:padding "0.45rem 1rem"
+                         :border "none"
+                         :border-radius "4px"
+                         :background (if submitting? "#9e9e9e" "#1a0dab")
+                         :color "white"
+                         :font-size "0.95rem"
+                         :cursor (if submitting? "default" "pointer")}}
+        (if submitting? "Onboarding..." "Onboard race")]
+       (submit-message submit)]]]))
+
 (defn- races-table [rows]
   [:table {:style {:width "100%"
                    :border-collapse "collapse"
@@ -28,11 +130,10 @@
        [:td {:style cell} source]
        [:td {:style cell} state]])]])
 
-(defn admin-view [{:keys [rows loading? error]}]
+(defn admin-view [{:keys [rows loading? error] :as data}]
   [:<> 
    [:h1 "Admin · Races"]
-   [:p {:style {:color "#555"}}
-    "Races staged for the dashboard. Activation is not available yet."]
+   (onboarding-form data)
    (cond
      error
      [:p {:style {:color "crimson"}} (str "Failed to load races: " error)]

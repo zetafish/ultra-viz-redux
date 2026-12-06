@@ -38,7 +38,7 @@ The page shows the runner's name, event context, and current stats: position,
 laps, distance, time, avg pace, and last lap. Data is derived from the sittard
 fixtures until a live source is wired in.
 
-## R5. Admin onboards and activates races (⬜ TODO)
+## R5. Admin onboards and activates races (🚧 WIP )
 
 An admin page lets an admin add a race to the database and later activate it.
 Onboarding creates the race entry only and fetches no race data. Activation is a

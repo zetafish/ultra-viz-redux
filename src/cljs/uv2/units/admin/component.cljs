@@ -4,11 +4,26 @@
             [uv2.units.admin.model :as model]
             [uv2.units.admin.view :as view]))
 
+(defn- on-change [field e]
+  (rf/dispatch [:uv2.core/admin-form-changed field (.. e -target -value)]))
+
+(defn- on-submit [e]
+  (.preventDefault e)
+  (rf/dispatch [:uv2.core/admin-onboard]))
+
 (defn page []
   (let [races @(rf/subscribe [:uv2.core/admin-races])
         loading? @(rf/subscribe [:uv2.core/admin-races-loading?])
-        error @(rf/subscribe [:uv2.core/admin-races-error])]
+        error @(rf/subscribe [:uv2.core/admin-races-error])
+        form @(rf/subscribe [:uv2.core/admin-form])
+        form-errors @(rf/subscribe [:uv2.core/admin-form-errors])
+        submit @(rf/subscribe [:uv2.core/admin-submit])]
     (view/admin-view
      (assoc (model/page-data races format/date)
             :loading? loading?
-            :error error))))
+            :error error
+            :form form
+            :form-errors form-errors
+            :submit submit
+            :on-change on-change
+            :on-submit on-submit))))

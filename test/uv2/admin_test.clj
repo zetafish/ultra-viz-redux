@@ -2,7 +2,8 @@
   (:require [clojure.test :refer [deftest is]]
             [jsonista.core :as json]
             [uv2.app.race-store :as race-store]
-            [uv2.http :as http])
+            [uv2.http :as http]
+            [uv2.units.admin.model :as admin-model])
   (:import (java.io ByteArrayInputStream)))
 
 (def ^:private mapper json/keyword-keys-object-mapper)
@@ -22,7 +23,7 @@
                    (.getBytes (json/write-value-as-string dto) "UTF-8"))}))
 
 (defn- dto [overrides]
-  (merge {:race/id "test-2027"
+  (merge {:race/slug "test-2027"
           :race/name "Test 24h"
           :race/started-at "2027-05-08T10:00:00Z"
           :race/finished-at "2027-05-09T10:00:00Z"
@@ -40,7 +41,8 @@
         resp (post-race handler (dto {}))
         race (body resp)]
     (is (= 201 (:status resp)))
-    (is (= "test-2027" (:race/id race)))
+    (is (pos-int? (:race/id race)))
+    (is (= "test-2027" (:race/slug race)))
     (is (= "Test 24h" (:race/name race)))
     (is (= "onboarded" (:race/activation-state race)))
     (is (= 1 (:race/epoch race)))
@@ -55,13 +57,13 @@
           races (body resp)]
       (is (= 200 (:status resp)))
       (is (= 1 (count races)))
-      (is (= "test-2027" (:race/id (first races)))))))
+      (is (= "test-2027" (:race/slug (first races)))))))
 
 (deftest duplicate-race-conflicts
   (let [handler (test-handler)]
     (is (= 201 (:status (post-race handler (dto {})))))
     (is (= 409 (:status (post-race handler (dto {})))))
-    (is (= 409 (:status (post-race handler (dto {:race/id "other-2027"})))))))
+    (is (= 409 (:status (post-race handler (dto {:race/slug "other-2027"})))))))
 
 (deftest invalid-race-is-rejected
   (let [handler (test-handler)
@@ -80,6 +82,22 @@
         resp (post-race handler (assoc (dto {}) :race/finished-at nil))]
     (is (= 201 (:status resp)))
     (is (nil? (:race/finished-at (body resp))))))
+
+(deftest onboard-from-ui-form
+  (let [handler (test-handler)
+        form (assoc (admin-model/initial-form)
+                    :race/slug "ui-2027"
+                    :race/name "UI Race"
+                    :race/started-at "2027-05-08T10:00"
+                    :source/event-id "123456")
+        dto (-> (admin-model/form->dto form) admin-model/json-ready)
+        resp (post-race handler dto)
+        race (body resp)]
+    (is (= 201 (:status resp)))
+    (is (= "onboarded" (:race/activation-state race)))
+    (is (some? (:race/started-at race)))
+    (is (= "event/raceresult" (get-in race [:race/source :source/type])))
+    (is (= 123456 (get-in race [:race/source :source/event-id])))))
 
 (deftest invalid-json-is-rejected
   (let [handler (test-handler)

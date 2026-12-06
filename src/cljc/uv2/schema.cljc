@@ -4,6 +4,8 @@
 (def service-name "uv2")
 
 (def Id [:string {:min 1}])
+(def RaceId [:int {:min 1}])
+(def Slug [:string {:min 1}])
 (def Bib [:string {:min 1}])
 (def Seconds nat-int?)
 (def Metres nat-int?)
@@ -70,7 +72,7 @@
 (def Onboarding
   "Admin input that creates a race entry. No race data is fetched."
   [:map
-   [:race/id Id]
+   [:race/slug Slug]
    [:race/name :string]
    [:race/started-at Instant]
    [:race/finished-at {:optional true} Instant]

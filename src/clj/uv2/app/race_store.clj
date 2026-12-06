@@ -41,6 +41,7 @@
 
 (defn- row->race [row]
   {:race/id (:id row)
+   :race/slug (:slug row)
    :race/name (:name row)
    :race/started-at (->date (:started_at row))
    :race/finished-at (->date (:finished_at row))
@@ -65,11 +66,11 @@
       (-> (jdbc/execute-one!
            datasource
            ["INSERT INTO race
-               (id, name, started_at, finished_at, tz, rules, country, city,
+               (slug, name, started_at, finished_at, tz, rules, country, city,
                 source_type, source_event_id, source_page)
              VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?)
              RETURNING *"
-            (:race/id race)
+            (:race/slug race)
             (:race/name race)
             (->ts (:race/started-at race))
             (->ts (:race/finished-at race))
@@ -98,24 +99,32 @@
 (defrecord MemoryRaceStore [state]
   RaceStore
   (create-race! [_ race]
-    (let [now (Date.)
-          race (assoc race :race/created-at now :race/updated-at now)]
+    (let [now (Date.)]
       (locking state
-        (when (or (contains? @state (:race/id race))
-                  (some #(= (:race/source %) (:race/source race)) (vals @state)))
-          (throw (ex-info "race already exists" {:type :conflict})))
-        (swap! state assoc (:race/id race) race)
-        race)))
+        (let [races (:races @state)]
+          (when (or (some #(= (:race/slug %) (:race/slug race)) (vals races))
+                    (some #(= (:race/source %) (:race/source race)) (vals races)))
+            (throw (ex-info "race already exists" {:type :conflict})))
+          (let [id (inc (:next-id @state))
+                race (assoc race
+                            :race/id id
+                            :race/created-at now
+                            :race/updated-at now)]
+            (swap! state (fn [s]
+                           (-> s
+                               (update :next-id inc)
+                               (assoc-in [:races id] race))))
+            race)))))
   (list-races [_]
-    (->> @state vals
+    (->> (vals (:races @state))
          (sort-by (juxt :race/started-at :race/id))
          reverse
          vec))
   (get-race [_ id]
-    (get @state id)))
+    (get-in @state [:races id])))
 
 (defn pg [datasource]
   (->PgRaceStore datasource))
 
 (defn memory []
-  (->MemoryRaceStore (atom {})))
+  (->MemoryRaceStore (atom {:next-id 0 :races {}})))

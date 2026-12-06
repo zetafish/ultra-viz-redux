@@ -5,6 +5,7 @@
             [reitit.frontend.easy :as rfe]
             [uv2.routes :as routes]
             [uv2.units.admin.component :as admin]
+            [uv2.units.admin.model :as admin-model]
             [uv2.units.home.component :as home]
             [uv2.units.race.component :as race]
             [uv2.units.runner.component :as runner]))
@@ -73,6 +74,28 @@
       (.catch (fn [err]
                 (rf/dispatch [::admin-races-failed (str err)])))))
 
+(defn- onboard-race! [dto]
+  (-> (js/fetch (str api-base "/api/admin/races")
+                #js {:method "POST"
+                     :headers #js {"Content-Type" "application/json"
+                                   "Accept" "application/json"}
+                     :body (js/JSON.stringify
+                            (clj->js (admin-model/json-ready dto)))})
+      (.then (fn [resp]
+               (if (.-ok resp)
+                 (.json resp)
+                 (-> (.json resp)
+                     (.catch (fn [_] (js/Promise.resolve nil)))
+                     (.then (fn [body]
+                              (throw (js/Error.
+                                      (or (some-> body .-error)
+                                          (str "HTTP " (.-status resp)))))))))))
+      (.then (fn [race]
+               (rf/dispatch [::admin-onboard-succeeded
+                             (js->clj race :keywordize-keys true)])))
+      (.catch (fn [err]
+                (rf/dispatch [::admin-onboard-failed (str err)])))))
+
 (defn- on-navigate [match]
   (rf/dispatch [::navigated match])
   (let [name (get-in match [:data :name])
@@ -87,7 +110,12 @@
       nil)))
 
 (rf/reg-event-db ::initialize
-  (fn [_ _] {:ready? true :loading? true}))
+  (fn [_ _]
+    {:ready? true
+     :loading? true
+     :admin-form (admin-model/initial-form)
+     :admin-form-errors {}
+     :admin-submit {:status :idle}}))
 
 (rf/reg-event-db ::navigated
   (fn [db [_ match]]
@@ -161,6 +189,37 @@
   (fn [db [_ error]]
     (assoc db :admin-races-loading? false :admin-races-error error)))
 
+(rf/reg-event-db ::admin-form-changed
+  (fn [db [_ field value]]
+    (-> db
+        (assoc-in [:admin-form field] value)
+        (assoc :admin-submit {:status :idle})
+        (update :admin-form-errors dissoc field))))
+
+(rf/reg-fx ::fetch-onboard onboard-race!)
+
+(rf/reg-event-fx ::admin-onboard
+  (fn [{:keys [db]} _]
+    (let [form (:admin-form db)
+          errors (admin-model/form-errors form)]
+      (if (seq errors)
+        {:db (assoc db :admin-form-errors errors)}
+        {:db (assoc db :admin-form-errors {} :admin-submit {:status :submitting})
+         ::fetch-onboard (admin-model/form->dto form)}))))
+
+(rf/reg-event-fx ::admin-onboard-succeeded
+  (fn [{:keys [db]} [_ race]]
+    {:db (assoc db
+                :admin-form (admin-model/initial-form)
+                :admin-form-errors {}
+                :admin-submit {:status :ok
+                               :message (str "Onboarded " (:race/name race) ".")})
+     ::fetch-admin-races nil}))
+
+(rf/reg-event-db ::admin-onboard-failed
+  (fn [db [_ error]]
+    (assoc db :admin-submit {:status :error :message error})))
+
 (rf/reg-sub ::ready? (fn [db _] (:ready? db)))
 (rf/reg-sub ::events (fn [db _] (:events db)))
 (rf/reg-sub ::loading? (fn [db _] (:loading? db)))
@@ -173,6 +232,9 @@
 (rf/reg-sub ::admin-races (fn [db _] (:admin-races db)))
 (rf/reg-sub ::admin-races-loading? (fn [db _] (:admin-races-loading? db)))
 (rf/reg-sub ::admin-races-error (fn [db _] (:admin-races-error db)))
+(rf/reg-sub ::admin-form (fn [db _] (:admin-form db)))
+(rf/reg-sub ::admin-form-errors (fn [db _] (:admin-form-errors db)))
+(rf/reg-sub ::admin-submit (fn [db _] (:admin-submit db)))
 
 (defn- nav []
   [:nav {:style {:display "flex" :gap "1rem" :margin-bottom "1.5rem"
