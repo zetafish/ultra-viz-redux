@@ -58,12 +58,12 @@
   --tooltip-bg: #2a2a2a;
   --tooltip-fg: #f5f5f5;
   --tooltip-border: #555555;
-  --lap-pace-1: #e3ecf8;
-  --lap-pace-2: #c2d7ef;
-  --lap-pace-3: #9dbfe5;
-  --lap-pace-4: #76a1d2;
-  --lap-pace-5: #5285c0;
-  --lap-pace-6: #3268a8;
+  --lap-pace-1: #2e4a66;
+  --lap-pace-2: #3f6385;
+  --lap-pace-3: #5787ad;
+  --lap-pace-4: #7fa9cc;
+  --lap-pace-5: #accbe6;
+  --lap-pace-6: #dcebf8;
 }
 
 html,
