@@ -41,6 +41,12 @@
     (is (= 330 (:standing/avg-pace-s-per-km leader)))
     (is (= 823 (:standing/rest-m leader)))
     (is (= 1034 (:standing/last-lap-seconds leader)))
+    (is (= 128 (count (:standing/lap-seconds leader))))
+    (is (= 1034 (last (:standing/lap-seconds leader))))
+    (is (every? pos-int? (:standing/lap-seconds leader)))
+    (is (= 128 (count (:standing/lap-paces leader))))
+    (is (= 287 (first (:standing/lap-paces leader))))
+    (is (= 509 (last (:standing/lap-paces leader))))
     (is (every? (fn [r]
                   (and (string? (:runner/id r))
                        (string? (:runner/name r))
@@ -48,7 +54,11 @@
                        (number? (:standing/km r))
                        (pos-int? (:standing/time-seconds r))
                        (pos-int? (:standing/avg-pace-s-per-km r))
-                       (pos-int? (:standing/last-lap-seconds r))))
+                       (pos-int? (:standing/last-lap-seconds r))
+                       (seq (:standing/lap-seconds r))
+                       (every? pos-int? (:standing/lap-seconds r))
+                       (seq (:standing/lap-paces r))
+                       (every? pos-int? (:standing/lap-paces r))))
                 body))))
 
 (deftest standings-per-event

@@ -1,0 +1,66 @@
+# 0007. Pace view with lap-duration strip
+
+- Status: accepted
+- Date: 2026-12-06
+- Scope: visual
+- Related ADRs: 0016 feature units
+
+## Decision
+
+The race page has two table modes, selected by a `[Ranking] [Pace]` switch.
+
+Ranking is the current standings table. Pace replaces each row with
+`Pos | Name | timeline`, where the last cell is a horizontal strip of one bar
+per completed lap on a shared race clock. The strip starts at 0 and each bar's
+width is proportional to that lap's duration, so every row uses the same scale
+and the strip ends where the runner's race does. The clock is the slowest
+recorded elapsed time rounded up to the next two-hour mark; tick labels every
+two hours sit above the strips. Column labels over Position and Name are dropped
+as obvious. Those two columns use fixed narrow widths (2.5rem and 10rem) so the
+strip keeps the remaining width; a longer name truncates with an ellipsis and
+keeps the full text in a tooltip. Bars are colored by lap pace (duration divided by that lap's
+distance) on a six-step ramp: lighter is faster, darker is slower.
+
+| Lap pace | Fill |
+|----------|------|
+| under 5:30 | `#cddcf0` |
+| 5:30 to 6:00 | `#9fc0e2` |
+| 6:00 to 7:00 | `#6f9fd0` |
+| 7:00 to 9:00 | `#4a7fb8` |
+| 9:00 to 11:30 | `#2a5d9c` |
+| over 11:30 | `#143d75` |
+
+Each bar has a tooltip with the lap number and time, so color is never the only
+cue.
+
+Laps without a recorded distance show an em dash instead of a strip.
+
+The selected mode is stored in `localStorage` under `uv2.race.view-mode`, so it
+survives reloads and navigation and applies to every race.
+
+## Evidence
+
+A shared clock makes the strips a timeline: race position, time lost, and late
+slowdowns are comparable across rows, and a short strip reads as an early finish
+or dropout rather than a low lap count. Length still exposes stop-and-go
+patterns. A light-to-dark pace ramp adds a second channel for near-equal laps,
+where width alone is hard to compare; the ramp assumes a light background (day
+theme).
+
+## Alternatives considered
+
+1. Fixed-width cells per lap: hides duration differences and makes long races
+   unreadable.
+2. Normalizing each row to the row width: shows each runner's shape but loses
+   cross-runner timing and makes a dropout look like a full race.
+3. Charting the strips in ECharts: heavier than needed for a table row and
+   harder to keep aligned with the grid.
+
+## Consequences
+
+- Easier: read race progress against one clock, spot fast and slow laps, and
+  compare pacing shape across runners; the view persists across visits.
+- Harder: the ramp is tuned for a light background; a dark theme would need its
+  own tones.
+- Accessibility: bars carry text tooltips; the Ranking view remains the
+  data-table alternative.

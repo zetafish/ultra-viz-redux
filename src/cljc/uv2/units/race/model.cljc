@@ -52,13 +52,18 @@
 
 (defn table-rows [standings]
   (mapv (fn [r]
-          {:id (:runner/id r)
-           :position (:standing/position r)
-           :name (:runner/name r)
-           :laps (:standing/laps r)
-           :km (km-text (:standing/km r))
-           :rest-m (:standing/rest-m r)
-           :time (time/hms (:standing/time-seconds r))
-           :avg-pace (time/pace (:standing/avg-pace-s-per-km r))
-           :last-lap (time/minutes-seconds (:standing/last-lap-seconds r))})
+          (cond-> {:id (:runner/id r)
+                   :position (:standing/position r)
+                   :name (:runner/name r)
+                   :laps (:standing/laps r)
+                   :km (km-text (:standing/km r))
+                   :rest-m (:standing/rest-m r)
+                   :time-seconds (:standing/time-seconds r)
+                   :time (time/hms (:standing/time-seconds r))
+                   :avg-pace (time/pace (:standing/avg-pace-s-per-km r))
+                   :last-lap (time/minutes-seconds (:standing/last-lap-seconds r))}
+            (seq (:standing/lap-seconds r))
+            (assoc :lap-seconds (:standing/lap-seconds r))
+            (seq (:standing/lap-paces r))
+            (assoc :lap-paces (:standing/lap-paces r))))
         standings))

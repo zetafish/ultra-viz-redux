@@ -38,6 +38,7 @@ component library, accessibility baseline, interaction model, i18n.
 | 0004 | Status color and data encoding          | visual      | accepted |
 | 0005 | Live vs archived presentation           | interaction | accepted |
 | 0006 | Admin race onboarding and activation    | interaction | accepted |
+| 0007 | Pace view with lap-duration strip       | visual      | accepted |
 
 ## Template
 

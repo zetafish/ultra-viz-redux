@@ -19,6 +19,9 @@
            :laps 24
            :km "160.900"
            :rest-m 900
+           :time-seconds 86352
+           :lap-seconds [300 320 280]
+           :lap-paces [300 320 280]
            :time "23:59:12"
            :avg-pace "4:29"
            :last-lap "12:38"}
@@ -29,6 +32,9 @@
            :laps 24
            :km "160.900"
            :rest-m 900
+           :time-seconds 86420
+           :lap-seconds [330 360 540 690]
+           :lap-paces [330 360 540 690]
            :time "24:00:20"
            :avg-pace "4:30"
            :last-lap "12:42"}]})
@@ -65,12 +71,58 @@
         headers (mapv last (nth (nth thead 1) 1))
         row (first (nth tbody 1))]
     (is (= :table (first table)))
-    (is (= ["Pos" "Name" "Laps" "km" "Rest (m)" "Time" "Avg pace" "Last lap"] headers))
+    (is (= ["Pos" "Name" "Laps" "Distance (km)" "Rest (m)" "Time" "Avg pace" "Last lap"]
+           headers))
     (is (= "Anna de Vries" (last (nth (nth row 2) 2))))
     (is (= "#/race/a/runner/r1" (get-in row [2 2 1 :href])))
     (is (= [1 24 "160.900" 900 "23:59:12" "4:29" "12:38"]
            (mapv (fn [i] (last (nth row i))) [1 3 4 5 6 7 8])))
     (is (= 2 (count (nth tbody 1))))))
+
+(deftest mode-switch-test
+  (let [switch (nth (render {}) 3)
+        buttons (drop 2 switch)]
+    (is (= :div (first switch)))
+    (is (= "Table view" (get-in switch [1 :aria-label])))
+    (is (= ["Ranking" "Pace"] (mapv last buttons)))
+    (is (= [true false] (mapv #(get-in % [1 :aria-pressed]) buttons)))
+    (is (= [false true]
+           (mapv #(get-in % [1 :aria-pressed])
+                 (drop 2 (nth (render {:mode :pace}) 3)))))))
+
+(deftest pace-table-test
+  (let [table (last (render {:mode :pace}))
+        thead (nth table 2)
+        tbody (nth table 3)
+        head-row (nth thead 1)
+        row (first (nth tbody 1))
+        strip (nth (nth (nth row 3) 2) 2)
+        bars (drop 2 strip)]
+    (is (= ["" ""] (mapv #(nth % 2) (take 2 (drop 1 head-row)))))
+    (is (= ["0h" "2h" "4h" "6h" "8h" "10h" "12h" "14h"
+            "16h" "18h" "20h" "22h" "24h"]
+           (mapv last (first (drop 2 (nth (nth head-row 3) 2))))))
+    (is (= 4 (count row)))
+    (is (= "fixed" (get-in table [1 :style :table-layout])))
+    (is (= "2.5rem" (get-in head-row [1 1 :style :width])))
+    (is (= "10rem" (get-in head-row [2 1 :style :width])))
+    (is (= "hidden" (get-in row [2 1 :style :overflow])))
+    (is (= "Anna de Vries" (last (nth (nth row 2) 2))))
+    (is (= :div (first strip)))
+    (is (= ["300 1 0" "320 1 0" "280 1 0"]
+           (mapv #(get-in % [1 :style :flex]) bars)))
+    (is (= ["#cddcf0" "#cddcf0" "#cddcf0"]
+           (mapv #(get-in % [1 :style :background]) bars)))
+    (is (= "Anna de Vries · Lap 1 · 5:00 · 5:00/km"
+           (get-in (first bars) [1 :data-tip])))))
+
+(deftest lap-color-buckets-test
+  (let [tbody (nth (last (render {:mode :pace})) 3)
+        row (second (nth tbody 1))
+        strip (nth (nth (nth row 3) 2) 2)
+        bars (drop 2 strip)]
+    (is (= ["#9fc0e2" "#6f9fd0" "#2a5d9c" "#143d75"]
+           (mapv #(get-in % [1 :style :background]) bars)))))
 
 (deftest standings-states-test
   (is (= [:p "Loading standings..."]

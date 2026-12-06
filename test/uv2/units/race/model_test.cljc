@@ -73,6 +73,9 @@
            :laps 24
            :km "160.900"
            :rest-m 900
+           :time-seconds 86352
+           :lap-seconds [300 320 280]
+           :lap-paces [300 320 280]
            :time "23:59:12"
            :avg-pace "4:29"
            :last-lap "12:38"}
@@ -82,6 +85,7 @@
            :laps 23
            :km "154.200"
            :rest-m 200
+           :time-seconds 86420
            :time "24:00:20"
            :avg-pace "4:40"
            :last-lap "12:42"}]
@@ -92,6 +96,8 @@
             :standing/laps 24
             :standing/km 160.9
             :standing/rest-m 900
+            :standing/lap-seconds [300 320 280]
+            :standing/lap-paces [300 320 280]
             :standing/time-seconds 86352
             :standing/avg-pace-s-per-km 269
             :standing/last-lap-seconds 758}
