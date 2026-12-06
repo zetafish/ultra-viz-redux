@@ -28,10 +28,18 @@
 (deftest standings-endpoint
   (let [resp (http/handler {:request-method :get
                             :uri "/api/races/sittard-2024/standings"})
-        body (body resp)]
+        body (body resp)
+        leader (first body)]
     (is (= 200 (:status resp)))
-    (is (= 8 (count body)))
-    (is (= 1 (:standing/position (first body))))
+    (is (= 105 (count body)))
+    (is (= 1 (:standing/position leader)))
+    (is (= "119" (:runner/id leader)))
+    (is (= "Tibor Erős" (:runner/name leader)))
+    (is (= 128 (:standing/laps leader)))
+    (is (= 259.7 (:standing/km leader)))
+    (is (= 85957 (:standing/time-seconds leader)))
+    (is (= 331 (:standing/avg-pace-s-per-km leader)))
+    (is (= 1034 (:standing/last-lap-seconds leader)))
     (is (every? (fn [r]
                   (and (string? (:runner/id r))
                        (string? (:runner/name r))
@@ -42,23 +50,39 @@
                        (pos-int? (:standing/last-lap-seconds r))))
                 body))))
 
+(deftest standings-per-event
+  (let [body (body (http/handler {:request-method :get
+                                  :uri "/api/races/sittard-2022/standings"}))
+        leader (first body)]
+    (is (= 32 (count body)))
+    (is (= "Daniel Hawkins" (:runner/name leader)))
+    (is (= 255.7 (:standing/km leader)))
+    (is (= 336 (:standing/avg-pace-s-per-km leader))))
+  (let [body (body (http/handler {:request-method :get
+                                  :uri "/api/races/sittard-2026/standings"}))
+        leader (first body)]
+    (is (= 116 (count body)))
+    (is (= "Andrii Tkachuk" (:runner/name leader)))
+    (is (= 266.2 (:standing/km leader)))
+    (is (= 323 (:standing/avg-pace-s-per-km leader)))))
+
 (deftest standings-unknown-event
   (is (= 404 (:status (http/handler {:request-method :get
                                      :uri "/api/races/nope/standings"})))))
 
 (deftest runner-endpoint
   (let [resp (http/handler {:request-method :get
-                            :uri "/api/races/sittard-2024/standings/anna-de-vries"})
+                            :uri "/api/races/sittard-2024/standings/119"})
         body (body resp)]
     (is (= 200 (:status resp)))
-    (is (= "Anna de Vries" (:runner/name body)))
+    (is (= "Tibor Erős" (:runner/name body)))
     (is (= 1 (:standing/position body)))))
 
 (deftest runner-unknown
   (is (= 404 (:status (http/handler {:request-method :get
                                      :uri "/api/races/sittard-2024/standings/nope"}))))
   (is (= 404 (:status (http/handler {:request-method :get
-                                     :uri "/api/races/nope/standings/anna-de-vries"})))))
+                                     :uri "/api/races/nope/standings/119"})))))
 
 (deftest config-reads
   (is (pos-int? (get-in (config/read-config) [:server :port]))))

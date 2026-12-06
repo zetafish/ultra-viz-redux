@@ -41,11 +41,11 @@
 
 (def Source
   [:multi {:dispatch :source/type}
-   [:raceresult [:map
-                 [:source/id Id]
-                 [:source/type :keyword]
-                 [:event-id :int]
-                 [:page :string]]]])
+   [:event/raceresult [:map
+                       [:source/id Id]
+                       [:source/type :keyword]
+                       [:source/event-id :int]
+                       [:source/page :string]]]])
 
 (def Rules
   [:multi {:dispatch :rules/format}
@@ -65,7 +65,7 @@
    [:event/start Instant]
    [:event/end {:optional true} Instant]
    [:event/runners [:vector Runner]]
-   [:event/source Source]])
+   [:event/source {:optional true} Source]])
 
 (def Snapshot
   "What a source hands over: everything it knows now."

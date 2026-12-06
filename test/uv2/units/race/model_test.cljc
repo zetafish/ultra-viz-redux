@@ -44,8 +44,8 @@
                :standing/time-seconds 3600
                :standing/avg-pace-s-per-km pace
                :standing/last-lap-seconds 300})]
-    (is (= "4:29/km" (:avg-pace (first (model/table-rows [(row 269)])))))
-    (is (= "1:01:40/km" (:avg-pace (first (model/table-rows [(row 3700)])))))))
+    (is (= "4:29" (:avg-pace (first (model/table-rows [(row 269)])))))
+    (is (= "1:01:40" (:avg-pace (first (model/table-rows [(row 3700)])))))))
 
 (deftest table-rows-test
   (is (= [{:id "r1"
@@ -54,7 +54,7 @@
            :laps 24
            :km 160.9
            :time "23:59:12"
-           :avg-pace "4:29/km"
+           :avg-pace "4:29"
            :last-lap "12:38"}
           {:id "r2"
            :position 2
@@ -62,7 +62,7 @@
            :laps 23
            :km 154.2
            :time "24:00:20"
-           :avg-pace "4:40/km"
+           :avg-pace "4:40"
            :last-lap "12:42"}]
          (model/table-rows
           [{:runner/id "r1"

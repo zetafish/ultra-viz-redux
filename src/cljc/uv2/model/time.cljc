@@ -12,4 +12,4 @@
   (str (quot s 60) ":" (pad2 (mod s 60))))
 
 (defn pace [s]
-  (str (if (>= s 3600) (hms s) (minutes-seconds s)) "/km"))
+  (if (>= s 3600) (hms s) (minutes-seconds s)))

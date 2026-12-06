@@ -1,73 +1,53 @@
-(ns uv2.app.standings)
+(ns uv2.app.standings
+  (:require [clojure.java.io :as io]
+            [jsonista.core :as json]))
 
-(def ^:private fake
-  [{:runner/id "anna-de-vries"
-    :standing/position 1
-    :runner/name "Anna de Vries"
-    :standing/laps 24
-    :standing/km 160.9
-    :standing/time-seconds 86352
-    :standing/avg-pace-s-per-km 269
-    :standing/last-lap-seconds 758}
-   {:runner/id "marco-janssen"
-    :standing/position 2
-    :runner/name "Marco Janssen"
-    :standing/laps 24
-    :standing/km 160.9
-    :standing/time-seconds 86420
-    :standing/avg-pace-s-per-km 270
-    :standing/last-lap-seconds 762}
-   {:runner/id "elin-karlsson"
-    :standing/position 3
-    :runner/name "Elin Karlsson"
-    :standing/laps 23
-    :standing/km 154.2
-    :standing/time-seconds 86488
-    :standing/avg-pace-s-per-km 280
-    :standing/last-lap-seconds 770}
-   {:runner/id "thomas-meyer"
-    :standing/position 4
-    :runner/name "Thomas Meyer"
-    :standing/laps 23
-    :standing/km 154.2
-    :standing/time-seconds 86549
-    :standing/avg-pace-s-per-km 281
-    :standing/last-lap-seconds 780}
-   {:runner/id "sara-van-dijk"
-    :standing/position 5
-    :runner/name "Sara van Dijk"
-    :standing/laps 22
-    :standing/km 147.5
-    :standing/time-seconds 86310
-    :standing/avg-pace-s-per-km 293
-    :standing/last-lap-seconds 800}
-   {:runner/id "lukas-weber"
-    :standing/position 6
-    :runner/name "Lukas Weber"
-    :standing/laps 22
-    :standing/km 147.5
-    :standing/time-seconds 86400
-    :standing/avg-pace-s-per-km 294
-    :standing/last-lap-seconds 812}
-   {:runner/id "noor-hassan"
-    :standing/position 7
-    :runner/name "Noor Hassan"
-    :standing/laps 21
-    :standing/km 140.8
-    :standing/time-seconds 86450
-    :standing/avg-pace-s-per-km 307
-    :standing/last-lap-seconds 830}
-   {:runner/id "jonas-peeters"
-    :standing/position 8
-    :runner/name "Jonas Peeters"
-    :standing/laps 21
-    :standing/km 140.8
-    :standing/time-seconds 86520
-    :standing/avg-pace-s-per-km 308
-    :standing/last-lap-seconds 845}])
+(def ^:private fixture-slugs
+  ["sittard-2022" "sittard-2023" "sittard-2024" "sittard-2025" "sittard-2026"])
 
-(defn fake-standings []
-  fake)
+(def ^:private mapper json/keyword-keys-object-mapper)
 
-(defn fake-runner [runner-id]
-  (first (filter #(= runner-id (:runner/id %)) fake)))
+(defn- read-fixture [slug]
+  (json/read-value (slurp (io/resource (str "fixtures/" slug ".json"))) mapper))
+
+(defn- round1 [x]
+  (/ (Math/round (* (double x) 10.0)) 10.0))
+
+(defn- latest-passings [passings]
+  (->> (group-by :passing/runner-id passings)
+       (map (fn [[runner-id ps]]
+              [runner-id (last (sort-by :passing/n ps))]))
+       (into {})))
+
+(defn- standing [runner p]
+  (let [laps (:passing/n p)
+        km (round1 (:passing/km p))
+        time-s (:passing/elapsed-s p)]
+    {:runner/id (:runner/id runner)
+     :runner/name (:runner/name runner)
+     :standing/laps laps
+     :standing/km km
+     :standing/time-seconds time-s
+     :standing/avg-pace-s-per-km (long (Math/round (/ (double time-s) km)))
+     :standing/last-lap-seconds (:passing/laps-s p)}))
+
+(defn- derive [fixture]
+  (let [runners (into {} (map (juxt :runner/id identity) (:runners fixture)))]
+    (->> (latest-passings (:passings fixture))
+         (keep (fn [[runner-id p]]
+                 (when-let [r (get runners runner-id)]
+                   (standing r p))))
+         (sort-by (juxt (comp - :standing/laps) :standing/time-seconds))
+         (map-indexed (fn [i row] (assoc row :standing/position (inc i))))
+         vec)))
+
+(def ^:private derived
+  (into {}
+        (map (fn [slug] [slug (delay (derive (read-fixture slug)))]))
+        fixture-slugs))
+
+(defn fake-standings [slug]
+  (or (some-> (get derived slug) deref) []))
+
+(defn fake-runner [slug runner-id]
+  (first (filter #(= runner-id (:runner/id %)) (fake-standings slug))))

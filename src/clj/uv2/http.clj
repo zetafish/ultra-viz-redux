@@ -18,13 +18,13 @@
 
 (defn race-standings [{{:keys [event-id]} :path-params}]
   (if (event/find-event (catalog/list-events) event-id)
-    (response/response (standings/fake-standings))
+    (response/response (standings/fake-standings event-id))
     (response/not-found {:error "event not found"})))
 
 (defn race-runner [{{:keys [event-id runner-id]} :path-params}]
   (if-not (event/find-event (catalog/list-events) event-id)
     (response/not-found {:error "event not found"})
-    (if-let [runner (standings/fake-runner runner-id)]
+    (if-let [runner (standings/fake-runner event-id runner-id)]
       (response/response runner)
       (response/not-found {:error "runner not found"}))))
 

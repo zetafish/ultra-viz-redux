@@ -28,7 +28,7 @@
                   {:label "Laps" :value "24"}
                   {:label "Distance" :value "160.9 km"}
                   {:label "Time" :value "23:59:12"}
-                  {:label "Avg pace" :value "4:29/km"}
+                  {:label "Avg pace" :value "4:29"}
                   {:label "Last lap" :value "12:38"}]}
          (model/page-data events "a" runner (constantly "DATE")))))
 

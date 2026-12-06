@@ -267,6 +267,21 @@
         (and (str/includes? e "TimeXXX")
              (not (str/includes? e "Time1XXX"))))))
 
+(defn- lap-distance-expr? [field]
+  (let [e (str field)]
+    (or (str/includes? e "[Track_Length]")
+        (str/includes? e "[LapDistance]")
+        (str/includes? e "*6.704"))))
+
+(defn- distance-km [v]
+  (when-let [s (text v)]
+    (let [s (-> s
+                (str/replace #"(?i)\s*km$" "")
+                (str/replace "," "."))]
+      (try
+        (Double/parseDouble (str/trim s))
+        (catch Exception _ nil)))))
+
 (defn- detail-passings [started-at point-id detail]
   (when-let [pid (some-> (get-in detail [:Data :PID]) str)]
     (mapcat
@@ -275,20 +290,22 @@
              lap-i (field-index fields #(= "{n}" %))
              dur-i (field-index fields lap-duration-expr?)
              cum-i (field-index fields #(str/includes? % "Time1XXX"))
+             dist-i (field-index fields lap-distance-expr?)
              laps (when lap-i
                     (->> (:Data list)
                          (keep (fn [row]
                                  (let [n (->long (cell row lap-i))
                                        dur (duration-seconds (cell row dur-i))
-                                       cum (duration-seconds (cell row cum-i))]
+                                       cum (duration-seconds (cell row cum-i))
+                                       km (distance-km (cell row dist-i))]
                                    (when (and (pos-int? n) dur)
-                                     {:n n :dur dur :cum cum}))))
+                                     {:n n :dur dur :cum cum :km km}))))
                          (sort-by :n)))]
          (when (seq laps)
            (loop [laps laps
                   elapsed 0
                   acc []]
-             (if-let [{:keys [n dur cum]} (first laps)]
+             (if-let [{:keys [n dur cum km]} (first laps)]
                (let [e (or cum (+ elapsed dur))]
                  (recur (rest laps)
                         e
@@ -298,17 +315,10 @@
                                    :passing/at (java.time.Instant/ofEpochMilli
                                                 (+ started-at (* 1000 e)))
                                    :passing/elapsed-s e
-                                   :passing/laps-s dur})))
+                                   :passing/laps-s dur
+                                   :passing/km km})))
                acc)))))
      (get-in detail [:Data :Data :Lists]))))
-
-(defn- dedupe-passings [passings]
-  (->> passings
-       (reduce (fn [acc p]
-                 (assoc acc [(:passing/runner-id p) (:passing/n p)] p))
-               {})
-       vals
-       vec))
 
 (defn- race-start-ms [{:keys [started-at config]}]
   (or started-at
@@ -328,7 +338,7 @@
                      vec)
         passings (->> (:details m)
                       (mapcat #(detail-passings started-at "loop" %))
-                      dedupe-passings)]
+                      vec)]
     {:runners runners
      :passings passings}))
 
@@ -343,10 +353,18 @@
   (def sittard-2025 (fetch {:event-id 336870 :page "results"} nil))
   (def sittard-2026 (fetch {:event-id 383470 :page "results"} nil))
 
+  (defn to-json [m]
+    (json/write-value-as-string m (json/object-mapper {:pretty true})))
+
+  (defn parse-json [s]
+    (json/read-value s))
+
+  (def s (fetch {:event-id 272873 :page "results"} nil))
+  (spit "resources/fixtures/sittard-2024-raw.json" (to-json (parse-json s)))
+
   (def d (parse nil sittard-2024))
 
-  (spit "x.json" (json/write-value-as-string d
-                                             (json/object-mapper {:pretty true})))
+  (spit "resources/fixtures/sittard-2024.json" (to-json d))
 
   (count (:passings d))
   (count (:runners d)))

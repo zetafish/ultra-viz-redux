@@ -19,7 +19,7 @@
            :laps 24
            :km 160.9
            :time "23:59:12"
-           :avg-pace "4:29/km"
+           :avg-pace "4:29"
            :last-lap "12:38"}
           {:id "r2"
            :href "#/race/a/runner/r2"
@@ -28,7 +28,7 @@
            :laps 24
            :km 160.9
            :time "24:00:20"
-           :avg-pace "4:30/km"
+           :avg-pace "4:30"
            :last-lap "12:42"}]})
 
 (defn- render [opts]
@@ -66,7 +66,7 @@
     (is (= ["Pos" "Name" "Laps" "km" "Time" "Avg pace" "Last lap"] headers))
     (is (= "Anna de Vries" (last (nth (nth row 2) 2))))
     (is (= "#/race/a/runner/r1" (get-in row [2 2 1 :href])))
-    (is (= [1 24 160.9 "23:59:12" "4:29/km" "12:38"]
+    (is (= [1 24 160.9 "23:59:12" "4:29" "12:38"]
            (mapv (fn [i] (last (nth row i))) [1 3 4 5 6 7])))
     (is (= 2 (count (nth tbody 1))))))
 

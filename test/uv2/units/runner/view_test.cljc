@@ -11,7 +11,7 @@
            {:label "Laps" :value "24"}
            {:label "Distance" :value "160.9 km"}
            {:label "Time" :value "23:59:12"}
-           {:label "Avg pace" :value "4:29/km"}
+           {:label "Avg pace" :value "4:29"}
            {:label "Last lap" :value "12:38"}]})
 
 (defn- render [opts]
@@ -40,7 +40,7 @@
             ["Laps" "24"]
             ["Distance" "160.9 km"]
             ["Time" "23:59:12"]
-            ["Avg pace" "4:29/km"]
+            ["Avg pace" "4:29"]
             ["Last lap" "12:38"]]
            rows))))
 

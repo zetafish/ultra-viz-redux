@@ -12,5 +12,5 @@
   (is (= "12:38" (time/minutes-seconds 758))))
 
 (deftest pace-test
-  (is (= "4:29/km" (time/pace 269)))
-  (is (= "1:01:40/km" (time/pace 3700))))
+  (is (= "4:29" (time/pace 269)))
+  (is (= "1:01:40" (time/pace 3700))))
