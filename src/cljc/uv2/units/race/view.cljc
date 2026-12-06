@@ -106,8 +106,8 @@
                 (let [pace (nth lap-paces i seconds)]
                   [:div {:class "lap-bar"
                          :data-tip (str name " · Lap " (inc i) " · "
-                                        (time/minutes-seconds seconds) " · "
-                                        (time/minutes-seconds pace) "/km")
+                                        (time/pace seconds) " · "
+                                        (time/pace pace) "/km")
                          :style {:flex (str seconds " 1 0")
                                  :min-width "1px"
                                  :background (lap-color pace)}}]))

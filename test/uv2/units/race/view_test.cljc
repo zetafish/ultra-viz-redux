@@ -116,6 +116,22 @@
     (is (= "Anna de Vries · Lap 1 · 5:00 · 5:00/km"
            (get-in (first bars) [1 :data-tip])))))
 
+(deftest lap-tooltip-hours-test
+  (let [standings {:loading? false
+                   :error nil
+                   :rows [{:position 1
+                           :name "Slow"
+                           :time-seconds 3700
+                           :lap-seconds [3700]
+                           :lap-paces [3700]}]}
+        table (last (render {:mode :pace :standings standings}))
+        tbody (nth table 3)
+        row (first (nth tbody 1))
+        strip (nth (nth (nth row 3) 2) 2)
+        bar (first (drop 2 strip))]
+    (is (= "Slow · Lap 1 · 1:01:40 · 1:01:40/km"
+           (get-in bar [1 :data-tip])))))
+
 (deftest lap-color-buckets-test
   (let [tbody (nth (last (render {:mode :pace})) 3)
         row (second (nth tbody 1))
