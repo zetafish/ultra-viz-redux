@@ -32,7 +32,7 @@
   (put-snapshot! [_ race-id epoch snapshot]
     (jdbc/execute-one!
      datasource
-     ["INSERT INTO race_snapshot (race_id, epoch, snapshot)
+     ["INSERT INTO snapshot (race_id, epoch, snapshot)
          VALUES (?, ?, CAST(? AS jsonb))
        ON CONFLICT (race_id, epoch)
        DO UPDATE SET snapshot = EXCLUDED.snapshot, fetched_at = now()"
@@ -41,7 +41,7 @@
     snapshot)
   (get-snapshot [_ race-id epoch]
     (some-> (jdbc/execute-one! datasource
-                               ["SELECT snapshot FROM race_snapshot
+                               ["SELECT snapshot FROM snapshot
                                   WHERE race_id = ? AND epoch = ?"
                                 race-id epoch]
                                opts)
