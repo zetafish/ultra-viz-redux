@@ -6,6 +6,8 @@
             [ring.middleware.resource :refer [wrap-resource]]
             [ring.util.response :as response]
             [uv2.app.catalog :as catalog]
+            [uv2.app.race-store :as race-store]
+            [uv2.app.races :as races]
             [uv2.app.standings :as standings]
             [uv2.model.event :as event]
             [uv2.schema :as schema]))
@@ -28,9 +30,29 @@
       (response/response runner)
       (response/not-found {:error "runner not found"}))))
 
+(defn- admin-races [store _]
+  (response/response (races/list! store)))
+
+(defn- admin-onboard [store req]
+  (let [dto (:body-params req)]
+    (if (empty? dto)
+      (response/bad-request {:error "invalid JSON body"})
+      (try
+        (-> (races/onboard! store dto)
+            response/response
+            (response/status 201))
+        (catch clojure.lang.ExceptionInfo e
+          (case (:type (ex-data e))
+            :invalid (response/bad-request
+                      {:error "invalid race"
+                       :details (pr-str (:explain (ex-data e)))})
+            :conflict (-> (response/response {:error "race already exists"})
+                          (response/status 409))
+            (throw e)))))))
+
 (def ^:private cors-headers
   {"Access-Control-Allow-Origin" "*"
-   "Access-Control-Allow-Methods" "GET, OPTIONS"
+   "Access-Control-Allow-Methods" "GET, POST, OPTIONS"
    "Access-Control-Allow-Headers" "Content-Type, Accept"})
 
 (defn- wrap-cors [handler]
@@ -40,20 +62,27 @@
                  (handler req))]
       (reduce-kv response/header resp cors-headers))))
 
-(def handler
+(defn make-handler [{:keys [race-store]}]
   (-> (ring/ring-handler
        (ring/router
         [["/api/health" {:get health}]
          ["/api/events" {:get events}]
          ["/api/races/:event-id/standings" {:get race-standings}]
-         ["/api/races/:event-id/standings/:runner-id" {:get race-runner}]]))
+         ["/api/races/:event-id/standings/:runner-id" {:get race-runner}]
+         ["/api/admin/races" {:get (partial admin-races race-store)
+                              :post (partial admin-onboard race-store)}]]))
       (muuntaja/wrap-format)
       (wrap-resource "public")
       (wrap-content-type)
-      (wrap-cors)))
+      (wrap-cors)
+      (muuntaja/wrap-exception)))
 
-(defn start-server [{:keys [port]}]
-  (http/run-server #(handler %) {:port port :join? false :legacy-return-value? false}))
+(def handler
+  (make-handler {:race-store (race-store/memory)}))
+
+(defn start-server [{:keys [port handler]}]
+  (http/run-server #((or handler (make-handler {:race-store (race-store/memory)})) %)
+                   {:port port :join? false :legacy-return-value? false}))
 
 (defn stop-server [server]
   (http/server-stop! server))

@@ -42,7 +42,7 @@
 (def Source
   [:multi {:dispatch :source/type}
    [:event/raceresult [:map
-                       [:source/id Id]
+                       [:source/id {:optional true} Id]
                        [:source/type :keyword]
                        [:source/event-id :int]
                        [:source/page :string]]]])
@@ -54,7 +54,7 @@
             [:rules/duration-h pos-int?]]]
    [:distance [:map
                [:rules/format [:= :distance]]
-               [:rules/limit]]]])
+               [:rules/limit pos-int?]]]])
 
 (def Event
   [:map
@@ -66,6 +66,19 @@
    [:event/end {:optional true} Instant]
    [:event/runners [:vector Runner]]
    [:event/source {:optional true} Source]])
+
+(def Onboarding
+  "Admin input that creates a race entry. No race data is fetched."
+  [:map
+   [:race/id Id]
+   [:race/name :string]
+   [:race/started-at Instant]
+   [:race/finished-at {:optional true} Instant]
+   [:race/tz Tz]
+   [:race/rules Rules]
+   [:race/country {:optional true} :string]
+   [:race/city {:optional true} :string]
+   [:race/source Source]])
 
 (def Snapshot
   "What a source hands over: everything it knows now."
