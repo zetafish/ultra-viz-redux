@@ -1,0 +1,23 @@
+CREATE TABLE race (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  started_at TIMESTAMPTZ NOT NULL,
+  finished_at TIMESTAMPTZ,
+  tz TEXT NOT NULL,
+  rules JSONB NOT NULL,
+  country TEXT,
+  city TEXT,
+  source_type TEXT NOT NULL,
+  source_event_id BIGINT NOT NULL,
+  source_page TEXT NOT NULL,
+  activation_state TEXT NOT NULL DEFAULT 'onboarded'
+    CHECK (activation_state IN ('onboarded', 'fetching', 'polling', 'paused', 'archived', 'error')),
+  epoch INTEGER NOT NULL DEFAULT 1 CHECK (epoch > 0),
+  fetched_at TIMESTAMPTZ,
+  last_error TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT race_source_unique UNIQUE (source_type, source_event_id, source_page)
+);
+--;;
+CREATE INDEX race_started_at_idx ON race (started_at DESC);

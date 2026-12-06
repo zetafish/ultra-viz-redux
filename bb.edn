@@ -8,6 +8,8 @@
                    (p/destroy-tree backend))))}
   test {:doc "Run backend tests"
         :task (shell "clj" "-M:test")}
+  db-migrate {:doc "Apply all migrations (--migrate) or roll back one (--rollback)"
+              :task (apply shell "clj" "-M:migrate" *command-line-args*)}
   release {:doc "Build uberjar and frontend release"
            :depends [test]
            :task (do (shell "clj" "-T:build" "uber")

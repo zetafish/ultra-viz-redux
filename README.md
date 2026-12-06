@@ -37,6 +37,7 @@ Full Docker stack:
 bb up
 ```
 
+Migrations run in a one-shot `db-migration` service before the backend starts.
 Dashboard on `9631`, backend on `3999`, PostgreSQL on `5432` (`uv2`/`uv2`), and
 Adminer on `8080`. `bb down` stops services; `docker compose down -v` also wipes
 the database. Port `9630` is the shadow-cljs websocket for hot reload and must
@@ -47,6 +48,13 @@ Tests and release:
 ```
 bb test
 bb release
+```
+
+Database migrations:
+
+```
+bb db-migrate --migrate
+bb db-migrate --rollback
 ```
 
 ## Layout

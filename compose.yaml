@@ -1,4 +1,19 @@
 services:
+  db-migration:
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/uv2
+      DATABASE_USER: uv2
+      DATABASE_PASSWORD: uv2
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./migrations:/app/migrations:ro
+    restart: "no"
+
   app:
     build: .
     environment:
@@ -14,6 +29,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      db-migration:
+        condition: service_completed_successfully
 
   frontend:
     build:

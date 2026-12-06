@@ -63,9 +63,11 @@ docs/sources/ external data source notes, one file per source
 
 - `bb dev` — start the backend and the shadow-cljs watch on the host.
 - `bb test` — run backend tests.
+- `bb db-migrate --migrate` — apply all migrations (default).
+- `bb db-migrate --rollback` — roll back the last migration.
 - `bb release` — build the uberjar and the frontend release.
-- `bb up` / `bb down` — start/stop the Docker stack (backend, frontend,
-  PostgreSQL, Adminer).
+- `bb up` / `bb down` — start/stop the Docker stack (migrations, backend,
+  frontend, PostgreSQL, Adminer).
 
 Underlying commands:
 
@@ -75,11 +77,16 @@ Underlying commands:
 - `clj -M:test` — run backend tests.
 - `clj -M:run` — start the backend on `PORT` (default 3999).
 - `clj -T:build uber` — build the backend uberjar.
+- `clj -M:migrate [--migrate | --rollback]` — apply migrations or roll back one,
+  using the `DATABASE_*` env vars.
 - `docker compose up -d` — start the full stack: backend (host port `APP_PORT`,
   default 3999), frontend (host port `FRONTEND_PORT`, default 9631),
   PostgreSQL (db `uv2`, user `uv2`, password `uv2`, port 5432), and Adminer
   (port 8080).
 - `docker compose build app` — rebuild the backend image.
+- `docker compose build db-migration` — rebuild the migration image.
+- `docker compose run --rm db-migration` — run migrations against the dev
+  database.
 - `docker compose build frontend` — rebuild the frontend dev image.
 - `docker compose down` — stop local services; add `-v` to wipe the database.
 
