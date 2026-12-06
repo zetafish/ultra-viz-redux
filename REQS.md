@@ -1,10 +1,28 @@
 # Requirements
 
+## Status markers
+
+Each requirement carries a status line.
+
+| Marker             | Meaning                                                       |
+|--------------------|---------------------------------------------------------------|
+| `TODO`             | Not started.                                                  |
+| `WIP`              | Started, not complete, or behavior not yet verified.          |
+| `DONE`             | Implemented and covered by tests.                             |
+| `SUPERSEDED by Rn` | Replaced by requirement Rn; kept for history, not maintained. |
+
+Markers are plain text so they stay greppable and readable by screen readers.
+Emojis were considered but are not used.
+
 ## R1. Home page lists events
+
+- Status: DONE
 
 The home page shows the list of events.
 
 ## R2. Event links to race page
+
+- Status: DONE
 
 Clicking an event navigates to its race page. The race page header shows the
 event name, date, flag + city, country, and a link to the official results.
@@ -12,11 +30,15 @@ The header is followed by the standings table (R3).
 
 ## R3. Race standings table
 
+- Status: DONE
+
 The race page shows the standings at the current moment in a table with these
 columns: position, name, laps, km, time, avg pace, last lap. Data is derived
 from the sittard fixtures until a live source is wired in.
 
 ## R4. Runner detail page
+
+- Status: DONE
 
 Clicking a runner in the standings table navigates to a runner detail page.
 The page shows the runner's name, event context, and current stats: position,
@@ -24,6 +46,8 @@ laps, distance, time, avg pace, and last lap. Data is derived from the sittard
 fixtures until a live source is wired in.
 
 ## R5. Admin onboards and activates races
+
+- Status: TODO
 
 An admin page lets an admin add a race to the database and later activate it.
 Onboarding creates the race entry only and fetches no race data. Activation is a
