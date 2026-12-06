@@ -140,9 +140,9 @@
                         :form {}
                         :errors {}
                         :submit {:status :submitting}}})
-        form (form-by-label hiccup "Edit source")
+        form (form-by-label hiccup "Edit race")
         buttons (by-tags form :button)]
     (is (= :form (first form)))
     (is (some #(= "Updating..." (last %)) buttons))
     (is (some #(= "Cancel" (last %)) buttons))
-    (is (true? (get-in (first (by-tags form :input)) [1 :disabled])))))
+    (is (nil? (get-in (first (by-tags form :input)) [1 :disabled])))))

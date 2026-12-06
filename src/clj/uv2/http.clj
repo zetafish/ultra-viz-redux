@@ -98,25 +98,25 @@
           (throw e))))
     (not-found-race req)))
 
-(defn- admin-edit-source [store req]
+(defn- admin-edit-race [store req]
   (if-let [id (parse-id (get-in req [:path-params :id]))]
-    (let [body (:body-params req)
-          source (or (:race/source body) body)]
-      (try
-        (response/response (races/edit-source! store id source))
-        (catch clojure.lang.ExceptionInfo e
-          (case (:type (ex-data e))
-            :invalid (response/bad-request
-                      {:error "invalid source"
-                       :details (pr-str (:explain (ex-data e)))})
-            :conflict (-> (response/response
-                           {:error (if (= :duplicate-source
-                                          (:reason (ex-data e)))
-                                     "source already belongs to another race"
-                                     "reset the race before editing its source")})
-                          (response/status 409))
-            :not-found (not-found-race req)
-            (throw e)))))
+    (try
+      (response/response (races/edit-race! store id (:body-params req)))
+      (catch clojure.lang.ExceptionInfo e
+        (case (:type (ex-data e))
+          :invalid (response/bad-request
+                    {:error "invalid race"
+                     :details (pr-str (:explain (ex-data e)))})
+          :conflict (-> (response/response
+                         {:error (case (:reason (ex-data e))
+                                   :duplicate-source
+                                   "source already belongs to another race"
+                                   :duplicate-slug
+                                   "slug already belongs to another race"
+                                   "reset the race before editing it")})
+                        (response/status 409))
+          :not-found (not-found-race req)
+          (throw e))))
     (not-found-race req)))
 
 (defn- admin-reset [store req]
@@ -161,7 +161,7 @@
          ["/api/admin/races/:id/activate"
           {:post (partial admin-activate race-store snapshot-store make-source)}]
          ["/api/admin/races/:id/source"
-          {:put (partial admin-edit-source race-store)}]
+          {:put (partial admin-edit-race race-store)}]
          ["/api/admin/races/:id/stop"
           {:post (partial admin-stop race-store)}]
          ["/api/admin/races/:id/reset"

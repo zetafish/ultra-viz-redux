@@ -141,6 +141,14 @@
       (text (:race/country form)) (assoc :race/country (text (:race/country form)))
       (text (:race/city form)) (assoc :race/city (text (:race/city form))))))
 
+(defn edit-form->dto
+  "Like form->dto, but includes the optional fields even when blank so clearing
+  them is sent explicitly."
+  [form]
+  (-> (form->dto form)
+      (assoc :race/country (text (:race/country form))
+             :race/city (text (:race/city form)))))
+
 (defn- json-key [k]
   (if (keyword? k) (subs (str k) 1) (str k)))
 

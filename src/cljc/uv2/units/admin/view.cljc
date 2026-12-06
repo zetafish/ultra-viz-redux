@@ -107,40 +107,40 @@
     [:section {:style {:margin-top "2rem"}}
      [:h2 {:style {:margin "0 0 0.25rem"}}
       (if editing?
-        (str "Edit source" (when (:race-name edit) (str " · " (:race-name edit))))
+        (str "Edit race" (when (:race-name edit) (str " · " (:race-name edit))))
         "Onboard a race")]
      [:p {:style {:color "#555" :margin "0 0 1rem" :font-size "0.9rem"}}
       (if editing?
-        "Only the source can be changed here. Saving resets the race to onboarded and bumps its epoch; activate again to fetch the new source."
+        "Saving resets the race to onboarded and bumps its epoch; activate again to fetch the new source. Reset a race with live data before editing it."
         "Creates the race entry only. Activation is a separate step.")]
      (when-not editing? (import-form data))
      [:form {:on-submit on-submit
-             :aria-label (if editing? "Edit source" "Onboard a race")
+             :aria-label (if editing? "Edit race" "Onboard a race")
              :style {:display "grid"
                      :grid-template-columns "repeat(2, minmax(0, 1fr))"
                      :gap "0.75rem 1rem"}}
       (field {:field :race/slug :label "Slug" :value (:race/slug form)
-              :placeholder "sittard-2027" :disabled editing?
+              :placeholder "sittard-2027"
               :error (:race/slug errors) :on-change on-change})
       (field {:field :race/name :label "Name" :value (:race/name form)
-              :placeholder "24hrs Sittard 2027" :disabled editing?
+              :placeholder "24hrs Sittard 2027"
               :error (:race/name errors) :on-change on-change})
       (field {:field :race/started-at
               :label "Start (local time)"
-              :placeholder "2026-05-09T12:00" :disabled editing?
+              :placeholder "2026-05-09T12:00"
               :value (:race/started-at form)
               :error (:race/started-at errors) :on-change on-change})
       (field {:field :race/tz :label "Timezone" :value (:race/tz form)
-              :disabled editing? :error (:race/tz errors) :on-change on-change})
+              :error (:race/tz errors) :on-change on-change})
       (field {:field :rules/duration-h :label "Duration (hours)"
-              :type "number" :step 1 :disabled editing?
+              :type "number" :step 1
               :value (:rules/duration-h form)
               :error (:rules/duration-h errors) :on-change on-change})
       (field {:field :race/country :label "Country code (optional)"
-              :value (:race/country form) :placeholder "NED" :disabled editing?
+              :value (:race/country form) :placeholder "NED"
               :error (:race/country errors) :on-change on-change})
       (field {:field :race/city :label "City (optional)"
-              :value (:race/city form) :placeholder "Sittard" :disabled editing?
+              :value (:race/city form) :placeholder "Sittard"
               :error (:race/city errors) :on-change on-change})
       (select-field {:field :source/type :label "Source"
                      :value (:source/type form)
@@ -215,9 +215,9 @@
        (let [editable? (#{"onboarded" "archived"} state)]
          [:td {:style cell}
           (action-button "Edit" (when on-edit #(on-edit id))
-                         {:disabled (not editable?)
-                          :title (when-not editable?
-                                   "Reset this race before editing its source.")})
+                          {:disabled (not editable?)
+                           :title (when-not editable?
+                                    "Reset this race before editing it.")})
           (action-button "Activate" (when on-activate #(on-activate id)) {})
           (action-button "Stop" (when on-stop #(on-stop id)) {})
           (action-button "Reset" (when on-reset #(on-reset id)) {})])])]])

@@ -255,6 +255,57 @@
       (is (= "NEWLIST" (get-in body [:race :race/source :source/list])))
       (is (= "2" (get-in body [:race :race/source :source/contest]))))))
 
+(deftest edit-all-fields
+  (let [{:keys [handler]} (activation-handler (fn [_] nil))]
+    (post-race handler (future-dto))
+    (let [resp (put-source handler 1
+                           {:race/slug "renamed-2027"
+                            :race/name "Renamed 2027"
+                            :race/started-at "2027-06-01T09:00:00Z"
+                            :race/tz "Europe/Berlin"
+                            :race/rules {:rules/format "timed"
+                                         :rules/duration-h 12}
+                            :race/country "GER"
+                            :race/city "Berlin"
+                            :race/source (new-source 888888)})
+          body (body resp)]
+      (is (= 200 (:status resp)))
+      (is (= "renamed-2027" (get-in body [:race :race/slug])))
+      (is (= "Renamed 2027" (get-in body [:race :race/name])))
+      (is (= "2027-06-01T09:00:00Z" (get-in body [:race :race/started-at])))
+      (is (= "Europe/Berlin" (get-in body [:race :race/tz])))
+      (is (= 12 (get-in body [:race :race/rules :rules/duration-h])))
+      (is (= "GER" (get-in body [:race :race/country])))
+      (is (= "Berlin" (get-in body [:race :race/city])))
+      (is (= 888888 (get-in body [:race :race/source :source/event-id])))
+      (is (= "onboarded" (get-in body [:race :race/activation-state])))
+      (is (= 2 (get-in body [:race :race/epoch]))))))
+
+(deftest edit-all-fields-recomputes-finish
+  (let [{:keys [handler]} (activation-handler (fn [_] nil))]
+    (post-race handler (future-dto))
+    (let [body (body (put-source handler 1
+                                 {:race/started-at "2027-06-01T09:00:00Z"
+                                  :race/tz "Europe/Berlin"
+                                  :race/rules {:rules/format "timed"
+                                               :rules/duration-h 6}}))]
+      (is (= "2027-06-01T15:00:00Z"
+             (get-in body [:race :race/finished-at]))))))
+
+(deftest edit-rejects-duplicate-slug
+  (let [{:keys [handler]} (activation-handler (fn [_] nil))]
+    (post-race handler (future-dto))
+    (post-race handler (dto {:race/slug "second-2027"
+                             :race/source {:source/type "event/raceresult"
+                                           :source/event-id 123456
+                                           :source/page "results"
+                                           :source/list "OTHER"
+                                           :source/contest "3"}}))
+    (let [resp (put-source handler 1 (assoc (new-source 888888)
+                                            :race/slug "second-2027"))]
+      (is (= 409 (:status resp)))
+      (is (= "slug already belongs to another race" (:error (body resp)))))))
+
 (deftest activate-after-edit-uses-new-source
   (let [seen (atom nil)
         make-source (fn [config]
@@ -298,7 +349,7 @@
     (let [resp (put-source handler 1 (new-source 888888))
           body (body resp)]
       (is (= 409 (:status resp)))
-      (is (= "reset the race before editing its source" (:error body))))
+      (is (= "reset the race before editing it" (:error body))))
     (let [race (body (handler {:request-method :get :uri "/api/admin/races"}))]
       (is (= 999999 (get-in (first race) [:race/source :source/event-id])))
       (is (= "paused" (:race/activation-state (first race)))))))

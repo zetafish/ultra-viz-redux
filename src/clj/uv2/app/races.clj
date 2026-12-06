@@ -161,18 +161,42 @@
   (require-race race-store race-id)
   (result :reset (store/reset-race! race-store race-id)))
 
-(def ^:private source-editable-states #{:onboarded :archived})
+(def ^:private editable-states #{:onboarded :archived})
 
-(defn edit-source!
-  "Changes an onboarded or archived race's source, returns it to onboarded,
+(defn- edit-dto
+  "Accepts either a full race dto or a bare source map."
+  [dto]
+  (if (or (contains? dto :race/source)
+          (some #(contains? dto %) [:race/slug :race/name :race/started-at
+                                    :race/tz :race/rules :race/country
+                                    :race/city]))
+    dto
+    {:race/source dto}))
+
+(defn- refresh-finished-at
+  "Recomputes a timed race's finish from its start and duration when the edit
+  touches timing, unless the caller supplied a finish explicitly."
+  [race dto]
+  (if (or (contains? dto :race/finished-at)
+          (not (some #(contains? dto %)
+                     [:race/started-at :race/rules])))
+    race
+    (if-let [finished-at (timed-finished-at race)]
+      (assoc race :race/finished-at finished-at)
+      race)))
+
+(defn edit-race!
+  "Changes an onboarded or archived race's fields, returns it to onboarded,
   and bumps the epoch so any previous snapshot is no longer served. A race with
   live data must be reset first."
-  [race-store race-id source-dto]
+  [race-store race-id dto]
   (let [race (require-race race-store race-id)]
-    (when-not (source-editable-states (:race/activation-state race))
-      (throw (ex-info "reset the race before editing its source"
+    (when-not (editable-states (:race/activation-state race))
+      (throw (ex-info "reset the race before editing it"
                       {:type :conflict :reason :live-data})))
-    (let [source (coerce-source source-dto)]
-      (if-let [explain (m/explain schema/Source source)]
+    (let [edited (-> (merge race (edit-dto dto))
+                     coerce
+                     (refresh-finished-at dto))]
+      (if-let [explain (m/explain schema/Onboarding edited)]
         (throw (ex-info "invalid race" {:type :invalid :explain explain}))
-        (result :edited (store/update-source! race-store race-id source))))))
+        (result :edited (store/update-race! race-store race-id edited))))))

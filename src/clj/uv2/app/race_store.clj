@@ -1,5 +1,6 @@
 (ns uv2.app.race-store
-  (:require [jsonista.core :as json]
+  (:require [clojure.string :as str]
+            [jsonista.core :as json]
             [next.jdbc :as jdbc]
             [next.jdbc.result-set :as rs])
   (:import (java.sql SQLException Timestamp)
@@ -14,7 +15,7 @@
   (mark-fetched! [store id])
   (mark-error! [store id message])
   (reset-race! [store id])
-  (update-source! [store id source]))
+  (update-race! [store id race]))
 
 (def ^:private mapper json/keyword-keys-object-mapper)
 (def ^:private opts {:builder-fn rs/as-unqualified-lower-maps})
@@ -37,6 +38,13 @@
 
 (defn- source-type-str [t]
   (if (keyword? t) (subs (str t) 1) (str t)))
+
+(defn- duplicate-reason [^SQLException e]
+  (let [message (str (.getMessage e))]
+    (cond
+      (str/includes? message "race_slug_key") :duplicate-slug
+      (str/includes? message "race_source_unique") :duplicate-source
+      :else :duplicate)))
 
 (defn- state-str [t]
   (if (keyword? t) (name t) (str t)))
@@ -149,29 +157,39 @@
           id]
          opts)
         row->race))
-  (update-source! [_ id source]
+  (update-race! [_ id race]
     (try
       (-> (jdbc/execute-one!
            datasource
            ["UPDATE race
-               SET source_type = ?, source_event_id = ?, source_page = ?,
+               SET slug = ?, name = ?, started_at = ?, finished_at = ?, tz = ?,
+                   rules = CAST(? AS jsonb), country = ?, city = ?,
+                   source_type = ?, source_event_id = ?, source_page = ?,
                    source_list = ?, source_contest = ?,
                    activation_state = 'onboarded', epoch = epoch + 1,
                    fetched_at = NULL, last_error = NULL, updated_at = now()
              WHERE id = ?
              RETURNING *"
-            (source-type-str (:source/type source))
-            (:source/event-id source)
-            (:source/page source)
-            (or (:source/list source) "")
-            (or (:source/contest source) "")
+            (:race/slug race)
+            (:race/name race)
+            (->ts (:race/started-at race))
+            (->ts (:race/finished-at race))
+            (:race/tz race)
+            (->json (:race/rules race))
+            (:race/country race)
+            (:race/city race)
+            (source-type-str (get-in race [:race/source :source/type]))
+            (get-in race [:race/source :source/event-id])
+            (get-in race [:race/source :source/page])
+            (or (get-in race [:race/source :source/list]) "")
+            (or (get-in race [:race/source :source/contest]) "")
             id]
            opts)
           row->race)
       (catch SQLException e
         (if (= "23505" (.getSQLState e))
           (throw (ex-info "race already exists"
-                          {:type :conflict :reason :duplicate-source} e))
+                          {:type :conflict :reason (duplicate-reason e)} e))
           (throw e))))))
 
 (defn- update-race [state id f]
@@ -228,22 +246,28 @@
                              :race/fetched-at nil
                              :race/last-error nil
                              :race/updated-at (Date.)))))
-  (update-source! [_ id source]
+  (update-race! [_ id race]
     (locking state
       (let [races (:races @state)
-            source (-> source
+            source (-> (:race/source race)
                        (update :source/list #(or % ""))
-                       (update :source/contest #(or % "")))]
-        (when (some (fn [race]
-                      (and (not= id (:race/id race))
-                           (= source (:race/source race))))
+                       (update :source/contest #(or % "")))
+            race (assoc race :race/source source)]
+        (when (some (fn [other]
+                      (and (not= id (:race/id other))
+                           (= (:race/slug race) (:race/slug other))))
+                    (vals races))
+          (throw (ex-info "race already exists"
+                          {:type :conflict :reason :duplicate-slug})))
+        (when (some (fn [other]
+                      (and (not= id (:race/id other))
+                           (= source (:race/source other))))
                     (vals races))
           (throw (ex-info "race already exists"
                           {:type :conflict :reason :duplicate-source})))
         (update-race state id
-                     #(-> %
-                          (assoc :race/source source
-                                 :race/activation-state :onboarded
+                     #(-> (merge % race)
+                          (assoc :race/activation-state :onboarded
                                  :race/epoch (inc (:race/epoch %))
                                  :race/fetched-at nil
                                  :race/last-error nil

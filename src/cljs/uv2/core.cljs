@@ -200,7 +200,7 @@
     "stopped" "Stopped. Data kept."
     "noop" (or (:message result) "Nothing to do.")
     "reset" "Reset to onboarded. Epoch bumped."
-    "edited" "Source updated. Activate to fetch the new source."
+    "edited" "Race updated. Activate to fetch the new source."
     "error" (str "Activation failed: " (:message result))
     (str "Outcome: " (:outcome result))))
 
@@ -393,13 +393,13 @@
   (fn [{:keys [db]} _]
     (let [edit (:admin-edit db)
           form (:form edit)
-          errors (admin-model/source-form-errors form)]
+          errors (admin-model/form-errors form)]
       (if (seq errors)
         {:db (assoc-in db [:admin-edit :errors] errors)}
         {:db (-> db
                  (assoc-in [:admin-edit :errors] {})
                  (assoc-in [:admin-edit :submit] {:status :submitting}))
-         ::fetch-admin-edit [(:id edit) (admin-model/source-form->dto form)]}))))
+         ::fetch-admin-edit [(:id edit) (admin-model/edit-form->dto form)]}))))
 
 (rf/reg-event-fx ::admin-edit-succeeded
   (fn [{:keys [db]} [_ result]]
