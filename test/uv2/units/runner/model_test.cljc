@@ -58,6 +58,8 @@
         page (model/page-data [] events "a" runner (constantly "DATE"))]
     (is (= {:points [[300 300] [620 320] [900 280]]
             :cum-points [[300 300] [620 310] [900 300]]
+            :cum-runs [{:slow? false
+                        :points [[300 300] [620 310] [900 300]]}]
             :x-max 900
             :x-axis-max 1440
             :x-interval 120
@@ -77,7 +79,10 @@
         chart (:chart (model/page-data [] events "a" runner (constantly "DATE")))]
     (is (= 320 (:pace-max chart)))
     (is (= [[7900 3500]] (:pace-over chart)))
-    (is (= [280 3500] [(:pace-min chart) (last (last (:points chart)))]))))
+    (is (= [280 3500] [(:pace-min chart) (last (last (:points chart)))]))
+    (is (= [{:slow? false :points [[300 300] [620 310] [900 300]]}
+            {:slow? true :points [[900 300] [7900 1580]]}]
+           (:cum-runs chart)))))
 
 (deftest runner-options-test
   (is (= [{:id "1" :name "Anna" :bib "10" :position 1}

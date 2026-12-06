@@ -46,6 +46,31 @@
         (loop [step 86400]
           (if (>= step target) step (recur (* 2 step)))))))
 
+(defn- line-runs
+  "Splits a point sequence into contiguous runs of same-paced segments.
+  Segment k joins point k-1 to point k, so a lap at point index k is slow when
+  k is in slow-indices."
+  [points slow-indices]
+  (let [points (vec points)
+        n (count points)
+        slow-set (set slow-indices)
+        seg-slow? (fn [k] (contains? slow-set k))]
+    (if (< n 2)
+      [{:slow? false :points points}]
+      (loop [k 1
+             start 1
+             run-slow (seg-slow? 1)
+             runs []]
+        (if (>= k n)
+          (conj runs {:slow? run-slow
+                      :points (subvec points (dec start) n)})
+          (let [slow? (seg-slow? k)]
+            (if (= slow? run-slow)
+              (recur (inc k) start run-slow runs)
+              (recur k k slow?
+                     (conj runs {:slow? run-slow
+                                 :points (subvec points (dec start) k)})))))))))
+
 (defn- pace-chart [runner]
   (when-let [seconds (seq (:standing/lap-seconds runner))]
     (let [seconds (vec seconds)
@@ -57,9 +82,17 @@
           cap (* rest-factor (median paces))
           over? (some (fn [[_ pace]] (> pace cap)) points)
           inliers (if over? (filterv (fn [[_ pace]] (<= pace cap)) points) points)
-          pace-over (if over? (filterv (fn [[_ pace]] (> pace cap)) points) [])]
+          pace-over (if over? (filterv (fn [[_ pace]] (> pace cap)) points) [])
+          cum-points (mapv vector times cum-paces)
+          slow-indices (if over?
+                         (vec (keep-indexed (fn [i pace]
+                                              (when (> pace cap) i))
+                                            paces))
+                         [])
+          cum-runs (line-runs cum-points slow-indices)]
       {:points points
-       :cum-points (mapv vector times cum-paces)
+       :cum-points cum-points
+       :cum-runs cum-runs
        :x-max (peek times)
        :x-axis-max (* interval 12)
        :x-interval interval

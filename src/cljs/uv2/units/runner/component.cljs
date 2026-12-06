@@ -53,11 +53,33 @@
                                    :formatter (fn [_] (time/pace pace))}}))
     data))
 
-(defn- chart-option [{:keys [points cum-points x-axis-max x-interval
+(defn- line-series [name points line]
+  #js {:name name
+       :type "line"
+       :symbol "circle"
+       :symbolSize 5
+       :lineStyle #js {:color line :width 2}
+       :itemStyle #js {:color line}
+       :data (clj->js points)})
+
+(defn- cum-series [cum-runs line]
+  (let [arr #js []]
+    (doseq [{:keys [slow? points]} cum-runs]
+      (.push arr #js {:name "Cumulative pace"
+                      :type "line"
+                      :symbol "circle"
+                      :symbolSize 5
+                      :lineStyle #js {:color line
+                                      :width 2
+                                      :type (if slow? "dotted" "solid")}
+                      :itemStyle #js {:color line}
+                      :data (clj->js points)}))
+    arr))
+
+(defn- chart-option [{:keys [points cum-runs x-axis-max x-interval
                             pace-min pace-max pace-over
                             cum-pace-min cum-pace-max fastest]} name mode]
   (let [cum? (= :cum-pace mode)
-        points (if cum? cum-points points)
         low (if cum? cum-pace-min pace-min)
         high (if cum? cum-pace-max pace-max)
         y-min (if (= low high) (dec low) low)
@@ -72,22 +94,19 @@
                     (let [n (count pace-over)]
                       (str " " n (if (= 1 n) " lap is" " laps are")
                            " above the visible range at the top edge.")))
-        series #js {:name (if cum? "Cumulative pace" "Pace")
-                    :type "line"
-                    :symbol "circle"
-                    :symbolSize 5
-                    :lineStyle #js {:color line :width 2}
-                    :itemStyle #js {:color line}
-                    :data (clj->js points)}]
-    (when-not cum?
-      (aset series "markPoint"
-            #js {:data (mark-data fastest pace-over y-max
-                                  background muted line)}))
+        cum-note (when (some :slow? cum-runs)
+                   " Dotted segments mark laps slower than three times the median, such as stops.")
+        pace-series (line-series "Pace" points line)
+        _ (when-not cum?
+            (aset pace-series "markPoint"
+                  #js {:data (mark-data fastest pace-over y-max
+                                        background muted line)}))
+        series (if cum? (cum-series cum-runs line) #js [pace-series])]
     #js {:animation false
          :aria #js {:enabled true
                     :description (if cum?
                                    (str "Cumulative average pace over elapsed time for "
-                                        name)
+                                        name "." cum-note)
                                    (str "Lap pace over elapsed time for " name
                                         ". An open circle marks the fastest lap."
                                         over-note))}
@@ -119,7 +138,7 @@
                      :axisLabel #js {:color muted
                                      :formatter (fn [v] (time/pace v))}
                      :splitLine #js {:lineStyle #js {:color border}}}
-         :series #js [series]}))
+         :series series}))
 
 (defn- pace-chart [data name mode]
   (r/with-let [inst (atom nil)
@@ -136,7 +155,8 @@
     (r/after-render
      (fn []
        (when @inst
-         (.setOption @inst (chart-option data name mode)))))
+         (.clear @inst)
+         (.setOption @inst (chart-option data name mode) true))))
     [:div {:ref node-ref
            :role "img"
            :aria-label (if (= :cum-pace mode)
