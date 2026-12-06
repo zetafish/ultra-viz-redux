@@ -19,6 +19,27 @@
 (def ^:private nice-intervals
   [60 120 300 600 900 1800 3600 7200 10800 14400 21600 28800 32400 43200 86400])
 
+(def ^:private rest-factor 3)
+
+(defn- median [xs]
+  (let [xs (vec (sort xs))
+        n (count xs)
+        mid (quot n 2)]
+    (if (odd? n)
+      (nth xs mid)
+      (/ (+ (nth xs (dec mid)) (nth xs mid)) 2))))
+
+(defn- round-int [x]
+  #?(:clj (Math/round (double x))
+     :cljs (js/Math.round (double x))))
+
+(defn- cumulative-paces [times seconds paces]
+  (let [distances (mapv (fn [s p] (if (pos? p) (/ s p) 0.0)) seconds paces)
+        cum-distance (vec (rest (reductions + 0.0 distances)))]
+    (mapv (fn [elapsed distance]
+            (if (pos? distance) (round-int (/ elapsed distance)) elapsed))
+          times cum-distance)))
+
 (defn- chunky-interval [x-max]
   (let [target (/ x-max 12.0)]
     (or (some (fn [step] (when (>= step target) step)) nice-intervals)
@@ -30,15 +51,24 @@
     (let [seconds (vec seconds)
           paces (effective-paces seconds (:standing/lap-paces runner))
           times (vec (rest (reductions + 0 seconds)))
-          interval (chunky-interval (peek times))]
-      {:points (mapv vector times paces)
+          interval (chunky-interval (peek times))
+          cum-paces (cumulative-paces times seconds paces)
+          points (mapv vector times paces)
+          cap (* rest-factor (median paces))
+          over? (some (fn [[_ pace]] (> pace cap)) points)
+          inliers (if over? (filterv (fn [[_ pace]] (<= pace cap)) points) points)
+          pace-over (if over? (filterv (fn [[_ pace]] (> pace cap)) points) [])]
+      {:points points
+       :cum-points (mapv vector times cum-paces)
        :x-max (peek times)
        :x-axis-max (* interval 12)
        :x-interval interval
        :pace-min (reduce min paces)
-       :pace-max (reduce max paces)
-       :fastest (reduce (fn [a b] (if (< (second b) (second a)) b a))
-                        (mapv vector times paces))})))
+       :pace-max (reduce max (map second inliers))
+       :pace-over pace-over
+       :cum-pace-min (reduce min cum-paces)
+       :cum-pace-max (reduce max cum-paces)
+       :fastest (reduce (fn [a b] (if (< (second b) (second a)) b a)) points)})))
 
 (defn- find-race [races slug]
   (some (fn [race] (when (= slug (:race/slug race)) race)) races))

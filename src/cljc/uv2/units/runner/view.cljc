@@ -40,7 +40,35 @@
    (for [item items]
      (with-meta (stat item) {:key (:label item)}))])
 
-(defn runner-view [{:keys [race-href page state chart]}]
+(def ^:private chart-modes
+  [[:pace "Pace"]
+   [:cum-pace "Cum Pace"]])
+
+(defn- chart-button [value label mode on-mode]
+  (let [active? (= value mode)]
+    [:button {:type "button"
+              :aria-pressed active?
+              :on-click (when on-mode #(on-mode value))
+              :style {:padding "0.35rem 0.9rem"
+                      :font-size "0.9rem"
+                      :cursor (if on-mode "pointer" "default")
+                      :border "1px solid var(--link)"
+                      :border-radius "4px"
+                      :background (if active? "var(--primary)" "var(--surface)")
+                      :color (if active? "var(--on-primary)" "var(--link)")}}
+     label]))
+
+(defn- chart-switch [mode on-mode]
+  (into [:div {:role "group"
+               :aria-label "Chart"
+               :style {:display "inline-flex"
+                       :gap "0.35rem"
+                       :margin-bottom "0.5rem"}}]
+        (for [[value label] chart-modes]
+          ^{:key value}
+          (chart-button value label mode on-mode))))
+
+(defn runner-view [{:keys [race-href page state chart chart-mode on-chart-mode]}]
   [:<>
    [:a {:href race-href
         :style {:color "var(--link)" :text-decoration "none"}}
@@ -51,11 +79,7 @@
      :else [:p "Loading runner..."])
    (when (and page chart)
      [:section {:style {:margin-top "1.5rem"}}
-      [:h2 {:style {:font-size "1rem"
-                    :font-weight "normal"
-                    :color "var(--muted)"
-                    :margin "0 0 0.5rem"}}
-       "Pace"]
+      (chart-switch (or chart-mode :pace) on-chart-mode)
       chart])
    (when page
      (stats (:stats page)))])

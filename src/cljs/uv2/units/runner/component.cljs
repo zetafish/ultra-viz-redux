@@ -31,19 +31,65 @@
       (zero? minutes) (str hours "h")
       :else (str hours "h" minutes))))
 
-(defn- pace-option [{:keys [points x-axis-max x-interval pace-min pace-max fastest]} name]
-  (let [muted (css-var "--muted")
+(defn- mark-data [fastest over y-max background muted line]
+  (let [data #js []]
+    (.push data #js {:coord (clj->js fastest)
+                     :symbol "circle"
+                     :symbolSize 12
+                     :itemStyle #js {:color background
+                                     :borderColor line
+                                     :borderWidth 2}
+                     :label #js {:show false}})
+    (doseq [[elapsed pace] over]
+      (.push data #js {:coord #js [elapsed y-max]
+                       :symbol "triangle"
+                       :symbolSize 10
+                       :itemStyle #js {:color muted}
+                       :label #js {:show true
+                                   :position "bottom"
+                                   :color muted
+                                   :fontSize 10
+                                   :formatter (fn [_] (time/pace pace))}}))
+    data))
+
+(defn- chart-option [{:keys [points cum-points x-axis-max x-interval
+                            pace-min pace-max pace-over
+                            cum-pace-min cum-pace-max fastest]} name mode]
+  (let [cum? (= :cum-pace mode)
+        points (if cum? cum-points points)
+        low (if cum? cum-pace-min pace-min)
+        high (if cum? cum-pace-max pace-max)
+        y-min (if (= low high) (dec low) low)
+        y-max (if (= low high) (inc high) high)
+        muted (css-var "--muted")
         border (css-var "--border")
         surface (css-var "--surface")
         background (css-var "--bg")
         text (css-var "--text")
         line (css-var "--link")
-        y-min (if (= pace-min pace-max) (dec pace-min) pace-min)
-        y-max (if (= pace-min pace-max) (inc pace-max) pace-max)]
+        over-note (when (and (not cum?) (seq pace-over))
+                    (let [n (count pace-over)]
+                      (str " " n (if (= 1 n) " lap is" " laps are")
+                           " above the visible range at the top edge.")))
+        series #js {:name (if cum? "Cumulative pace" "Pace")
+                    :type "line"
+                    :symbol "circle"
+                    :symbolSize 5
+                    :lineStyle #js {:color line :width 2}
+                    :itemStyle #js {:color line}
+                    :data (clj->js points)}]
+    (when-not cum?
+      (aset series "markPoint"
+            #js {:data (mark-data fastest pace-over y-max
+                                  background muted line)}))
     #js {:animation false
          :aria #js {:enabled true
-                    :description (str "Lap pace over elapsed time for " name
-                                      ". An open circle marks the fastest lap.")}
+                    :description (if cum?
+                                   (str "Cumulative average pace over elapsed time for "
+                                        name)
+                                   (str "Lap pace over elapsed time for " name
+                                        ". An open circle marks the fastest lap."
+                                        over-note))}
          :grid #js {:left 8 :right 16 :top 16 :bottom 8 :containLabel true}
          :tooltip #js {:trigger "axis"
                        :backgroundColor surface
@@ -72,22 +118,9 @@
                      :axisLabel #js {:color muted
                                      :formatter (fn [v] (time/pace v))}
                      :splitLine #js {:lineStyle #js {:color border}}}
-         :series #js [#js {:name "Pace"
-                           :type "line"
-                           :symbol "circle"
-                           :symbolSize 5
-                           :lineStyle #js {:color line :width 2}
-                           :itemStyle #js {:color line}
-                           :markPoint #js {:symbol "circle"
-                                           :symbolSize 12
-                                           :itemStyle #js {:color background
-                                                           :borderColor line
-                                                           :borderWidth 2}
-                                           :label #js {:show false}
-                                           :data #js [#js {:coord (clj->js fastest)}]}
-                           :data (clj->js points)}]}))
+         :series #js [series]}))
 
-(defn- pace-chart [data name]
+(defn- pace-chart [data name mode]
   (r/with-let [inst (atom nil)
                ro (atom nil)
                node-ref (fn [node]
@@ -102,24 +135,45 @@
     (r/after-render
      (fn []
        (when @inst
-         (.setOption @inst (pace-option data name)))))
+         (.setOption @inst (chart-option data name mode)))))
     [:div {:ref node-ref
            :role "img"
-           :aria-label "Lap pace over elapsed time"
+           :aria-label (if (= :cum-pace mode)
+                         "Cumulative average pace over elapsed time"
+                         "Lap pace over elapsed time")
            :style {:width "100%" :height "18rem"}}]
     (finally
       (when-let [o @ro] (.disconnect o))
       (when-let [i @inst] (.dispose i)))))
 
+(def ^:private chart-mode-key "uv2.runner.chart-mode")
+(def ^:private chart-modes #{:pace :cum-pace})
+
+(defn- stored-chart-mode []
+  (try
+    (let [mode (keyword (js/localStorage.getItem chart-mode-key))]
+      (if (contains? chart-modes mode) mode :pace))
+    (catch :default _ :pace)))
+
+(defn- store-chart-mode! [mode]
+  (try
+    (js/localStorage.setItem chart-mode-key (name mode))
+    (catch :default _ nil)))
+
 (defn page [slug runner-id]
-  (let [_theme @(rf/subscribe [:uv2.theme/mode])
-        races @(rf/subscribe [:uv2.core/races])
-        events @(rf/subscribe [:uv2.core/events])
-        state @(rf/subscribe [:uv2.core/runner slug runner-id])
-        page (model/page-data races events slug (:data state) format/date)]
-    (view/runner-view
-     {:race-href (rfe/href :uv2.routes/race {:event-id slug})
-      :page page
-      :chart (when-let [data (:chart page)]
-               (pace-chart data (:name page)))
-      :state state})))
+  (r/with-let [chart-mode (r/atom (stored-chart-mode))]
+    (let [_theme @(rf/subscribe [:uv2.theme/mode])
+          races @(rf/subscribe [:uv2.core/races])
+          events @(rf/subscribe [:uv2.core/events])
+          state @(rf/subscribe [:uv2.core/runner slug runner-id])
+          page (model/page-data races events slug (:data state) format/date)]
+      (view/runner-view
+       {:race-href (rfe/href :uv2.routes/race {:event-id slug})
+        :page page
+        :chart (when-let [data (:chart page)]
+                 (pace-chart data (:name page) @chart-mode))
+        :chart-mode @chart-mode
+        :on-chart-mode (fn [mode]
+                         (reset! chart-mode mode)
+                         (store-chart-mode! mode))
+        :state state}))))

@@ -47,9 +47,17 @@
 (deftest chart-test
   (let [chart [:div "chart"]
         hiccup (render {:chart chart})
-        section (nth hiccup 3)]
+        section (nth hiccup 3)
+        switch (nth section 2)
+        buttons (drop 2 switch)]
     (is (= chart (last section)))
-    (is (= "Pace" (last (nth section 2))))
+    (is (= "Chart" (get-in switch [1 :aria-label])))
+    (is (= ["Pace" "Cum Pace"] (mapv last buttons)))
+    (is (= [true false] (mapv #(get-in % [1 :aria-pressed]) buttons)))
+    (is (= [false true]
+           (mapv #(get-in % [1 :aria-pressed])
+                 (drop 2 (nth (nth (render {:chart chart
+                                            :chart-mode :cum-pace}) 3) 2)))))
     (is (= (last (render {})) (last hiccup)))))
 
 (deftest states-test

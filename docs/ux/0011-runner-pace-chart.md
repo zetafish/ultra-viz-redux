@@ -8,22 +8,28 @@
 ## Decision
 
 The runner detail page shows a chart under the header, above the stat tiles.
-The first chart is `Pace`, plotted on the ECharts canvas:
+A `[Pace] [Cum Pace]` switch selects the series, plotted on the ECharts canvas:
 
 - x-axis: elapsed race time at each completed lap, starting at 0 and ending at
   the runner's total lap time, with 12 evenly spaced labels and the origin label
   hidden (a 24-hour race shows `2h` through `24h`, two hours apart);
-- y-axis: lap pace in minutes per km, bounded exactly by the slowest and fastest
-  lap pace in the runner's laps;
+- y-axis: lap pace in minutes per km, bounded below by the fastest lap and above
+  by the slowest lap within three times the runner's median lap pace;
 - one line with a point per lap and an axis tooltip showing elapsed time and
   pace;
+- laps slower than that bound (stops at an aid station, a long rest) are drawn
+  as a small triangle on the top edge, labelled with their real pace, so they
+  cannot flatten the rest of the chart;
+- `Pace` plots each lap's pace; `Cum Pace` plots the running average pace,
+  total elapsed time divided by total distance covered so far;
 - an open circle at the runner's fastest lap, filled with the page background so
   the line does not show through it;
 - line and axes use the theme tokens so day and night both read correctly, and
   the chart re-applies options when the theme changes.
 
 The chart has an accessible label summarising its contents, including the open
-circle for the fastest lap; the runner stats remain the textual alternative.
+circle for the fastest lap and any laps above the visible range; the runner
+stats remain the textual alternative.
 
 ## Evidence
 
@@ -32,6 +38,12 @@ against time makes early and late slowdowns, recoveries, and stop-and-go
 stretches visible at a glance, which the aggregate stats cannot show. The tight
 y-bounds requested for the runner's own laps use the full vertical space instead
 of hiding variation in a 0-to-max scale.
+
+Bounding the axis exactly by the slowest lap breaks once a stop is recorded as a
+lap: a 1:56:40 lap at Sittard pushes the axis to many times the normal pace, so
+every ordinary lap collapses into a thin band at the bottom. A median-relative
+cap keeps the axis on the runner's working pace, while the off-scale triangles
+keep the stops discoverable instead of deleting them.
 
 ## Alternatives considered
 
@@ -47,5 +59,7 @@ of hiding variation in a 0-to-max scale.
 - Easier: spot pacing shape and relative slowdowns without reading each lap.
 - Harder: chart options must read CSS tokens at render time to follow the theme;
   canvas output needs the textual stats and aria description for accessibility.
-- Follow-up: the area can host more chart types (for example elevation) behind
-  a `[Pace]` selector.
+- The median-relative cap is a heuristic: a runner whose whole race is unusually
+  slow still gets a full-range axis, because the cap moves with the median.
+- The mode persists in `localStorage` under `uv2.runner.chart-mode`.
+- Follow-up: the switch can host more chart types (for example elevation).

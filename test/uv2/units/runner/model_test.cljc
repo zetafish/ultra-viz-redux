@@ -57,14 +57,27 @@
                       :standing/lap-paces [300 320 280])
         page (model/page-data [] events "a" runner (constantly "DATE"))]
     (is (= {:points [[300 300] [620 320] [900 280]]
+            :cum-points [[300 300] [620 310] [900 300]]
             :x-max 900
             :x-axis-max 1440
             :x-interval 120
             :pace-min 280
             :pace-max 320
+            :pace-over []
+            :cum-pace-min 300
+            :cum-pace-max 310
             :fastest [900 280]}
            (:chart page))))
   (is (nil? (:chart (model/page-data [] events "a" runner (constantly "DATE"))))))
+
+(deftest pace-chart-clamps-rest-laps-test
+  (let [runner (assoc runner
+                      :standing/lap-seconds [300 320 280 7000]
+                      :standing/lap-paces [300 320 280 3500])
+        chart (:chart (model/page-data [] events "a" runner (constantly "DATE")))]
+    (is (= 320 (:pace-max chart)))
+    (is (= [[7900 3500]] (:pace-over chart)))
+    (is (= [280 3500] [(:pace-min chart) (last (last (:points chart)))]))))
 
 (deftest pace-chart-24h-axis-test
   (let [runner (assoc runner

@@ -36,8 +36,8 @@ remain for the direct-URL fixture pages.
 ## R4. Runner detail page (✅ DONE)
 
 Clicking a runner in the standings table navigates to a runner detail page.
-The page shows the runner's name, event context, a Pace chart of lap pace over
-elapsed time, and current stats: position, laps, distance, time, avg pace, and
+The page shows the runner's name, event context, a chart switchable between lap
+pace and cumulative average pace over elapsed time, and current stats: position, laps, distance, time, avg pace, and
 last lap. For onboarded races the stats come from the stored snapshot; the
 catalog fixtures remain for fixture pages.
 
