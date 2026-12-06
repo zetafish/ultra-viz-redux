@@ -6,7 +6,23 @@
    :text-align "left"})
 
 (def ^:private columns
-  ["Name" "Date" "Location" "Source" "Race status" "Activation status" "State"])
+  ["Name" "Date" "Location" "Source" "Race status" "Activation status" "State"
+   "Actions"])
+
+(def ^:private action-button-style
+  {:margin-right "0.35rem"
+   :padding "0.2rem 0.5rem"
+   :border "1px solid #bbb"
+   :border-radius "4px"
+   :background "white"
+   :font-size "0.8rem"
+   :cursor "pointer"})
+
+(defn- action-button [label on-click]
+  [:button {:type "button"
+            :on-click on-click
+            :style action-button-style}
+   label])
 
 (def ^:private input-style
   {:padding "0.35rem 0.5rem"
@@ -148,7 +164,7 @@
         (if submitting? "Onboarding..." "Onboard race")]
        (submit-message submit)]]]))
 
-(defn- races-table [rows]
+(defn- races-table [rows {:keys [on-activate on-stop on-reset]}]
   [:table {:style {:width "100%"
                    :border-collapse "collapse"
                    :margin-top "1.5rem"
@@ -169,10 +185,14 @@
        [:td {:style cell} source]
        [:td {:style cell} race-status]
        [:td {:style cell} activation-status]
-       [:td {:style cell} state]])]])
+       [:td {:style cell} state]
+       [:td {:style cell}
+        (action-button "Activate" (when on-activate #(on-activate id)))
+        (action-button "Stop" (when on-stop #(on-stop id)))
+        (action-button "Reset" (when on-reset #(on-reset id)))]])]])
 
-(defn admin-view [{:keys [rows loading? error] :as data}]
-  [:<> 
+(defn admin-view [{:keys [rows loading? error action] :as data}]
+  [:<>
    [:h1 "Admin · Races"]
    (onboarding-form data)
    (cond
@@ -186,4 +206,6 @@
      [:p "No races yet."]
 
      :else
-     (races-table rows))])
+     [:<>
+      (when action (submit-message action))
+      (races-table rows data)])])

@@ -73,10 +73,13 @@
              :activation-status "deactivated"
              :state "onboarded"}
         hiccup (view/admin-view {:rows [row] :loading? false :error nil})
-        table (last hiccup)
-        tr (first (second (nth table 3)))]
+        table (last (last hiccup))
+        tr (first (second (nth table 3)))
+        cells (rest tr)]
     (is (= :table (first table)))
     (is (= "r1" (:key (meta tr))))
     (is (= ["Race" "DATE" "🇳🇱 Sittard" "raceresult · 1 · results" "started"
             "deactivated" "onboarded"]
-           (mapv last (rest tr))))))
+           (mapv last (take 7 cells))))
+    (is (= ["Activate" "Stop" "Reset"]
+           (mapv last (by-tags (last cells) :button))))))

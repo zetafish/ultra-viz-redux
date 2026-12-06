@@ -2,6 +2,8 @@
   (:require [clojure.string :as str]
             [malli.core :as m]
             [uv2.app.race-store :as store]
+            [uv2.app.snapshot-store :as snapshots]
+            [uv2.ports.source :as source]
             [uv2.schema :as schema])
   (:import (java.time Instant LocalDate LocalDateTime OffsetDateTime
                       ZoneId ZoneOffset)
@@ -84,3 +86,67 @@
 
 (defn list! [race-store]
   (store/list-races race-store))
+
+(defn- require-race [race-store race-id]
+  (or (store/get-race race-store race-id)
+      (throw (ex-info "race not found" {:type :not-found}))))
+
+(defn- source-config [race]
+  (let [s (:race/source race)]
+    (cond-> {:source/type (:source/type s)
+             :event-id (:source/event-id s)
+             :page (:source/page s)}
+      (not (str/blank? (:source/list s))) (assoc :list (:source/list s))
+      (not (str/blank? (:source/contest s))) (assoc :contest (:source/contest s)))))
+
+(defn- finished? [race now]
+  (let [finished-at (:race/finished-at race)]
+    (and finished-at
+         (<= (.getTime ^Date finished-at) (.getTime ^Date now)))))
+
+(defn- result [outcome race & {:as extra}]
+  (merge {:outcome outcome :race race} extra))
+
+(defn activate!
+  "Fetches the race's full source once and stores the fold. A finished race is
+  archived; a live race is left paused until the poller exists."
+  ([race-store snapshot-store race-id now]
+   (activate! race-store snapshot-store source/create race-id now))
+  ([race-store snapshot-store make-source race-id now]
+   (let [race (require-race race-store race-id)
+         epoch (:race/epoch race)]
+     (cond
+       (snapshots/get-snapshot snapshot-store race-id epoch)
+       (if (finished? race now)
+         (result :already-finished race)
+         (result :already-fetched
+                 (store/set-activation-state! race-store race-id :paused)))
+
+       :else
+       (try
+         (let [src (make-source (source-config race))
+               raw (source/fetch src nil)
+               snapshot (source/parse src raw)
+               over? (or (:event-over snapshot) (finished? race now))
+               fold (dissoc snapshot :event-over)
+               final (if over? :archived :paused)]
+           (snapshots/put-snapshot! snapshot-store race-id epoch fold)
+           (store/set-activation-state! race-store race-id final)
+           (result (if over? :archived :fetched)
+                   (store/mark-fetched! race-store race-id)
+                   :runners (count (:runners fold))
+                   :passings (count (:passings fold))))
+         (catch Exception e
+           (result :error
+                   (store/mark-error! race-store race-id (ex-message e))
+                   :message (ex-message e))))))))
+
+(defn stop! [race-store race-id]
+  (let [race (require-race race-store race-id)]
+    (if (#{:fetching :polling :paused} (:race/activation-state race))
+      (result :stopped (store/set-activation-state! race-store race-id :paused))
+      (result :noop race :message "Race is not active."))))
+
+(defn reset-race! [race-store race-id]
+  (require-race race-store race-id)
+  (result :reset (store/reset-race! race-store race-id)))

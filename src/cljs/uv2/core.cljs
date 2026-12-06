@@ -147,6 +147,39 @@
       (.catch (fn [err]
                 (rf/dispatch [::admin-onboard-failed (str err)])))))
 
+(defn- post-admin-action! [[id action]]
+  (-> (js/fetch (str api-base "/api/admin/races/" id "/" action)
+                #js {:method "POST"
+                     :headers #js {"Accept" "application/json"}})
+      (.then (fn [resp]
+               (if (.-ok resp)
+                 (.json resp)
+                 (-> (.json resp)
+                     (.catch (fn [_] (js/Promise.resolve nil)))
+                     (.then (fn [body]
+                              (throw (js/Error.
+                                      (or (some-> body .-error)
+                                          (str "HTTP " (.-status resp)))))))))))
+      (.then (fn [result]
+               (rf/dispatch [::admin-action-succeeded
+                             (js->clj result :keywordize-keys true)])))
+      (.catch (fn [err]
+                (rf/dispatch [::admin-action-failed
+                              (or (.-message err) (str err))])))))
+
+(defn- outcome-message [result]
+  (case (:outcome result)
+    "fetched" (str "Fetched " (:runners result) " runners, "
+                   (:passings result) " passings. Poller not started yet.")
+    "archived" "Fetched a finished race and archived it."
+    "already-finished" "Race is already finished."
+    "already-fetched" "Data already present. Poller not started yet."
+    "stopped" "Stopped. Data kept."
+    "noop" (or (:message result) "Nothing to do.")
+    "reset" "Reset to onboarded. Epoch bumped."
+    "error" (str "Activation failed: " (:message result))
+    (str "Outcome: " (:outcome result))))
+
 (defn- on-navigate [match]
   (rf/dispatch [::navigated match])
   (let [name (get-in match [:data :name])
@@ -168,6 +201,7 @@
      :admin-form (admin-model/initial-form)
      :admin-form-errors {}
      :admin-submit {:status :idle}
+     :admin-action {:status :idle}
      :admin-import-url ""
      :admin-import {:status :idle}}))
 
@@ -287,6 +321,24 @@
   (fn [db [_ error]]
     (assoc db :admin-submit {:status :error :message error})))
 
+(rf/reg-fx ::fetch-admin-action post-admin-action!)
+
+(rf/reg-event-fx ::admin-action
+  (fn [{:keys [db]} [_ id action]]
+    {:db (assoc db :admin-action {:id id :status :loading :message "Working..."})
+     ::fetch-admin-action [id action]}))
+
+(rf/reg-event-fx ::admin-action-succeeded
+  (fn [{:keys [db]} [_ result]]
+    {:db (assoc db :admin-action {:id (:race/id result)
+                                  :status :ok
+                                  :message (outcome-message result)})
+     ::fetch-admin-races nil}))
+
+(rf/reg-event-db ::admin-action-failed
+  (fn [db [_ error]]
+    (assoc db :admin-action {:status :error :message error})))
+
 (rf/reg-event-db ::admin-import-url-changed
   (fn [db [_ value]]
     (assoc db :admin-import-url value)))
@@ -328,6 +380,7 @@
 (rf/reg-sub ::admin-form (fn [db _] (:admin-form db)))
 (rf/reg-sub ::admin-form-errors (fn [db _] (:admin-form-errors db)))
 (rf/reg-sub ::admin-submit (fn [db _] (:admin-submit db)))
+(rf/reg-sub ::admin-action (fn [db _] (:admin-action db)))
 (rf/reg-sub ::admin-import-url (fn [db _] (:admin-import-url db)))
 (rf/reg-sub ::admin-import (fn [db _] (:admin-import db)))
 

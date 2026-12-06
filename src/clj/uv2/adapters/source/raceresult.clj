@@ -340,12 +340,16 @@
                       (mapcat #(detail-passings started-at "loop" %))
                       vec)]
     {:runners runners
-     :passings passings}))
+     :passings passings
+     :event-over (boolean (:event-over m))}))
 
 (defrecord RaceResultSource [cfg]
   source/Source
   (fetch [_ previous] (fetch cfg previous))
   (parse [_ raw] (parse cfg raw)))
+
+(defmethod source/create :event/raceresult [cfg]
+  (->RaceResultSource cfg))
 
 (comment
   (def legends-byu-2026 (fetch {:event-id 387219 :page "live"} nil))

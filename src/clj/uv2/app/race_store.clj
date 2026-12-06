@@ -9,7 +9,11 @@
 (defprotocol RaceStore
   (create-race! [store race])
   (list-races [store])
-  (get-race [store id]))
+  (get-race [store id])
+  (set-activation-state! [store id state])
+  (mark-fetched! [store id])
+  (mark-error! [store id message])
+  (reset-race! [store id]))
 
 (def ^:private mapper json/keyword-keys-object-mapper)
 (def ^:private opts {:builder-fn rs/as-unqualified-lower-maps})
@@ -32,6 +36,9 @@
 
 (defn- source-type-str [t]
   (if (keyword? t) (subs (str t) 1) (str t)))
+
+(defn- state-str [t]
+  (if (keyword? t) (name t) (str t)))
 
 (defn- read-json [v]
   (cond
@@ -99,7 +106,55 @@
          (mapv row->race)))
   (get-race [_ id]
     (some-> (jdbc/execute-one! datasource ["SELECT * FROM race WHERE id = ?" id] opts)
-            row->race)))
+            row->race))
+  (set-activation-state! [_ id state]
+    (-> (jdbc/execute-one!
+         datasource
+         ["UPDATE race
+             SET activation_state = ?, updated_at = now()
+           WHERE id = ?
+           RETURNING *"
+          (state-str state) id]
+         opts)
+        row->race))
+  (mark-fetched! [_ id]
+    (-> (jdbc/execute-one!
+         datasource
+         ["UPDATE race
+             SET fetched_at = now(), updated_at = now()
+           WHERE id = ?
+           RETURNING *"
+          id]
+         opts)
+        row->race))
+  (mark-error! [_ id message]
+    (-> (jdbc/execute-one!
+         datasource
+         ["UPDATE race
+             SET activation_state = 'error', last_error = ?, updated_at = now()
+           WHERE id = ?
+           RETURNING *"
+          message id]
+         opts)
+        row->race))
+  (reset-race! [_ id]
+    (-> (jdbc/execute-one!
+         datasource
+         ["UPDATE race
+             SET activation_state = 'onboarded', epoch = epoch + 1,
+                 fetched_at = NULL, last_error = NULL, updated_at = now()
+           WHERE id = ?
+           RETURNING *"
+          id]
+         opts)
+        row->race)))
+
+(defn- update-race [state id f]
+  (locking state
+    (when-let [race (get-in @state [:races id])]
+      (let [race' (f race)]
+        (swap! state assoc-in [:races id] race')
+        race'))))
 
 (defrecord MemoryRaceStore [state]
   RaceStore
@@ -126,7 +181,28 @@
          reverse
          vec))
   (get-race [_ id]
-    (get-in @state [:races id])))
+    (get-in @state [:races id]))
+  (set-activation-state! [_ id activation-state]
+    (update-race state id
+                 #(assoc % :race/activation-state activation-state
+                         :race/updated-at (Date.))))
+  (mark-fetched! [_ id]
+    (update-race state id
+                 #(assoc % :race/fetched-at (Date.)
+                         :race/updated-at (Date.))))
+  (mark-error! [_ id message]
+    (update-race state id
+                 #(assoc % :race/activation-state :error
+                         :race/last-error message
+                         :race/updated-at (Date.))))
+  (reset-race! [_ id]
+    (update-race state id
+                 #(-> %
+                      (assoc :race/activation-state :onboarded
+                             :race/epoch (inc (:race/epoch %))
+                             :race/fetched-at nil
+                             :race/last-error nil
+                             :race/updated-at (Date.))))))
 
 (defn pg [datasource]
   (->PgRaceStore datasource))

@@ -5,11 +5,14 @@
             [ring.middleware.content-type :refer [wrap-content-type]]
             [ring.middleware.resource :refer [wrap-resource]]
             [ring.util.response :as response]
+            [uv2.adapters.source.raceresult]
             [uv2.app.catalog :as catalog]
             [uv2.app.race-store :as race-store]
             [uv2.app.races :as races]
+            [uv2.app.snapshot-store :as snapshots]
             [uv2.app.standings :as standings]
             [uv2.model.event :as event]
+            [uv2.ports.source :as source]
             [uv2.schema :as schema]))
 
 (defn health [_]
@@ -50,6 +53,45 @@
                           (response/status 409))
             (throw e)))))))
 
+(defn- parse-id [s]
+  (try
+    (Long/parseLong (str s))
+    (catch Exception _ nil)))
+
+(defn- not-found-race [_]
+  (response/not-found {:error "race not found"}))
+
+(defn- admin-activate [store snapshot-store make-source req]
+  (if-let [id (parse-id (get-in req [:path-params :id]))]
+    (try
+      (response/response
+       (races/activate! store snapshot-store make-source id (java.util.Date.)))
+      (catch clojure.lang.ExceptionInfo e
+        (if (= :not-found (:type (ex-data e)))
+          (not-found-race req)
+          (throw e))))
+    (not-found-race req)))
+
+(defn- admin-stop [store req]
+  (if-let [id (parse-id (get-in req [:path-params :id]))]
+    (try
+      (response/response (races/stop! store id))
+      (catch clojure.lang.ExceptionInfo e
+        (if (= :not-found (:type (ex-data e)))
+          (not-found-race req)
+          (throw e))))
+    (not-found-race req)))
+
+(defn- admin-reset [store req]
+  (if-let [id (parse-id (get-in req [:path-params :id]))]
+    (try
+      (response/response (races/reset-race! store id))
+      (catch clojure.lang.ExceptionInfo e
+        (if (= :not-found (:type (ex-data e)))
+          (not-found-race req)
+          (throw e))))
+    (not-found-race req)))
+
 (def ^:private cors-headers
   {"Access-Control-Allow-Origin" "*"
    "Access-Control-Allow-Methods" "GET, POST, OPTIONS"
@@ -65,7 +107,9 @@
 (defn- not-found [_]
   (response/not-found {:error "not found"}))
 
-(defn make-handler [{:keys [race-store]}]
+(defn make-handler [{:keys [race-store snapshot-store make-source]
+                     :or {snapshot-store (snapshots/memory)
+                          make-source source/create}}]
   (-> (ring/ring-handler
        (ring/router
         [["/api/health" {:get health}]
@@ -74,7 +118,13 @@
          ["/api/races/:event-id/standings" {:get race-standings}]
          ["/api/races/:event-id/standings/:runner-id" {:get race-runner}]
          ["/api/admin/races" {:get (partial list-races race-store)
-                              :post (partial admin-onboard race-store)}]])
+                              :post (partial admin-onboard race-store)}]
+         ["/api/admin/races/:id/activate"
+          {:post (partial admin-activate race-store snapshot-store make-source)}]
+         ["/api/admin/races/:id/stop"
+          {:post (partial admin-stop race-store)}]
+         ["/api/admin/races/:id/reset"
+          {:post (partial admin-reset race-store)}]])
        not-found)
       (muuntaja/wrap-format)
       (wrap-resource "public")

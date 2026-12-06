@@ -2,6 +2,7 @@
   (:require [donut.system :as ds]
             [nrepl.server :as nrepl]
             [uv2.app.race-store :as race-store]
+            [uv2.app.snapshot-store :as snapshot-store]
             [uv2.db :as db]
             [uv2.http :as http]))
 
@@ -14,16 +15,26 @@
                :datasource (ds/ref [:db :datasource])}
               {::ds/start (fn [_] (race-store/memory))})}
 
+           :snapshot-store
+           {:store
+            (if database?
+              {::ds/start (fn [{:keys [datasource]}]
+                            (snapshot-store/pg datasource))
+               :datasource (ds/ref [:db :datasource])}
+              {::ds/start (fn [_] (snapshot-store/memory))})}
+
            :http
            {:server
-            {::ds/start (fn [{:keys [race-store]}]
+            {::ds/start (fn [{:keys [race-store snapshot-store]}]
                           (http/start-server
                            (assoc (:server cfg)
                                   :handler (http/make-handler
-                                            {:race-store race-store}))))
+                                            {:race-store race-store
+                                             :snapshot-store snapshot-store}))))
              ::ds/stop (fn [{:keys [::ds/instance]}]
                          (http/stop-server instance))
-             :race-store (ds/ref [:race-store :store])}}
+             :race-store (ds/ref [:race-store :store])
+             :snapshot-store (ds/ref [:snapshot-store :store])}}
 
            :nrepl
            {:server

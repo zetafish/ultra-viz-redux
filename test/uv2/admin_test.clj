@@ -2,7 +2,9 @@
   (:require [clojure.test :refer [deftest is]]
             [jsonista.core :as json]
             [uv2.app.race-store :as race-store]
+            [uv2.app.snapshot-store :as snapshot-store]
             [uv2.http :as http]
+            [uv2.ports.source :as source]
             [uv2.units.admin.model :as admin-model])
   (:import (java.io ByteArrayInputStream)))
 
@@ -145,3 +147,111 @@
         resp (post-race handler (dto {:race/tz "Mars/Base"}))]
     (is (= 400 (:status resp)))
     (is (= "invalid race" (:error (body resp))))))
+
+(defn- activation-handler [make-source]
+  (let [races (race-store/memory)
+        snapshots (snapshot-store/memory)]
+    {:races races
+     :snapshots snapshots
+     :handler (http/make-handler {:race-store races
+                                  :snapshot-store snapshots
+                                  :make-source make-source})}))
+
+(defn- future-dto []
+  (dto {:race/started-at "2099-05-08T10:00:00Z"
+        :race/finished-at "2099-05-09T10:00:00Z"}))
+
+(defn- post-action [handler id action]
+  (handler {:request-method :post
+            :uri (str "/api/admin/races/" id "/" action)}))
+
+(defn- snapshot-source
+  ([snapshot] (snapshot-source snapshot (atom 0)))
+  ([snapshot calls]
+   (fn [_]
+     (reify source/Source
+       (fetch [_ _] (swap! calls inc) "raw")
+       (parse [_ _] snapshot)))))
+
+(deftest activate-fetches-and-stores
+  (let [{:keys [handler snapshots]}
+        (activation-handler
+         (snapshot-source {:runners [{:runner/id "1"}]
+                           :passings [{:passing/n 1}]
+                           :event-over false}))
+        _ (post-race handler (future-dto))
+        resp (post-action handler 1 "activate")
+        body (body resp)]
+    (is (= 200 (:status resp)))
+    (is (= "fetched" (:outcome body)))
+    (is (= "paused" (get-in body [:race :race/activation-state])))
+    (is (= 1 (count (:runners (snapshot-store/get-snapshot snapshots 1 1)))))
+    (is (= 1 (count (:passings (snapshot-store/get-snapshot snapshots 1 1)))))))
+
+(deftest activate-archives-finished-source
+  (let [{:keys [handler]}
+        (activation-handler
+         (snapshot-source {:runners [] :passings [] :event-over true}))
+        _ (post-race handler (future-dto))
+        body (body (post-action handler 1 "activate"))]
+    (is (= "archived" (:outcome body)))
+    (is (= "archived" (get-in body [:race :race/activation-state])))))
+
+(deftest activate-is-idempotent
+  (let [calls (atom 0)
+        {:keys [handler]}
+        (activation-handler
+         (snapshot-source {:runners [] :passings [] :event-over false} calls))
+        _ (post-race handler (future-dto))
+        first (body (post-action handler 1 "activate"))
+        second (body (post-action handler 1 "activate"))]
+    (is (= "fetched" (:outcome first)))
+    (is (= "already-fetched" (:outcome second)))
+    (is (= 1 @calls))))
+
+(deftest reset-bumps-epoch-and-allows-refetch
+  (let [calls (atom 0)
+        {:keys [handler snapshots]}
+        (activation-handler
+         (snapshot-source {:runners [] :passings [] :event-over false} calls))
+        _ (post-race handler (future-dto))
+        _ (post-action handler 1 "activate")
+        reset-body (body (post-action handler 1 "reset"))]
+    (is (= "reset" (:outcome reset-body)))
+    (is (= "onboarded" (get-in reset-body [:race :race/activation-state])))
+    (is (= 2 (get-in reset-body [:race :race/epoch])))
+    (is (nil? (snapshot-store/get-snapshot snapshots 1 2)))
+    (is (some? (snapshot-store/get-snapshot snapshots 1 1)))
+    (let [again (body (post-action handler 1 "activate"))]
+      (is (= "fetched" (:outcome again)))
+      (is (= 2 @calls))
+      (is (some? (snapshot-store/get-snapshot snapshots 1 2))))))
+
+(deftest stop-pauses-active-race
+  (let [{:keys [handler]}
+        (activation-handler
+         (snapshot-source {:runners [] :passings [] :event-over false}))
+        _ (post-race handler (future-dto))
+        noop (body (post-action handler 1 "stop"))]
+    (is (= "noop" (:outcome noop)))
+    (post-action handler 1 "activate")
+    (let [body (body (post-action handler 1 "stop"))]
+      (is (= "stopped" (:outcome body)))
+      (is (= "paused" (get-in body [:race :race/activation-state]))))))
+
+(deftest activate-records-fetch-failure
+  (let [{:keys [handler]}
+        (activation-handler
+         (fn [_]
+           (reify source/Source
+             (fetch [_ _] (throw (ex-info "boom" {})))
+             (parse [_ _] nil))))
+        _ (post-race handler (future-dto))
+        body (body (post-action handler 1 "activate"))]
+    (is (= "error" (:outcome body)))
+    (is (= "error" (get-in body [:race :race/activation-state])))
+    (is (= "boom" (get-in body [:race :race/last-error])))))
+
+(deftest activation-unknown-race
+  (let [{:keys [handler]} (activation-handler (fn [_] nil))]
+    (is (= 404 (:status (post-action handler 999 "activate"))))))
