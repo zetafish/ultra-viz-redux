@@ -4,6 +4,7 @@
             [reitit.frontend :as rtf]
             [reitit.frontend.easy :as rfe]
             [uv2.routes :as routes]
+            [uv2.units.admin.component :as admin]
             [uv2.units.home.component :as home]
             [uv2.units.race.component :as race]
             [uv2.units.runner.component :as runner]))
@@ -59,6 +60,19 @@
       (.catch (fn [err]
                 (rf/dispatch [::runner-failed slug runner-id (str err)])))))
 
+(defn- load-admin-races! [_]
+  (-> (js/fetch (str api-base "/api/admin/races")
+                #js {:headers #js {"Accept" "application/json"}})
+      (.then (fn [resp]
+               (if (.-ok resp)
+                 (.json resp)
+                 (throw (js/Error. (str "HTTP " (.-status resp)))))))
+      (.then (fn [data]
+               (rf/dispatch [::admin-races-loaded
+                             (js->clj data :keywordize-keys true)])))
+      (.catch (fn [err]
+                (rf/dispatch [::admin-races-failed (str err)])))))
+
 (defn- on-navigate [match]
   (rf/dispatch [::navigated match])
   (let [name (get-in match [:data :name])
@@ -68,6 +82,8 @@
       (rf/dispatch [::load-standings (:event-id params)])
       :uv2.routes/runner
       (rf/dispatch [::load-runner (:event-id params) (:runner-id params)])
+      :uv2.routes/admin-races
+      (rf/dispatch [::load-admin-races])
       nil)))
 
 (rf/reg-event-db ::initialize
@@ -128,6 +144,23 @@
   (fn [db [_ error]]
     (assoc db :error error :loading? false)))
 
+(rf/reg-fx ::fetch-admin-races load-admin-races!)
+
+(rf/reg-event-fx ::load-admin-races
+  (fn [{:keys [db]} _]
+    {:db (assoc db :admin-races-loading? true :admin-races-error nil)
+     ::fetch-admin-races nil}))
+
+(rf/reg-event-db ::admin-races-loaded
+  (fn [db [_ races]]
+    (assoc db :admin-races races
+           :admin-races-loading? false
+           :admin-races-error nil)))
+
+(rf/reg-event-db ::admin-races-failed
+  (fn [db [_ error]]
+    (assoc db :admin-races-loading? false :admin-races-error error)))
+
 (rf/reg-sub ::ready? (fn [db _] (:ready? db)))
 (rf/reg-sub ::events (fn [db _] (:events db)))
 (rf/reg-sub ::loading? (fn [db _] (:loading? db)))
@@ -137,14 +170,27 @@
   (fn [db [_ slug]] (get-in db [:standings slug])))
 (rf/reg-sub ::runner
   (fn [db [_ slug runner-id]] (get-in db [:runner slug runner-id])))
+(rf/reg-sub ::admin-races (fn [db _] (:admin-races db)))
+(rf/reg-sub ::admin-races-loading? (fn [db _] (:admin-races-loading? db)))
+(rf/reg-sub ::admin-races-error (fn [db _] (:admin-races-error db)))
+
+(defn- nav []
+  [:nav {:style {:display "flex" :gap "1rem" :margin-bottom "1.5rem"
+                 :font-size "0.9rem"}}
+   [:a {:href (rfe/href :uv2.routes/home)
+        :style {:color "#1a0dab" :text-decoration "none"}} "Events"]
+   [:a {:href (rfe/href :uv2.routes/admin-races)
+        :style {:color "#1a0dab" :text-decoration "none"}} "Admin"]])
 
 (defn- root []
   (let [route @(rf/subscribe [::route])]
     [:main {:style {:padding "2rem" :max-width "48rem" :margin "0 auto"}}
+     [nav]
      (case (:name route)
        :uv2.routes/race [race/page (get-in route [:params :event-id])]
        :uv2.routes/runner [runner/page (get-in route [:params :event-id])
                            (get-in route [:params :runner-id])]
+       :uv2.routes/admin-races [admin/page]
        [home/page])]))
 
 (defn ^:dev/after-load mount-root []

@@ -26,12 +26,16 @@
     (string? (:rules/format rules)) (update :rules/format ->keyword)
     (string? (:rules/duration-h rules)) (update :rules/duration-h parse-long)))
 
+(defn- without-nils [m]
+  (into {} (remove (fn [[_ v]] (nil? v)) m)))
+
 (defn- coerce [dto]
   (-> dto
       (update :race/started-at ->date)
       (update :race/finished-at ->date)
       (update :race/rules coerce-rules)
-      (update-in [:race/source :source/type] ->keyword)))
+      (update-in [:race/source :source/type] ->keyword)
+      without-nils))
 
 (defn onboard! [race-store dto]
   (let [race (-> (coerce dto)

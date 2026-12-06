@@ -69,6 +69,18 @@
     (is (= 400 (:status resp)))
     (is (= "invalid race" (:error (body resp))))))
 
+(deftest onboard-without-finished-at
+  (let [handler (test-handler)
+        resp (post-race handler (dissoc (dto {}) :race/finished-at))]
+    (is (= 201 (:status resp)))
+    (is (nil? (:race/finished-at (body resp))))))
+
+(deftest onboard-with-null-finished-at
+  (let [handler (test-handler)
+        resp (post-race handler (assoc (dto {}) :race/finished-at nil))]
+    (is (= 201 (:status resp)))
+    (is (nil? (:race/finished-at (body resp))))))
+
 (deftest invalid-json-is-rejected
   (let [handler (test-handler)
         resp (handler {:request-method :post
