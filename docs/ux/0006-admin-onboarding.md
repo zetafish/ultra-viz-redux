@@ -1,9 +1,10 @@
 # 0006. Admin race onboarding and activation
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-06
 - Scope: interaction
-- Related ADRs: 0017 (snapshot storage and fetch engine)
+- Related ADRs: 0009 (live state contract), 0017 (snapshot storage and fetch
+  engine), 0018 (race epoch and reset)
 
 ## Decision
 
@@ -11,9 +12,10 @@ Add an admin page at `/admin/races`, separate from the public dashboard.
 
 **Race list.** A table of races with: name, date, source, activation state,
 last fetched, and row actions. Activation states are `onboarded` (entry exists,
-no data), `fetching` (full fetch running), `polling` (live data), `archived`
-(finished, no poller), and `error` (last activation or fetch failed). Race
-state (pre/live/finished) is shown separately from activation state.
+no data), `fetching` (full fetch running), `polling` (live data), `paused`
+(poller stopped, data kept), `archived` (finished, no poller), and `error`
+(last activation or fetch failed). Race state (pre/live/finished) is shown
+separately from activation state.
 
 **Onboarding.** A form collects the source type (`raceresult`), source event id,
 page, and display metadata (name, date, timezone, rules). Submitting creates the
@@ -33,9 +35,47 @@ second poller. Each action reports progress and outcome inline: fetching,
 started polling, archived, already finished, or failed with a reason and a
 retry action. A failure leaves the race entry in place.
 
-**Guardrails.** Destructive actions (delete, deactivate) are out of scope for
-this entry. Source configuration is editable only while a race is `onboarded`
-or `archived`.
+**Repairing a mis-activation.** Activation is reversible; otherwise a typo in
+the source is unrecoverable.
+
+- *Stop.* Stops the poller, waits for an in-flight fetch, and keeps the data in
+  `paused`. Use it when the configuration is right but activation was early.
+  Reactivating resumes.
+- *Reset.* Stops the poller, voids the race's runners, events, and watermarks,
+  bumps the race epoch, and returns it to `onboarded`. Use it when the source
+  event id or page was wrong, or the fold must be refetched. Reset requires
+  typing the race name and a reason. Voided rows are kept for audit and
+  debugging but are never served.
+- *Edit source.* Allowed in `onboarded` and `archived`. To change it while
+  `fetching`, `polling`, `paused`, or `error`, reset first. This is the repair
+  path for a wrong source; there is no in-place edit of live data.
+- *Clients.* The snapshot carries the epoch. On an epoch change a client drops
+  its local history for that race and takes the new snapshot; deltas tagged
+  with an older epoch are ignored. Defined in ADR 0018.
+- *Duplicates.* A duplicate with no data is voided or deleted before
+  activation. Once activated, reset it first. Full delete stays out of v1.
+
+**Guardrails.** These protect the fold, the poller, and public links.
+
+- *No delete, but stop and reset exist.* Deleting a race would drop its runners
+  and events, stop its poller, and break public links; it stays out of v1.
+  Stop is safe and keeps data. Reset is the audited repair path and exists
+  precisely so a mis-activation is not a one-way door; without it the only
+  recovery is manual database surgery.
+- *Source configuration is locked while data is live.* Source type, event id,
+  and page are editable only when the race is `onboarded` (no data) or
+  `archived` (finished, no poller). Changing them while `fetching`, `polling`,
+  or `paused` would fold passings from two different events under one race id,
+  invalidate the list `mid` and per-runner checksums, and break passing ids and
+  delta replay. Use reset first. A change on an archived race is an explicit
+  re-onboard into an empty fold, not a silent in-place edit.
+- *Only one poller per race.* Activation takes the race's advisory lock. If
+  another activation holds it, the action reports "already active" instead of
+  starting a second poller.
+- *Activation is safe to retry.* It is idempotent, and a failure leaves the
+  race entry and the last good data untouched.
+- *Explain disabled controls.* When an action is unavailable, show why in text
+  (helper text or tooltip), not just a greyed button, an icon, or a color.
 
 ## Evidence
 
@@ -58,12 +98,15 @@ single action with the same underlying semantics.
 ## Consequences
 
 - Easier: stage races, retry failures, and see activation state in one place.
-- Harder: two-step flow and an activation state machine to implement and test.
+- Harder: two-step flow, a stop/reset/epoch state machine, and client epoch
+  handling to implement and test.
 - Accessibility: actions are labeled buttons with text, not icon-only; progress
   and errors are announced and not conveyed by color alone.
-- Open: admin authentication and authorization are not decided here.
+- Open: reset/epoch wire semantics (ADR 0009 extension) and admin
+  authentication and authorization are not decided here.
 
 ## References
 
 - Requirement R5 in `REQS.md`.
-- ADR 0017 (fetch engine states, finished races).
+- ADR 0009 (sequence and resume), ADR 0017 (fetch engine states, finished
+  races), ADR 0018 (epoch and reset).

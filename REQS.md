@@ -34,4 +34,6 @@ separate action:
 - data exists and the race is not finished: start the poller.
 
 Activation is idempotent. The page lists races with their onboarding and
-activation state and reports the outcome of each action.
+activation state and reports the outcome of each action. Activation can be
+stopped, and a mis-activated race can be reset to `onboarded` before editing
+its source and activating again.

@@ -38,6 +38,7 @@ interaction model, i18n).
 | 0015 | Task runner: babashka tasks                       | both          | accepted |
 | 0016 | Frontend unit structure: component/model/view      | frontend      | accepted |
 | 0017 | Snapshot storage and fetch engine                  | backend       | accepted |
+| 0018 | Race epoch and reset semantics                     | cross-cutting | accepted |
 
 ## Template
 
