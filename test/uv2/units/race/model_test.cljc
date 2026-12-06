@@ -20,13 +20,13 @@
 (deftest page-data-test
   (is (= {:name "Race A"
           :date "DATE"
-          :flag "🇳🇱"
+          :flag "/flags/nl.svg"
           :place "Sittard, Netherlands"
           :results-url "https://my.raceresult.com/272873/results"}
          (model/page-data [] events "a" (constantly "DATE"))))
   (is (= {:name "Race B"
           :date "DATE"
-          :flag "🇧🇪"
+          :flag "/flags/be.svg"
           :place "Elsewhere, Belgium"
           :results-url nil}
          (model/page-data [] events "b" (constantly "DATE")))))
@@ -43,7 +43,7 @@
 (deftest race-page-data-test
   (is (= {:name "Test 24h"
           :date "DATE"
-          :flag "🇳🇱"
+          :flag "/flags/nl.svg"
           :place "Sittard, Netherlands"
           :results-url "https://my.raceresult.com/999999/results"}
          (model/page-data races [] "test-2027" (constantly "DATE"))))

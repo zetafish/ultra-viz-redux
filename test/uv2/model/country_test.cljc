@@ -10,10 +10,11 @@
   (is (nil? (country/iso2 nil)))
   (is (nil? (country/iso2 "FOO"))))
 
-(deftest flag-test
-  (is (= "🇳🇱" (country/flag "NED")))
-  (is (= "🇬🇧" (country/flag "GBR")))
-  (is (= "" (country/flag nil))))
+(deftest flag-src-test
+  (is (= "/flags/nl.svg" (country/flag-src "NED")))
+  (is (= "/flags/gb.svg" (country/flag-src "GBR")))
+  (is (nil? (country/flag-src nil)))
+  (is (nil? (country/flag-src "XX"))))
 
 (deftest country-name-test
   (is (= "Netherlands" (country/country-name "NED")))

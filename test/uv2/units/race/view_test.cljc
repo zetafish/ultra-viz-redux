@@ -5,7 +5,7 @@
 (def ^:private data
   {:name "Race A"
    :date "DATE"
-   :flag "🇳🇱"
+   :flag "/flags/nl.svg"
    :place "Sittard, Netherlands"
    :results-url "https://example.test/results"})
 
@@ -54,8 +54,8 @@
     (is (= "#/" (get-in back [1 :href])))
     (is (= [:h1 "Race A"] (nth header 1)))
     (is (= "DATE" (last (nth div 2))))
-    (is (= ["🇳🇱" " " "Sittard, Netherlands"]
-           (vec (drop 1 (nth div 3)))))
+    (is (= "/flags/nl.svg" (get-in (nth div 3) [1 1 :src])))
+    (is (= "Sittard, Netherlands" (last (nth div 3))))
     (is (= "https://example.test/results" (get-in link [1 :href])))
     (is (= "Official results ↗" (last link)))))
 

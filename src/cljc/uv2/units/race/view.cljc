@@ -1,7 +1,8 @@
 (ns uv2.units.race.view
-  (:require [uv2.model.time :as time]))
+  (:require [uv2.model.time :as time]
+            [uv2.view.flag :as flag]))
 
-(defn- header [{:keys [name date flag place results-url]}]
+(defn- header [{:keys [name date place results-url] flag-src :flag}]
   [:<>
    [:h1 name]
    [:div {:style {:display "flex"
@@ -10,7 +11,7 @@
                   :gap "0.75rem"
                   :color "var(--muted)"}}
     [:span date]
-    [:span flag " " place]
+    [:span (flag/icon flag-src) " " place]
     (when-let [url results-url]
       [:a {:href url
            :target "_blank"

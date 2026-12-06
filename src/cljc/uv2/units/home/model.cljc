@@ -6,7 +6,7 @@
                  {:key (str (:race/id race))
                   :name (:race/name race)
                   :city (:race/city race)
-                  :flag (country/flag (:race/country race))
+                  :flag (country/flag-src (:race/country race))
                   :href (->href (:race/slug race))
                   :date (->date (:race/started-at race))})
                races)})

@@ -1,6 +1,7 @@
-(ns uv2.units.runner.view)
+(ns uv2.units.runner.view
+  (:require [uv2.view.flag :as flag]))
 
-(defn- header [{:keys [name flag race date]}]
+(defn- header [{:keys [name race date] flag-src :flag}]
   [:<>
    [:h1 name]
    [:div {:style {:display "flex"
@@ -8,7 +9,7 @@
                   :align-items "baseline"
                   :gap "0.75rem"
                   :color "var(--muted)"}}
-    [:span flag]
+    [:span (flag/icon flag-src)]
     [:span (str race " · " date)]]])
 
 (def ^:private stat-box

@@ -71,7 +71,7 @@
                     :slug (:race/slug race)
                     :name (:race/name race)
                     :date (->date (:race/started-at race))
-                    :flag (country/flag code)
+                    :flag (country/flag-src code)
                     :city (:race/city race)
                     :source (source-label (:race/source race))
                     :source-url (source-url (:race/source race))
@@ -389,3 +389,8 @@
                        (str/join ", " (map review-labels review)) ".")
                   (str "Imported " (or name "event") "."))]
     {:form form :review review :message message}))
+
+;; (def parsed (parse-publish-url "https://my.raceresult.com/336870/results#2_65F4E1"))
+
+
+;; (derive-form parsed )

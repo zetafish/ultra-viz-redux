@@ -13,7 +13,7 @@
         source (:race/source race)]
     {:name (:race/name race)
      :date (->date (:race/started-at race))
-     :flag (country/flag code)
+     :flag (country/flag-src code)
      :place (str (:race/city race) ", " (country/country-name code))
      :results-url (when (and source
                              (contains? raceresult-types (:source/type source))
@@ -25,7 +25,7 @@
   (let [code (:event/country e)]
     {:name (:event/name e)
      :date (->date (:event/start e))
-     :flag (country/flag code)
+     :flag (country/flag-src code)
      :place (str (:event/city e) ", " (country/country-name code))
      :results-url (event/results-url e)}))
 

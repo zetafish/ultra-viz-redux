@@ -1,4 +1,5 @@
-(ns uv2.units.admin.view)
+(ns uv2.units.admin.view
+  (:require [uv2.view.flag :as flag]))
 
 (def ^:private cell
   {:padding "0.35rem 0.6rem"
@@ -195,13 +196,13 @@
        ^{:key column}
        [:th {:style (assoc cell :border-bottom "2px solid var(--border-strong)")} column])]]
    [:tbody
-    (for [{:keys [id name date flag city source source-url race-status
-                  activation-status state]} rows]
+    (for [{:keys [id name date city source source-url race-status
+                  activation-status state] flag-src :flag} rows]
       ^{:key id}
       [:tr
        [:td {:style cell} name]
        [:td {:style cell} date]
-       [:td {:style cell} (str flag " " city)]
+       [:td {:style cell} (flag/icon flag-src) " " city]
        [:td {:style (assoc cell :word-break "break-all")}
         (if source-url
           [:a {:href source-url

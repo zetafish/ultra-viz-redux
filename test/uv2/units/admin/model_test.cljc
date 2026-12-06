@@ -21,7 +21,7 @@
                     :slug "test-2027"
                     :name "Test 24h"
                     :date "DATE"
-                    :flag "🇳🇱"
+                    :flag "/flags/nl.svg"
                     :city "Sittard"
                     :source "raceresult · 999999 · results"
                     :source-url "https://my.raceresult.com/999999/results"

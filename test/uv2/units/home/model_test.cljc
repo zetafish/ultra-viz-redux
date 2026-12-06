@@ -13,7 +13,7 @@
     (is (= [{:key "1"
              :name "A"
              :city "Sittard"
-             :flag "🇳🇱"
+             :flag "/flags/nl.svg"
              :href "/race/test-2027"
              :date "DATE"}]
            (:rows data)))))

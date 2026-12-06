@@ -36,22 +36,16 @@
     (or (get country->iso2 code)
         (when (and code (re-matches #"[A-Z]{2}" code)) code))))
 
-(defn- char-code [ch]
-  #?(:clj (int ch)
-     :cljs (.charCodeAt ch 0)))
+(def ^:private flag-codes
+  #{"NL" "BE" "DE" "FR" "GB" "US" "CA" "IT" "ES" "CH" "AT" "PL"
+    "CZ" "SK" "HU" "SE" "NO" "DK" "FI" "IE" "PT" "JP" "AU"})
 
-(defn- code-point->str [cp]
-  #?(:clj (String. (Character/toChars cp))
-     :cljs (js/String.fromCodePoint cp)))
-
-(defn- flag-emoji [cc]
-  (apply str (map (fn [ch] (code-point->str (+ 127397 (char-code ch))))
-                  (str/upper-case cc))))
-
-(defn flag [code]
-  (if-let [cc (iso2 code)]
-    (flag-emoji cc)
-    ""))
+(defn flag-src
+  "Path to a rectangular flag asset, or nil when we have no asset."
+  [code]
+  (when-let [cc (iso2 code)]
+    (when (contains? flag-codes cc)
+      (str "/flags/" (str/lower-case cc) ".svg"))))
 
 (defn country-name [code]
   (if-let [cc (iso2 code)]

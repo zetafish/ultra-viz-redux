@@ -66,7 +66,7 @@
   (let [row {:id "r1"
              :name "Race"
              :date "DATE"
-             :flag "🇳🇱"
+             :flag "/flags/nl.svg"
              :city "Sittard"
              :source "raceresult · 1 · results"
              :race-status "started"
@@ -78,9 +78,10 @@
         cells (rest tr)]
     (is (= :table (first table)))
     (is (= "r1" (:key (meta tr))))
-    (is (= ["Race" "DATE" "🇳🇱 Sittard" "raceresult · 1 · results" "started"
+    (is (= ["Race" "DATE" "Sittard" "raceresult · 1 · results" "started"
             "deactivated" "onboarded"]
            (mapv last (take 7 cells))))
+    (is (= "/flags/nl.svg" (get-in (nth cells 2) [2 1 :src])))
     (is (= ["Edit" "Activate" "Stop" "Reset"]
            (mapv last (by-tags (last cells) :button))))))
 
@@ -88,7 +89,7 @@
   (let [row {:id "r1"
              :name "Race"
              :date "DATE"
-             :flag "🇳🇱"
+             :flag "/flags/nl.svg"
              :city "Sittard"
              :source "raceresult · 1 · results"
              :source-url "https://my.raceresult.com/1/results"
@@ -109,7 +110,7 @@
   (let [row {:id "r1"
              :name "Race"
              :date "DATE"
-             :flag "🇳🇱"
+             :flag "/flags/nl.svg"
              :city "Sittard"
              :source "raceresult · 1 · results"
              :race-status "started"

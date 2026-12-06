@@ -40,6 +40,7 @@ component library, accessibility baseline, interaction model, i18n.
 | 0006 | Admin race onboarding and activation    | interaction | accepted |
 | 0007 | Pace view with lap-duration strip       | visual      | accepted |
 | 0008 | Theme switcher on the top right         | interaction | accepted |
+| 0009 | Rectangular flag icons                  | visual      | accepted |
 
 ## Template
 

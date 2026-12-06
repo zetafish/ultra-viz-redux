@@ -23,7 +23,7 @@
           start (or (:race/started-at race) (:event/start e))]
       (when name
         {:name (:runner/name runner)
-         :flag (country/flag code)
+         :flag (country/flag-src code)
          :race name
          :date (->date start)
          :stats (stats runner)}))))

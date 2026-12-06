@@ -4,7 +4,7 @@
 
 (def ^:private page
   {:name "Anna de Vries"
-   :flag "🇳🇱"
+   :flag "/flags/nl.svg"
    :race "Race A"
    :date "DATE"
    :stats [{:label "Position" :value "1"}
@@ -27,7 +27,7 @@
     (is (= "← Back to race" (last back)))
     (is (= "#/race/a" (get-in back [1 :href])))
     (is (= [:h1 "Anna de Vries"] (nth header 1)))
-    (is (= "🇳🇱" (last (nth div 2))))
+    (is (= "/flags/nl.svg" (get-in (nth div 2) [1 1 :src])))
     (is (= "Race A · DATE" (last (nth div 3))))))
 
 (deftest stats-test

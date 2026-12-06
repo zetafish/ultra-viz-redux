@@ -27,7 +27,7 @@
 
 (deftest page-data-test
   (is (= {:name "Anna de Vries"
-          :flag "🇳🇱"
+          :flag "/flags/nl.svg"
           :race "Race A"
           :date "DATE"
           :stats [{:label "Position" :value "1"}
@@ -40,7 +40,7 @@
 
 (deftest race-context-test
   (is (= {:name "Anna de Vries"
-          :flag "🇳🇱"
+          :flag "/flags/nl.svg"
           :race "Test 24h"
           :date "DATE"
           :stats [{:label "Position" :value "1"}
