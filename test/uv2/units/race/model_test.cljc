@@ -71,7 +71,8 @@
            :position 1
            :name "Anna de Vries"
            :laps 24
-           :km 160.9
+           :km "160.900"
+           :rest-m 900
            :time "23:59:12"
            :avg-pace "4:29"
            :last-lap "12:38"}
@@ -79,7 +80,8 @@
            :position 2
            :name "Marco Janssen"
            :laps 23
-           :km 154.2
+           :km "154.200"
+           :rest-m 200
            :time "24:00:20"
            :avg-pace "4:40"
            :last-lap "12:42"}]
@@ -89,6 +91,7 @@
             :runner/name "Anna de Vries"
             :standing/laps 24
             :standing/km 160.9
+            :standing/rest-m 900
             :standing/time-seconds 86352
             :standing/avg-pace-s-per-km 269
             :standing/last-lap-seconds 758}
@@ -97,7 +100,23 @@
             :runner/name "Marco Janssen"
             :standing/laps 23
             :standing/km 154.2
+            :standing/rest-m 200
             :standing/time-seconds 86420
             :standing/avg-pace-s-per-km 280
             :standing/last-lap-seconds 762}])))
   (is (= [] (model/table-rows nil))))
+
+(deftest official-distance-test
+  (is (= {:km "251.802" :rest-m 206}
+         (select-keys
+          (first (model/table-rows
+                  [{:runner/id "r1"
+                    :standing/position 1
+                    :runner/name "Moritz Ehm"
+                    :standing/laps 124
+                    :standing/km 251.802
+                    :standing/rest-m 206
+                    :standing/time-seconds 86352
+                    :standing/avg-pace-s-per-km 269
+                    :standing/last-lap-seconds 758}]))
+          [:km :rest-m]))))

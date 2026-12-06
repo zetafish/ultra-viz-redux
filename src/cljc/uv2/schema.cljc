@@ -27,7 +27,10 @@
    [:runner/bib Bib]
    [:runner/sex {:optional true} [:enum :m :f :x]]
    [:runner/age {:optional true} [:int {:min 12 :max 120}]]
-   [:runner/country {:optional true} :string]])
+   [:runner/country {:optional true} :string]
+   [:runner/total-laps {:optional true} :int]
+   [:runner/rest-m {:optional true} nat-int?]
+   [:runner/total-km {:optional true} number?]])
 
 (def Passing
   "Crossed a point, the n-th time, at some time. Sources give different parts:

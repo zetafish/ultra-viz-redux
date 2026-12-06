@@ -1,7 +1,7 @@
 (ns uv2.app.standings)
 
-(defn- round1 [x]
-  (/ (Math/round (* (double x) 10.0)) 10.0))
+(defn- round3 [x]
+  (/ (Math/round (* (double x) 1000.0)) 1000.0))
 
 (defn- latest-passings [passings]
   (->> (group-by :passing/runner-id passings)
@@ -10,16 +10,18 @@
        (into {})))
 
 (defn- standing [runner p]
-  (let [laps (:passing/n p)
-        km (round1 (:passing/km p))
+  (let [laps (or (:runner/total-laps runner) (:passing/n p))
+        km (or (:runner/total-km runner) (round3 (:passing/km p)))
         time-s (:passing/elapsed-s p)]
-    {:runner/id (:runner/id runner)
-     :runner/name (:runner/name runner)
-     :standing/laps laps
-     :standing/km km
-     :standing/time-seconds time-s
-     :standing/avg-pace-s-per-km (long (Math/round (/ (double time-s) km)))
-     :standing/last-lap-seconds (:passing/laps-s p)}))
+    (cond-> {:runner/id (:runner/id runner)
+             :runner/name (:runner/name runner)
+             :standing/laps laps
+             :standing/km km
+             :standing/time-seconds time-s
+             :standing/avg-pace-s-per-km (long (Math/round (/ (double time-s) km)))
+             :standing/last-lap-seconds (:passing/laps-s p)}
+      (contains? runner :runner/rest-m)
+      (assoc :standing/rest-m (:runner/rest-m runner)))))
 
 (defn derive-standings [snapshot]
   (let [runners (into {} (map (juxt :runner/id identity) (:runners snapshot)))]

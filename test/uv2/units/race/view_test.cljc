@@ -17,7 +17,8 @@
            :position 1
            :name "Anna de Vries"
            :laps 24
-           :km 160.9
+           :km "160.900"
+           :rest-m 900
            :time "23:59:12"
            :avg-pace "4:29"
            :last-lap "12:38"}
@@ -26,7 +27,8 @@
            :position 2
            :name "Marco Janssen"
            :laps 24
-           :km 160.9
+           :km "160.900"
+           :rest-m 900
            :time "24:00:20"
            :avg-pace "4:30"
            :last-lap "12:42"}]})
@@ -63,11 +65,11 @@
         headers (mapv last (nth (nth thead 1) 1))
         row (first (nth tbody 1))]
     (is (= :table (first table)))
-    (is (= ["Pos" "Name" "Laps" "km" "Time" "Avg pace" "Last lap"] headers))
+    (is (= ["Pos" "Name" "Laps" "km" "Rest (m)" "Time" "Avg pace" "Last lap"] headers))
     (is (= "Anna de Vries" (last (nth (nth row 2) 2))))
     (is (= "#/race/a/runner/r1" (get-in row [2 2 1 :href])))
-    (is (= [1 24 160.9 "23:59:12" "4:29" "12:38"]
-           (mapv (fn [i] (last (nth row i))) [1 3 4 5 6 7])))
+    (is (= [1 24 "160.900" 900 "23:59:12" "4:29" "12:38"]
+           (mapv (fn [i] (last (nth row i))) [1 3 4 5 6 7 8])))
     (is (= 2 (count (nth tbody 1))))))
 
 (deftest standings-states-test

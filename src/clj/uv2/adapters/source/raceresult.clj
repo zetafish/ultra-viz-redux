@@ -117,6 +117,17 @@
          (keep #(nth % i nil))
          distinct)))
 
+(defn- field-index-by-label [list-response label]
+  (let [fields (:DataFields list-response)
+        expression (some (fn [field]
+                           (when (and (map? field) (= label (:Label field)))
+                             (:Expression field)))
+                         (get-in list-response [:list :Fields]))]
+    (when expression
+      (first (keep-indexed (fn [i field]
+                             (when (= (str expression) (str field)) i))
+                           fields)))))
+
 (defn- map-bounded [f n coll]
   (let [pool (java.util.concurrent.Executors/newFixedThreadPool (int n))]
     (try
@@ -282,6 +293,30 @@
         (Double/parseDouble (str/trim s))
         (catch Exception _ nil)))))
 
+(defn- official-results
+  "Official per-runner results from the list row, keyed by participant id.
+
+  Reads the list columns by label (Tot. laps, Rest meters, Tot. distance)
+  rather than by position, so it tolerates expression changes across events.
+  The detail laps only describe completed laps, so these columns carry the
+  official total distance including the partial lap in progress."
+  [list-response]
+  (let [id-i (id-index list-response)
+        laps-i (field-index-by-label list-response "Tot. laps")
+        rest-i (field-index-by-label list-response "Rest meters")
+        dist-i (field-index-by-label list-response "Tot. distance")]
+    (when (and id-i (or laps-i rest-i dist-i))
+      (into {}
+            (keep (fn [row]
+                    (when-let [id (text (cell row id-i))]
+                      [id (cond-> {}
+                            laps-i (assoc :laps (->long (cell row laps-i)))
+                            rest-i (assoc :rest-m
+                                          (or (->long (cell row rest-i)) 0))
+                            dist-i (assoc :total-km
+                                          (distance-km (cell row dist-i))))])))
+            (rows list-response)))))
+
 (defn- detail-passings [started-at point-id detail]
   (when-let [pid (some-> (get-in detail [:Data :PID]) str)]
     (mapcat
@@ -331,8 +366,20 @@
         list (:list m)
         fields (:DataFields list)
         started-at (race-start-ms m)
+        officials (official-results list)
         runners (->> (rows list)
                      (keep #(->runner fields %))
+                     (map (fn [runner]
+                            (let [official (get officials (:runner/id runner))]
+                              (cond-> runner
+                                (contains? official :laps)
+                                (assoc :runner/total-laps (:laps official))
+
+                                (contains? official :rest-m)
+                                (assoc :runner/rest-m (:rest-m official))
+
+                                (contains? official :total-km)
+                                (assoc :runner/total-km (:total-km official))))))
                      (reduce (fn [acc r] (assoc acc (:runner/id r) r)) {})
                      vals
                      vec)

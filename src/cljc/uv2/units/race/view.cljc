@@ -1,7 +1,7 @@
 (ns uv2.units.race.view)
 
 (defn- header [{:keys [name date flag place results-url]}]
-  [:<> 
+  [:<>
    [:h1 name]
    [:div {:style {:display "flex"
                   :flex-wrap "wrap"
@@ -29,7 +29,14 @@
    :font-variant-numeric "tabular-nums"})
 
 (def ^:private columns
-  ["Pos" "Name" "Laps" "km" "Time" "Avg pace" "Last lap"])
+  [{:label "Pos" :num? true}
+   {:label "Name" :num? false}
+   {:label "Laps" :num? true}
+   {:label "Distance (km)" :num? true}
+   {:label "Rest (m)" :num? true}
+   {:label "Time" :num? true}
+   {:label "Avg pace" :num? true}
+   {:label "Last lap" :num? true}])
 
 (defn- standings-table [{:keys [loading? error rows]}]
   (cond
@@ -49,11 +56,11 @@
                      :font-size "0.95rem"}}
      [:thead
       [:tr
-       (for [column columns]
-         ^{:key column}
-         [:th {:style (assoc cell :border-bottom "2px solid #ccc")} column])]]
+       (for [{:keys [label num?]} columns]
+         ^{:key label}
+         [:th {:style (assoc (if num? num-cell cell) :border-bottom "2px solid #ccc")} label])]]
      [:tbody
-      (for [{:keys [position name href laps km time avg-pace last-lap]} rows]
+      (for [{:keys [position name href laps km rest-m time avg-pace last-lap]} rows]
         ^{:key position}
         [:tr
          [:td {:style num-cell} position]
@@ -65,12 +72,13 @@
             name)]
          [:td {:style num-cell} laps]
          [:td {:style num-cell} km]
+         [:td {:style num-cell} rest-m]
          [:td {:style num-cell} time]
          [:td {:style num-cell} avg-pace]
          [:td {:style num-cell} last-lap]])]]))
 
 (defn race-view [{:keys [home-href event loading? standings]}]
-  [:<> 
+  [:<>
    [:a {:href home-href
         :style {:color "#1a0dab" :text-decoration "none"}}
     "← All events"]

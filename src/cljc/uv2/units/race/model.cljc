@@ -35,13 +35,29 @@
     (when-let [e (event/find-event events slug)]
       (event-header e ->date))))
 
+(defn- round-int [x]
+  #?(:clj (Math/round (double x))
+     :cljs (js/Math.round (double x))))
+
+(defn- pad3 [n]
+  (let [s (str n)]
+    (str (apply str (repeat (- 3 (count s)) "0")) s)))
+
+(defn- km-thousandths [km]
+  (round-int (* 1000 (double km))))
+
+(defn- km-text [km]
+  (let [t (km-thousandths km)]
+    (str (quot t 1000) "." (pad3 (mod t 1000)))))
+
 (defn table-rows [standings]
   (mapv (fn [r]
           {:id (:runner/id r)
            :position (:standing/position r)
            :name (:runner/name r)
            :laps (:standing/laps r)
-           :km (:standing/km r)
+           :km (km-text (:standing/km r))
+           :rest-m (:standing/rest-m r)
            :time (time/hms (:standing/time-seconds r))
            :avg-pace (time/pace (:standing/avg-pace-s-per-km r))
            :last-lap (time/minutes-seconds (:standing/last-lap-seconds r))})

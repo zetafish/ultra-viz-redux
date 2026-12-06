@@ -36,9 +36,10 @@
     (is (= "119" (:runner/id leader)))
     (is (= "Tibor Erős" (:runner/name leader)))
     (is (= 128 (:standing/laps leader)))
-    (is (= 259.7 (:standing/km leader)))
+    (is (= 260.535 (:standing/km leader)))
     (is (= 85957 (:standing/time-seconds leader)))
-    (is (= 331 (:standing/avg-pace-s-per-km leader)))
+    (is (= 330 (:standing/avg-pace-s-per-km leader)))
+    (is (= 823 (:standing/rest-m leader)))
     (is (= 1034 (:standing/last-lap-seconds leader)))
     (is (every? (fn [r]
                   (and (string? (:runner/id r))
@@ -56,15 +57,15 @@
         leader (first body)]
     (is (= 32 (count body)))
     (is (= "Daniel Hawkins" (:runner/name leader)))
-    (is (= 255.7 (:standing/km leader)))
+    (is (= 255.65 (:standing/km leader)))
     (is (= 336 (:standing/avg-pace-s-per-km leader))))
   (let [body (body (http/handler {:request-method :get
                                   :uri "/api/races/sittard-2026/standings"}))
         leader (first body)]
     (is (= 116 (count body)))
     (is (= "Andrii Tkachuk" (:runner/name leader)))
-    (is (= 266.2 (:standing/km leader)))
-    (is (= 323 (:standing/avg-pace-s-per-km leader)))))
+    (is (= 266.22 (:standing/km leader)))
+    (is (= 322 (:standing/avg-pace-s-per-km leader)))))
 
 (deftest standings-unknown-event
   (is (= 404 (:status (http/handler {:request-method :get
