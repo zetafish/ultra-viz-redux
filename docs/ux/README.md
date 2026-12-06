@@ -37,6 +37,7 @@ component library, accessibility baseline, interaction model, i18n.
 | 0003 | Race states: pre, live, finished, DNF   | content     | accepted |
 | 0004 | Status color and data encoding          | visual      | accepted |
 | 0005 | Live vs archived presentation           | interaction | accepted |
+| 0006 | Admin race onboarding and activation    | interaction | proposed |
 
 ## Template
 
