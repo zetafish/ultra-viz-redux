@@ -167,6 +167,29 @@
                 (rf/dispatch [::admin-action-failed
                               (or (.-message err) (str err))])))))
 
+(defn- put-race-source! [[id dto]]
+  (-> (js/fetch (str api-base "/api/admin/races/" id "/source")
+                #js {:method "PUT"
+                     :headers #js {"Content-Type" "application/json"
+                                   "Accept" "application/json"}
+                     :body (js/JSON.stringify
+                            (clj->js (admin-model/json-ready dto)))})
+      (.then (fn [resp]
+               (if (.-ok resp)
+                 (.json resp)
+                 (-> (.json resp)
+                     (.catch (fn [_] (js/Promise.resolve nil)))
+                     (.then (fn [body]
+                              (throw (js/Error.
+                                      (or (some-> body .-error)
+                                          (str "HTTP " (.-status resp)))))))))))
+      (.then (fn [result]
+               (rf/dispatch [::admin-edit-succeeded
+                             (js->clj result :keywordize-keys true)])))
+      (.catch (fn [err]
+                (rf/dispatch [::admin-edit-failed
+                              (or (.-message err) (str err))])))))
+
 (defn- outcome-message [result]
   (case (:outcome result)
     "fetched" (str "Fetched " (:runners result) " runners, "
@@ -177,6 +200,7 @@
     "stopped" "Stopped. Data kept."
     "noop" (or (:message result) "Nothing to do.")
     "reset" "Reset to onboarded. Epoch bumped."
+    "edited" "Source updated. Activate to fetch the new source."
     "error" (str "Activation failed: " (:message result))
     (str "Outcome: " (:outcome result))))
 
@@ -339,6 +363,58 @@
   (fn [db [_ error]]
     (assoc db :admin-action {:status :error :message error})))
 
+(rf/reg-event-db ::admin-edit-start
+  (fn [db [_ id]]
+    (if-let [race (some #(when (= id (:race/id %)) %) (:admin-races db))]
+      (assoc db :admin-edit
+             {:id id
+              :race-name (:race/name race)
+              :form (admin-model/race-form race)
+              :errors {}
+              :submit {:status :idle}})
+      db)))
+
+(rf/reg-event-db ::admin-edit-changed
+  (fn [db [_ field value]]
+    (if (:admin-edit db)
+      (-> db
+          (assoc-in [:admin-edit :form field] value)
+          (assoc-in [:admin-edit :submit] {:status :idle})
+          (update-in [:admin-edit :errors] dissoc field))
+      db)))
+
+(rf/reg-event-db ::admin-edit-cancelled
+  (fn [db _]
+    (dissoc db :admin-edit)))
+
+(rf/reg-fx ::fetch-admin-edit put-race-source!)
+
+(rf/reg-event-fx ::admin-edit-submit
+  (fn [{:keys [db]} _]
+    (let [edit (:admin-edit db)
+          form (:form edit)
+          errors (admin-model/source-form-errors form)]
+      (if (seq errors)
+        {:db (assoc-in db [:admin-edit :errors] errors)}
+        {:db (-> db
+                 (assoc-in [:admin-edit :errors] {})
+                 (assoc-in [:admin-edit :submit] {:status :submitting}))
+         ::fetch-admin-edit [(:id edit) (admin-model/source-form->dto form)]}))))
+
+(rf/reg-event-fx ::admin-edit-succeeded
+  (fn [{:keys [db]} [_ result]]
+    {:db (-> db
+             (dissoc :admin-edit)
+             (assoc :admin-action
+                    {:id (:race/id result)
+                     :status :ok
+                     :message (outcome-message result)}))
+     ::fetch-admin-races nil}))
+
+(rf/reg-event-db ::admin-edit-failed
+  (fn [db [_ error]]
+    (assoc-in db [:admin-edit :submit] {:status :error :message error})))
+
 (rf/reg-event-db ::admin-import-url-changed
   (fn [db [_ value]]
     (assoc db :admin-import-url value)))
@@ -382,6 +458,7 @@
 (rf/reg-sub ::admin-submit (fn [db _] (:admin-submit db)))
 (rf/reg-sub ::admin-action (fn [db _] (:admin-action db)))
 (rf/reg-sub ::admin-import-url (fn [db _] (:admin-import-url db)))
+(rf/reg-sub ::admin-edit (fn [db _] (:admin-edit db)))
 (rf/reg-sub ::admin-import (fn [db _] (:admin-import db)))
 
 (defn- nav []
@@ -393,8 +470,11 @@
         :style {:color "#1a0dab" :text-decoration "none"}} "Admin"]])
 
 (defn- root []
-  (let [route @(rf/subscribe [::route])]
-    [:main {:style {:padding "2rem" :max-width "48rem" :margin "0 auto"}}
+  (let [route @(rf/subscribe [::route])
+        admin? (= :uv2.routes/admin-races (:name route))]
+    [:main {:style {:padding "2rem"
+                    :max-width (if admin? "80rem" "48rem")
+                    :margin "0 auto"}}
      [nav]
      (case (:name route)
        :uv2.routes/race [race/page (get-in route [:params :event-id])]

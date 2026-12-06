@@ -98,6 +98,27 @@
           (throw e))))
     (not-found-race req)))
 
+(defn- admin-edit-source [store req]
+  (if-let [id (parse-id (get-in req [:path-params :id]))]
+    (let [body (:body-params req)
+          source (or (:race/source body) body)]
+      (try
+        (response/response (races/edit-source! store id source))
+        (catch clojure.lang.ExceptionInfo e
+          (case (:type (ex-data e))
+            :invalid (response/bad-request
+                      {:error "invalid source"
+                       :details (pr-str (:explain (ex-data e)))})
+            :conflict (-> (response/response
+                           {:error (if (= :duplicate-source
+                                          (:reason (ex-data e)))
+                                     "source already belongs to another race"
+                                     "reset the race before editing its source")})
+                          (response/status 409))
+            :not-found (not-found-race req)
+            (throw e)))))
+    (not-found-race req)))
+
 (defn- admin-reset [store req]
   (if-let [id (parse-id (get-in req [:path-params :id]))]
     (try
@@ -110,7 +131,7 @@
 
 (def ^:private cors-headers
   {"Access-Control-Allow-Origin" "*"
-   "Access-Control-Allow-Methods" "GET, POST, OPTIONS"
+   "Access-Control-Allow-Methods" "GET, POST, PUT, OPTIONS"
    "Access-Control-Allow-Headers" "Content-Type, Accept"})
 
 (defn- wrap-cors [handler]
@@ -139,6 +160,8 @@
                               :post (partial admin-onboard race-store)}]
          ["/api/admin/races/:id/activate"
           {:post (partial admin-activate race-store snapshot-store make-source)}]
+         ["/api/admin/races/:id/source"
+          {:put (partial admin-edit-source race-store)}]
          ["/api/admin/races/:id/stop"
           {:post (partial admin-stop race-store)}]
          ["/api/admin/races/:id/reset"

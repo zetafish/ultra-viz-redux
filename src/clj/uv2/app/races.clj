@@ -54,6 +54,13 @@
 (defn- without-nils [m]
   (into {} (remove (fn [[_ v]] (nil? v)) m)))
 
+(defn- coerce-source [source]
+  (-> source
+      (update :source/type ->keyword)
+      (update :source/list #(or % ""))
+      (update :source/contest #(or % ""))
+      without-nils))
+
 (defn- coerce [dto]
   (let [tz (:race/tz dto)]
     (zone-id tz)
@@ -61,7 +68,7 @@
         (update :race/started-at ->date tz)
         (update :race/finished-at ->date tz)
         (update :race/rules coerce-rules)
-        (update-in [:race/source :source/type] ->keyword)
+        (update :race/source coerce-source)
         without-nils)))
 
 (defn- timed-finished-at [race]
@@ -153,3 +160,19 @@
 (defn reset-race! [race-store race-id]
   (require-race race-store race-id)
   (result :reset (store/reset-race! race-store race-id)))
+
+(def ^:private source-editable-states #{:onboarded :archived})
+
+(defn edit-source!
+  "Changes an onboarded or archived race's source, returns it to onboarded,
+  and bumps the epoch so any previous snapshot is no longer served. A race with
+  live data must be reset first."
+  [race-store race-id source-dto]
+  (let [race (require-race race-store race-id)]
+    (when-not (source-editable-states (:race/activation-state race))
+      (throw (ex-info "reset the race before editing its source"
+                      {:type :conflict :reason :live-data})))
+    (let [source (coerce-source source-dto)]
+      (if-let [explain (m/explain schema/Source source)]
+        (throw (ex-info "invalid race" {:type :invalid :explain explain}))
+        (result :edited (store/update-source! race-store race-id source))))))

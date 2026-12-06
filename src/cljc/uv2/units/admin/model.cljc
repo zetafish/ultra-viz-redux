@@ -52,6 +52,17 @@
                                 (map str [(label type) event-id page list contest])))]
     (str/join " · " parts)))
 
+(def ^:private raceresult-types #{:event/raceresult "event/raceresult"})
+
+(defn- source-url [{:source/keys [type event-id page list contest]}]
+  (when (and (contains? raceresult-types type)
+             (not (str/blank? (str event-id))))
+    (str "https://my.raceresult.com/"
+         event-id "/" (if (str/blank? (str page)) "results" page)
+         (when (and (not (str/blank? (str contest)))
+                    (not (str/blank? (str list))))
+           (str "#" contest "_" list)))))
+
 (defn page-data [races ->date now-ms]
   {:rows (mapv (fn [race]
                  (let [code (:race/country race)]
@@ -63,6 +74,7 @@
                     :flag (country/flag code)
                     :city (:race/city race)
                     :source (source-label (:race/source race))
+                    :source-url (source-url (:race/source race))
                     :race-status (status-label (race-status race now-ms))
                     :activation-status (some-> (activation-status race) name)
                     :state (label (:race/activation-state race))}))
@@ -104,6 +116,15 @@
   (when-let [s (text v)]
     (parse-long s)))
 
+(defn source-form->dto
+  "Turns the source fields into the request body used to edit a race source."
+  [form]
+  {:source/type (keyword (or (text (:source/type form)) "event/raceresult"))
+   :source/event-id (->long (:source/event-id form))
+   :source/page (text (:source/page form))
+   :source/list (or (text (:source/list form)) "")
+   :source/contest (or (text (:source/contest form)) "")})
+
 (defn form->dto
   "Turns the onboarding form into the request body. Values are strings or nil,
   matching what the backend coerces."
@@ -115,11 +136,7 @@
              :race/tz (or inline-tz (text (:race/tz form)))
              :race/rules {:rules/format (keyword (or (text (:rules/format form)) "timed"))
                           :rules/duration-h (->long (:rules/duration-h form))}
-             :race/source {:source/type (keyword (or (text (:source/type form)) "event/raceresult"))
-                           :source/event-id (->long (:source/event-id form))
-                           :source/page (text (:source/page form))
-                           :source/list (or (text (:source/list form)) "")
-                           :source/contest (or (text (:source/contest form)) "")}}
+             :race/source (source-form->dto form)}
       (text (:race/finished-at form)) (assoc :race/finished-at (text (:race/finished-at form)))
       (text (:race/country form)) (assoc :race/country (text (:race/country form)))
       (text (:race/city form)) (assoc :race/city (text (:race/city form))))))
@@ -163,6 +180,72 @@
 (defn valid? [form]
   (empty? (form-errors form)))
 
+(def ^:private editable-states #{:onboarded :archived})
+
+(defn editable-state?
+  "True when a race's source may be edited without a reset first."
+  [race]
+  (contains? editable-states (->kw (:race/activation-state race))))
+
+(defn source-form
+  "The source fields of a race as strings, for the edit form."
+  [race]
+  (let [source (:race/source race)
+        type (:source/type source)]
+    {:source/type (cond
+                    (keyword? type) (subs (str type) 1)
+                    (some? type) (str type)
+                    :else "")
+     :source/event-id (some-> (:source/event-id source) str)
+     :source/page (or (:source/page source) "")
+     :source/list (or (:source/list source) "")
+     :source/contest (or (:source/contest source) "")}))
+
+#?(:clj
+   (defn- ->form-instant [v]
+     (cond
+       (nil? v) ""
+       (inst? v) (str (.toInstant ^java.util.Date v))
+       :else (str v)))
+   :cljs
+   (defn- ->form-instant [v]
+     (cond
+       (nil? v) ""
+       (string? v) v
+       (inst? v) (.toISOString v)
+       :else (str v))))
+
+(defn race-form
+  "The full admin form prefilled from a race. Only the source fields are
+  editable; the rest give context."
+  [race]
+  (let [rules (:race/rules race)]
+    (merge (source-form race)
+           {:race/slug (or (:race/slug race) "")
+            :race/name (or (:race/name race) "")
+            :race/started-at (->form-instant (:race/started-at race))
+            :race/tz (or (:race/tz race) "")
+            :rules/format (or (some-> (:rules/format rules) name) "timed")
+            :rules/duration-h (some-> (:rules/duration-h rules) str)
+            :race/country (or (:race/country race) "")
+            :race/city (or (:race/city race) "")})))
+
+(defn source-form-errors
+  "Client-side checks for the source edit form."
+  [form]
+  (let [required [[:source/event-id "Source event id is required"]
+                  [:source/page "Source page is required"]]
+        missing (for [[field message] required
+                      :when (str/blank? (str (get form field)))]
+                  [field message])]
+    (cond-> (into {} missing)
+      (and (not (str/blank? (str (:source/event-id form))))
+           (nil? (->long (:source/event-id form))))
+      (assoc :source/event-id "Source event id must be a number"))))
+
+(defn valid-source? [form]
+  (empty? (source-form-errors form)))
+
 (def ^:private publish-url-re
   #"(?:https?://)?([^/]+)/(\d+)/([^/?#]+)")
 
@@ -192,6 +275,22 @@
   (when-let [[_ n] (re-find #"^\s*(\d+)\s*(?:u?hrs?|hours?|uur)"
                             (str/lower-case (str label)))]
     (parse-long n)))
+
+(defn- hours-label [h]
+  (when (pos-int? h)
+    (str h " " (if (= 1 h) "hour" "hours"))))
+
+(defn- race-name
+  "Builds the display name used in the race overview, e.g.
+  \"24hrs Sittard 2025: 24 hours\"."
+  [event-name year duration-h]
+  (when event-name
+    (let [with-year (cond
+                      (nil? year) event-name
+                      (str/ends-with? event-name year) event-name
+                      :else (str event-name " " year))
+          hours (hours-label duration-h)]
+      (if hours (str with-year ": " hours) with-year))))
 
 (defn- pad2 [n]
   (let [s (str n)]
@@ -240,8 +339,8 @@
   (let [list (select-list config parsed)
         contest (or (:contest parsed) (get list "Contest"))
         label (get-in config ["contests" contest])
-        name (or (some-> (get config "eventname") str str/trim not-empty)
-                 (some-> (get ld "name") str str/trim not-empty))
+        event-name (or (some-> (get config "eventname") str str/trim not-empty)
+                       (some-> (get ld "name") str str/trim not-empty))
         start-date (some->> (get ld "startDate") (re-find #"^\d{4}-\d{2}-\d{2}"))
         year (some-> start-date (subs 0 4))
         info (get-in config ["TabConfig" "InfoText"])
@@ -250,8 +349,9 @@
         country-code (some-> (get-in ld ["location" "address" "addressCountry"])
                              country/alpha3)
         city (get-in ld ["location" "address" "addressLocality"])
-        duration (or (duration-hours label) (duration-hours name))
-        base-slug (some-> name slugify not-empty)
+        duration (or (duration-hours label) (duration-hours event-name))
+        name (race-name event-name year duration)
+        base-slug (some-> event-name slugify not-empty)
         slug (cond
                (nil? base-slug) nil
                (or (nil? year) (str/ends-with? base-slug year)) base-slug

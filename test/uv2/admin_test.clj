@@ -165,6 +165,21 @@
   (handler {:request-method :post
             :uri (str "/api/admin/races/" id "/" action)}))
 
+(defn- put-source [handler id source]
+  (handler {:request-method :put
+            :uri (str "/api/admin/races/" id "/source")
+            :headers {"content-type" "application/json"
+                      "accept" "application/json"}
+            :body (ByteArrayInputStream.
+                   (.getBytes (json/write-value-as-string source) "UTF-8"))}))
+
+(defn- new-source [event-id]
+  {:source/type "event/raceresult"
+   :source/event-id event-id
+   :source/page "results"
+   :source/list "NEWLIST"
+   :source/contest "2"})
+
 (defn- snapshot-source
   ([snapshot] (snapshot-source snapshot (atom 0)))
   ([snapshot calls]
@@ -226,6 +241,92 @@
       (is (= "fetched" (:outcome again)))
       (is (= 2 @calls))
       (is (some? (snapshot-store/get-snapshot snapshots 1 2))))))
+
+(deftest edit-onboarded-source
+  (let [{:keys [handler]} (activation-handler (fn [_] nil))]
+    (post-race handler (future-dto))
+    (let [resp (put-source handler 1 (new-source 888888))
+          body (body resp)]
+      (is (= 200 (:status resp)))
+      (is (= "edited" (:outcome body)))
+      (is (= "onboarded" (get-in body [:race :race/activation-state])))
+      (is (= 2 (get-in body [:race :race/epoch])))
+      (is (= 888888 (get-in body [:race :race/source :source/event-id])))
+      (is (= "NEWLIST" (get-in body [:race :race/source :source/list])))
+      (is (= "2" (get-in body [:race :race/source :source/contest]))))))
+
+(deftest activate-after-edit-uses-new-source
+  (let [seen (atom nil)
+        make-source (fn [config]
+                      (reset! seen config)
+                      (reify source/Source
+                        (fetch [_ _] "raw")
+                        (parse [_ _] {:runners [] :passings []
+                                      :event-over false})))
+        {:keys [handler]} (activation-handler make-source)]
+    (post-race handler (future-dto))
+    (put-source handler 1 (new-source 888888))
+    (let [body (body (post-action handler 1 "activate"))]
+      (is (= 888888 (:event-id @seen)))
+      (is (= "results" (:page @seen)))
+      (is (= "NEWLIST" (:list @seen)))
+      (is (= "2" (:contest @seen)))
+      (is (= "fetched" (:outcome body))))))
+
+(deftest edit-archived-source-reonboards
+  (let [{:keys [handler snapshots]}
+        (activation-handler
+         (snapshot-source {:runners [] :passings [] :event-over true}))]
+    (post-race handler (future-dto))
+    (post-action handler 1 "activate")
+    (is (some? (snapshot-store/get-snapshot snapshots 1 1)))
+    (let [body (body (put-source handler 1 (new-source 888888)))]
+      (is (= "edited" (:outcome body)))
+      (is (= "onboarded" (get-in body [:race :race/activation-state])))
+      (is (= 2 (get-in body [:race :race/epoch])))
+      (is (nil? (snapshot-store/get-snapshot snapshots 1 2))))
+    (let [body (body (post-action handler 1 "activate"))]
+      (is (= "archived" (:outcome body)))
+      (is (= 2 (get-in body [:race :race/epoch]))))))
+
+(deftest edit-live-source-is-rejected
+  (let [{:keys [handler]}
+        (activation-handler
+         (snapshot-source {:runners [] :passings [] :event-over false}))]
+    (post-race handler (future-dto))
+    (post-action handler 1 "activate")
+    (let [resp (put-source handler 1 (new-source 888888))
+          body (body resp)]
+      (is (= 409 (:status resp)))
+      (is (= "reset the race before editing its source" (:error body))))
+    (let [race (body (handler {:request-method :get :uri "/api/admin/races"}))]
+      (is (= 999999 (get-in (first race) [:race/source :source/event-id])))
+      (is (= "paused" (:race/activation-state (first race)))))))
+
+(deftest edit-source-validates-and-checks-existence
+  (let [{:keys [handler]} (activation-handler (fn [_] nil))]
+    (post-race handler (future-dto))
+    (is (= 400 (:status (put-source handler 1 (assoc (new-source 1)
+                                                     :source/event-id "abc")))))
+    (is (= 400 (:status (put-source handler 1 (assoc (new-source 1)
+                                                     :source/type "event/nope")))))
+    (is (= 404 (:status (put-source handler 999 (new-source 1)))))))
+
+(deftest edit-source-rejects-duplicate-source
+  (let [{:keys [handler]} (activation-handler (fn [_] nil))]
+    (post-race handler (future-dto))
+    (post-race handler (dto {:race/slug "second-2027"
+                             :race/source {:source/type "event/raceresult"
+                                           :source/event-id 123456
+                                           :source/page "results"
+                                           :source/list "OTHER"
+                                           :source/contest "3"}}))
+    (let [resp (put-source handler 1 {:source/type "event/raceresult"
+                                      :source/event-id 123456
+                                      :source/page "results"
+                                      :source/list "OTHER"
+                                      :source/contest "3"})]
+      (is (= 409 (:status resp))))))
 
 (deftest stop-pauses-active-race
   (let [{:keys [handler]}

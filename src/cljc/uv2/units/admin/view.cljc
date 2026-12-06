@@ -18,10 +18,11 @@
    :font-size "0.8rem"
    :cursor "pointer"})
 
-(defn- action-button [label on-click]
-  [:button {:type "button"
-            :on-click on-click
-            :style action-button-style}
+(defn- action-button [label on-click {:keys [disabled title]}]
+  [:button (cond-> {:type "button"
+                    :on-click on-click
+                    :style action-button-style}
+             disabled (assoc :disabled true :title title))
    label])
 
 (def ^:private input-style
@@ -30,7 +31,8 @@
    :border-radius "4px"
    :font-size "0.95rem"})
 
-(defn- field [{:keys [field label type value error on-change placeholder step]}]
+(defn- field [{:keys [field label type value error on-change placeholder step
+                      disabled]}]
   [:div {:style {:display "flex" :flex-direction "column" :gap "0.25rem"}}
    [:label {:for (name field) :style {:font-size "0.85rem" :color "#444"}} label]
    [:input (cond-> {:id (name field)
@@ -38,20 +40,25 @@
                     :type (or type "text")
                     :value (or value "")
                     :placeholder placeholder
-                    :style (cond-> input-style error (assoc :border-color "crimson"))
+                    :style (cond-> input-style
+                             error (assoc :border-color "crimson")
+                             disabled (assoc :background "#f5f5f5" :color "#777"))
                     :on-change (when on-change #(on-change field %))}
              error (assoc :aria-invalid "true")
-             step (assoc :step step))]
+             step (assoc :step step)
+             disabled (assoc :disabled true :read-only true))]
    (when error
      [:span {:style {:color "crimson" :font-size "0.8rem"}} error])])
 
-(defn- select-field [{:keys [field label value options on-change]}]
+(defn- select-field [{:keys [field label value options on-change disabled]}]
   [:div {:style {:display "flex" :flex-direction "column" :gap "0.25rem"}}
    [:label {:for (name field) :style {:font-size "0.85rem" :color "#444"}} label]
    [:select {:id (name field)
              :name (name field)
              :value (or value "")
-             :style input-style
+             :style (cond-> input-style
+                      disabled (assoc :background "#f5f5f5" :color "#777"))
+             :disabled disabled
              :on-change (when on-change #(on-change field %))}
     (for [[option option-label] options]
       ^{:key option}
@@ -90,43 +97,50 @@
        (if loading? "Importing..." "Import")]]
      (submit-message import)]))
 
-(defn- onboarding-form [{:keys [form form-errors submit on-change on-submit]
+(defn- onboarding-form [{:keys [form form-errors submit on-change on-submit
+                                on-edit-cancel edit]
                          :as data}]
   (let [form (or form {})
         errors (or form-errors {})
-        submitting? (= :submitting (:status submit))]
+        submitting? (= :submitting (:status submit))
+        editing? (some? edit)]
     [:section {:style {:margin-top "2rem"}}
-     [:h2 {:style {:margin "0 0 0.25rem"}} "Onboard a race"]
+     [:h2 {:style {:margin "0 0 0.25rem"}}
+      (if editing?
+        (str "Edit source" (when (:race-name edit) (str " · " (:race-name edit))))
+        "Onboard a race")]
      [:p {:style {:color "#555" :margin "0 0 1rem" :font-size "0.9rem"}}
-      "Creates the race entry only. Activation is a separate step."]
-     (import-form data)
+      (if editing?
+        "Only the source can be changed here. Saving resets the race to onboarded and bumps its epoch; activate again to fetch the new source."
+        "Creates the race entry only. Activation is a separate step.")]
+     (when-not editing? (import-form data))
      [:form {:on-submit on-submit
-             :aria-label "Onboard a race"
+             :aria-label (if editing? "Edit source" "Onboard a race")
              :style {:display "grid"
                      :grid-template-columns "repeat(2, minmax(0, 1fr))"
                      :gap "0.75rem 1rem"}}
       (field {:field :race/slug :label "Slug" :value (:race/slug form)
-              :placeholder "sittard-2027"
+              :placeholder "sittard-2027" :disabled editing?
               :error (:race/slug errors) :on-change on-change})
       (field {:field :race/name :label "Name" :value (:race/name form)
-              :placeholder "24hrs Sittard 2027"
+              :placeholder "24hrs Sittard 2027" :disabled editing?
               :error (:race/name errors) :on-change on-change})
       (field {:field :race/started-at
               :label "Start (local time)"
-              :placeholder "2026-05-09T12:00"
+              :placeholder "2026-05-09T12:00" :disabled editing?
               :value (:race/started-at form)
               :error (:race/started-at errors) :on-change on-change})
       (field {:field :race/tz :label "Timezone" :value (:race/tz form)
-              :error (:race/tz errors) :on-change on-change})
+              :disabled editing? :error (:race/tz errors) :on-change on-change})
       (field {:field :rules/duration-h :label "Duration (hours)"
-              :type "number" :step 1
+              :type "number" :step 1 :disabled editing?
               :value (:rules/duration-h form)
               :error (:rules/duration-h errors) :on-change on-change})
       (field {:field :race/country :label "Country code (optional)"
-              :value (:race/country form) :placeholder "NED"
+              :value (:race/country form) :placeholder "NED" :disabled editing?
               :error (:race/country errors) :on-change on-change})
       (field {:field :race/city :label "City (optional)"
-              :value (:race/city form) :placeholder "Sittard"
+              :value (:race/city form) :placeholder "Sittard" :disabled editing?
               :error (:race/city errors) :on-change on-change})
       (select-field {:field :source/type :label "Source"
                      :value (:source/type form)
@@ -161,10 +175,14 @@
                          :color "white"
                          :font-size "0.95rem"
                          :cursor (if submitting? "default" "pointer")}}
-        (if submitting? "Onboarding..." "Onboard race")]
+        (if editing?
+          (if submitting? "Updating..." "Update")
+          (if submitting? "Onboarding..." "Onboard race"))]
+       (when editing?
+         (action-button "Cancel" (when on-edit-cancel #(on-edit-cancel)) {}))
        (submit-message submit)]]]))
 
-(defn- races-table [rows {:keys [on-activate on-stop on-reset]}]
+(defn- races-table [rows {:keys [on-activate on-stop on-reset on-edit]}]
   [:table {:style {:width "100%"
                    :border-collapse "collapse"
                    :margin-top "1.5rem"
@@ -175,23 +193,36 @@
        ^{:key column}
        [:th {:style (assoc cell :border-bottom "2px solid #ccc")} column])]]
    [:tbody
-    (for [{:keys [id name date flag city source race-status activation-status
-                  state]} rows]
+    (for [{:keys [id name date flag city source source-url race-status
+                  activation-status state]} rows]
       ^{:key id}
       [:tr
        [:td {:style cell} name]
        [:td {:style cell} date]
        [:td {:style cell} (str flag " " city)]
-       [:td {:style cell} source]
+       [:td {:style (assoc cell :word-break "break-all")}
+        (if source-url
+          [:a {:href source-url
+               :target "_blank"
+               :rel "noopener noreferrer"
+               :title source
+               :style {:color "#1a0dab"}}
+           source-url]
+          source)]
        [:td {:style cell} race-status]
        [:td {:style cell} activation-status]
        [:td {:style cell} state]
-       [:td {:style cell}
-        (action-button "Activate" (when on-activate #(on-activate id)))
-        (action-button "Stop" (when on-stop #(on-stop id)))
-        (action-button "Reset" (when on-reset #(on-reset id)))]])]])
+       (let [editable? (#{"onboarded" "archived"} state)]
+         [:td {:style cell}
+          (action-button "Edit" (when on-edit #(on-edit id))
+                         {:disabled (not editable?)
+                          :title (when-not editable?
+                                   "Reset this race before editing its source.")})
+          (action-button "Activate" (when on-activate #(on-activate id)) {})
+          (action-button "Stop" (when on-stop #(on-stop id)) {})
+          (action-button "Reset" (when on-reset #(on-reset id)) {})])])]])
 
-(defn admin-view [{:keys [rows loading? error action] :as data}]
+(defn admin-view [{:keys [rows loading? error action edit] :as data}]
   [:<>
    [:h1 "Admin · Races"]
    (onboarding-form data)

@@ -81,5 +81,68 @@
     (is (= ["Race" "DATE" "🇳🇱 Sittard" "raceresult · 1 · results" "started"
             "deactivated" "onboarded"]
            (mapv last (take 7 cells))))
-    (is (= ["Activate" "Stop" "Reset"]
+    (is (= ["Edit" "Activate" "Stop" "Reset"]
            (mapv last (by-tags (last cells) :button))))))
+
+(deftest source-is-a-link-test
+  (let [row {:id "r1"
+             :name "Race"
+             :date "DATE"
+             :flag "🇳🇱"
+             :city "Sittard"
+             :source "raceresult · 1 · results"
+             :source-url "https://my.raceresult.com/1/results"
+             :race-status "started"
+             :activation-status "deactivated"
+             :state "onboarded"}
+        hiccup (view/admin-view {:rows [row] :loading? false :error nil})
+        table (last (last hiccup))
+        tr (first (second (nth table 3)))
+        source-cell (nth (rest tr) 3)
+        link (first (filter #(and (vector? %) (= :a (first %)))
+                            (tree-seq vector? seq source-cell)))]
+    (is (= "https://my.raceresult.com/1/results" (last link)))
+    (is (= "https://my.raceresult.com/1/results" (get-in link [1 :href])))
+    (is (= "_blank" (get-in link [1 :target])))))
+
+(deftest edit-is-disabled-for-live-data-test
+  (let [row {:id "r1"
+             :name "Race"
+             :date "DATE"
+             :flag "🇳🇱"
+             :city "Sittard"
+             :source "raceresult · 1 · results"
+             :race-status "started"
+             :activation-status "deactivated"
+             :state "paused"}
+        hiccup (view/admin-view {:rows [row] :loading? false :error nil})
+        table (last (last hiccup))
+        tr (first (second (nth table 3)))
+        edit-button (first (filter #(= "Edit" (last %))
+                                   (by-tags (last (rest tr)) :button)))]
+    (is (true? (get-in edit-button [1 :disabled])))
+    (is (some? (get-in edit-button [1 :title])))))
+
+(deftest edit-form-test
+  (let [hiccup (view/admin-view
+                {:rows [{:id "r1" :name "Race" :state "onboarded"}]
+                 :loading? false :error nil
+                 :form {:race/slug "race"
+                        :source/type "event/raceresult"
+                        :source/event-id "123"
+                        :source/page "results"
+                        :source/list ""
+                        :source/contest ""}
+                 :form-errors {}
+                 :submit {:status :submitting}
+                 :edit {:id 1
+                        :race-name "Race"
+                        :form {}
+                        :errors {}
+                        :submit {:status :submitting}}})
+        form (form-by-label hiccup "Edit source")
+        buttons (by-tags form :button)]
+    (is (= :form (first form)))
+    (is (some #(= "Updating..." (last %)) buttons))
+    (is (some #(= "Cancel" (last %)) buttons))
+    (is (true? (get-in (first (by-tags form :input)) [1 :disabled])))))

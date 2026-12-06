@@ -24,6 +24,7 @@
                     :flag "🇳🇱"
                     :city "Sittard"
                     :source "raceresult · 999999 · results"
+                    :source-url "https://my.raceresult.com/999999/results"
                     :race-status "started"
                     :activation-status "deactivated"
                     :state "onboarded"}]}
@@ -55,6 +56,25 @@
   (let [race {:race/started-at "2027-05-08T10:00:00Z"}]
     (is (= :started
            (model/race-status race (inst-ms #inst "2028-01-01T00:00:00Z"))))))
+
+(deftest source-url-test
+  (is (= "https://my.raceresult.com/999999/results#1_5E0213"
+         (:source-url
+          (first (:rows (model/page-data
+                         [{:race/id 1
+                           :race/source {:source/type :event/raceresult
+                                         :source/event-id 999999
+                                         :source/page "results"
+                                         :source/list "5E0213"
+                                         :source/contest "1"}}]
+                         identity 0))))))
+  (is (nil? (:source-url
+             (first (:rows (model/page-data
+                            [{:race/id 1
+                              :race/source {:source/type :event/other
+                                            :source/event-id 1
+                                            :source/page "results"}}]
+                            identity 0)))))))
 
 (deftest empty-races-test
   (is (= {:rows []} (model/page-data [] identity 0))))
@@ -129,6 +149,74 @@
 (deftest initial-form-is-invalid
   (is (not (model/valid? (model/initial-form)))))
 
+(deftest editable-state-test
+  (is (model/editable-state? {:race/activation-state :onboarded}))
+  (is (model/editable-state? {:race/activation-state "archived"}))
+  (doseq [state [:fetching :polling :paused :error]]
+    (is (not (model/editable-state? {:race/activation-state state})) (str state))))
+
+(def ^:private race-with-source
+  {:race/activation-state :archived
+   :race/source {:source/type :event/raceresult
+                 :source/event-id 888888
+                 :source/page "results"
+                 :source/list "5E0213"
+                 :source/contest "2"}})
+
+(deftest source-form-test
+  (is (= {:source/type "event/raceresult"
+          :source/event-id "888888"
+          :source/page "results"
+          :source/list "5E0213"
+          :source/contest "2"}
+         (model/source-form race-with-source))))
+
+(deftest race-form-test
+  (is (= {:source/type "event/raceresult"
+          :source/event-id "888888"
+          :source/page "results"
+          :source/list "5E0213"
+          :source/contest "2"
+          :race/slug "test-2027"
+          :race/name "Test 24h"
+          :race/started-at "2027-05-08T10:00:00Z"
+          :race/tz "Europe/Amsterdam"
+          :rules/format "timed"
+          :rules/duration-h "24"
+          :race/country "NED"
+          :race/city "Sittard"}
+         (model/race-form
+          (assoc race-with-source
+                 :race/slug "test-2027"
+                 :race/name "Test 24h"
+                 :race/started-at #inst "2027-05-08T10:00:00.000-00:00"
+                 :race/tz "Europe/Amsterdam"
+                 :race/rules {:rules/format :timed :rules/duration-h 24}
+                 :race/country "NED"
+                 :race/city "Sittard")))))
+
+(deftest source-form->dto-test
+  (is (= {:source/type :event/raceresult
+          :source/event-id 123456
+          :source/page "results"
+          :source/list "ABC"
+          :source/contest ""}
+         (model/source-form->dto {:source/type "event/raceresult"
+                                  :source/event-id "123456"
+                                  :source/page "results"
+                                  :source/list " ABC "
+                                  :source/contest ""}))))
+
+(deftest source-form-errors-test
+  (is (= {} (model/source-form-errors
+             {:source/event-id "123" :source/page "results"})))
+  (is (model/valid-source? {:source/event-id "123" :source/page "results"}))
+  (is (= #{:source/event-id :source/page}
+         (set (keys (model/source-form-errors {})))))
+  (is (= "Source event id must be a number"
+         (:source/event-id (model/source-form-errors
+                            {:source/event-id "abc" :source/page "results"})))))
+
 (deftest parse-publish-url-test
   (is (= {:host "my.raceresult.com"
           :event-id 336870
@@ -169,7 +257,7 @@
             :source/contest "1"
             :rules/format "timed"
             :rules/duration-h "24"
-            :race/name "24hrs Sittard"
+            :race/name "24hrs Sittard 2025: 24 hours"
             :race/slug "24hrs-sittard-2025"
             :race/started-at "2025-05-03T00:00"
             :race/country "NED"
@@ -177,7 +265,7 @@
             :race/tz "Europe/Amsterdam"}
            (:form derived)))
     (is (= [:race/slug :race/started-at :race/tz] (:review derived)))
-    (is (= "Imported 24hrs Sittard. Confirm slug, start time, timezone."
+    (is (= "Imported 24hrs Sittard 2025: 24 hours. Confirm slug, start time, timezone."
            (:message derived)))))
 
 (deftest derive-form-uses-explicit-start

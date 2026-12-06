@@ -79,9 +79,9 @@ is idempotent and keeps one poller per race. Stop pauses the poller and keeps
 the data; reactivation resumes it. Reset stops the poller before bumping the
 epoch and re-onboarding.
 
-## R8. Edit a race's source (⬜ TODO)
+## R8. Edit a race's source (✅ DONE)
 
 An admin can change an onboarded or archived race's source (type, event id,
 page, list, contest) and activate it again. A race with live data must be reset
 first. Editing is the repair path for a wrong source; there is no in-place edit
-of live data.
+of live data. Editing returns the race to `onboarded` and bumps its epoch.

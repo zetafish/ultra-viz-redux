@@ -13,7 +13,8 @@
   (set-activation-state! [store id state])
   (mark-fetched! [store id])
   (mark-error! [store id message])
-  (reset-race! [store id]))
+  (reset-race! [store id])
+  (update-source! [store id source]))
 
 (def ^:private mapper json/keyword-keys-object-mapper)
 (def ^:private opts {:builder-fn rs/as-unqualified-lower-maps})
@@ -101,8 +102,8 @@
           (throw e)))))
   (list-races [_]
     (->> (jdbc/execute! datasource
-                         ["SELECT * FROM race ORDER BY started_at DESC, id ASC"]
-                         opts)
+                        ["SELECT * FROM race ORDER BY started_at DESC, id ASC"]
+                        opts)
          (mapv row->race)))
   (get-race [_ id]
     (some-> (jdbc/execute-one! datasource ["SELECT * FROM race WHERE id = ?" id] opts)
@@ -147,7 +148,31 @@
            RETURNING *"
           id]
          opts)
-        row->race)))
+        row->race))
+  (update-source! [_ id source]
+    (try
+      (-> (jdbc/execute-one!
+           datasource
+           ["UPDATE race
+               SET source_type = ?, source_event_id = ?, source_page = ?,
+                   source_list = ?, source_contest = ?,
+                   activation_state = 'onboarded', epoch = epoch + 1,
+                   fetched_at = NULL, last_error = NULL, updated_at = now()
+             WHERE id = ?
+             RETURNING *"
+            (source-type-str (:source/type source))
+            (:source/event-id source)
+            (:source/page source)
+            (or (:source/list source) "")
+            (or (:source/contest source) "")
+            id]
+           opts)
+          row->race)
+      (catch SQLException e
+        (if (= "23505" (.getSQLState e))
+          (throw (ex-info "race already exists"
+                          {:type :conflict :reason :duplicate-source} e))
+          (throw e))))))
 
 (defn- update-race [state id f]
   (locking state
@@ -202,7 +227,27 @@
                              :race/epoch (inc (:race/epoch %))
                              :race/fetched-at nil
                              :race/last-error nil
-                             :race/updated-at (Date.))))))
+                             :race/updated-at (Date.)))))
+  (update-source! [_ id source]
+    (locking state
+      (let [races (:races @state)
+            source (-> source
+                       (update :source/list #(or % ""))
+                       (update :source/contest #(or % "")))]
+        (when (some (fn [race]
+                      (and (not= id (:race/id race))
+                           (= source (:race/source race))))
+                    (vals races))
+          (throw (ex-info "race already exists"
+                          {:type :conflict :reason :duplicate-source})))
+        (update-race state id
+                     #(-> %
+                          (assoc :race/source source
+                                 :race/activation-state :onboarded
+                                 :race/epoch (inc (:race/epoch %))
+                                 :race/fetched-at nil
+                                 :race/last-error nil
+                                 :race/updated-at (Date.))))))))
 
 (defn pg [datasource]
   (->PgRaceStore datasource))
