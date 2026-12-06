@@ -470,10 +470,9 @@
         :style {:color "#1a0dab" :text-decoration "none"}} "Admin"]])
 
 (defn- root []
-  (let [route @(rf/subscribe [::route])
-        admin? (= :uv2.routes/admin-races (:name route))]
+  (let [route @(rf/subscribe [::route])]
     [:main {:style {:padding "2rem"
-                    :max-width (if admin? "80rem" "48rem")
+                    :max-width "80rem"
                     :margin "0 auto"}}
      [nav]
      (case (:name route)
