@@ -12,6 +12,7 @@ services:
         condition: service_healthy
     volumes:
       - ./migrations:/app/migrations:ro
+      - ./config.edn:/app/config.edn:ro
     restart: "no"
 
   app:
@@ -26,6 +27,8 @@ services:
     ports:
       - "${APP_PORT:-3999}:3999"
       - "127.0.0.1:${NREPL_PORT:-7889}:7889"
+    volumes:
+      - ./config.edn:/app/config.edn:ro
     depends_on:
       db:
         condition: service_healthy
