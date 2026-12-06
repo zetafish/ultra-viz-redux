@@ -46,7 +46,7 @@ An admin page lets an admin add a race to the database. Onboarding creates the
 race entry only and fetches no race data. The page lists races with their
 onboarding state.
 
-## R6. Activate onboarded races (🚧 WIP)
+## R6. Activate onboarded races (✅ DONE)
 
 Activation is a separate action from onboarding and runs one synchronous full
 fetch:
@@ -68,8 +68,8 @@ Activation is idempotent. The page lists each race with two status columns:
   reports paused and error separately.
 
 The page reports the outcome of each action. Activation can be stopped, and a
-mis-activated race can be reset to `onboarded` before editing its source and
-activating again. Starting and stopping a live poller is R7.
+mis-activated race can be reset to `onboarded` and activated again. Starting
+and stopping a live poller is R7.
 
 ## R7. Poll live races (⬜ TODO)
 
@@ -78,3 +78,10 @@ current by polling the source until the race finishes, then archive it. Polling
 is idempotent and keeps one poller per race. Stop pauses the poller and keeps
 the data; reactivation resumes it. Reset stops the poller before bumping the
 epoch and re-onboarding.
+
+## R8. Edit a race's source (⬜ TODO)
+
+An admin can change an onboarded or archived race's source (type, event id,
+page, list, contest) and activate it again. A race with live data must be reset
+first. Editing is the repair path for a wrong source; there is no in-place edit
+of live data.
