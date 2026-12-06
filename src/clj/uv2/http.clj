@@ -6,6 +6,8 @@
             [ring.middleware.resource :refer [wrap-resource]]
             [ring.util.response :as response]
             [uv2.app.catalog :as catalog]
+            [uv2.app.standings :as standings]
+            [uv2.model.event :as event]
             [uv2.schema :as schema]))
 
 (defn health [_]
@@ -13,6 +15,11 @@
 
 (defn events [_]
   (response/response (catalog/list-events)))
+
+(defn race-standings [{{:keys [event-id]} :path-params}]
+  (if (event/find-event (catalog/list-events) event-id)
+    (response/response (standings/fake-standings))
+    (response/not-found {:error "event not found"})))
 
 (def ^:private cors-headers
   {"Access-Control-Allow-Origin" "*"
@@ -30,7 +37,8 @@
   (-> (ring/ring-handler
        (ring/router
         [["/api/health" {:get health}]
-         ["/api/events" {:get events}]]))
+         ["/api/events" {:get events}]
+         ["/api/races/:event-id/standings" {:get race-standings}]]))
       (muuntaja/wrap-format)
       (wrap-resource "public")
       (wrap-content-type)

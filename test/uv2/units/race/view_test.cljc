@@ -9,8 +9,31 @@
    :place "Sittard, Netherlands"
    :results-url "https://example.test/results"})
 
+(def ^:private standings
+  {:loading? false
+   :error nil
+   :rows [{:position 1
+           :name "Anna de Vries"
+           :laps 24
+           :km 160.9
+           :time "23:59:12"
+           :avg-pace "4:29/km"
+           :last-lap "12:38"}
+          {:position 2
+           :name "Marco Janssen"
+           :laps 24
+           :km 160.9
+           :time "24:00:20"
+           :avg-pace "4:30/km"
+           :last-lap "12:42"}]})
+
+(defn- render [opts]
+  (view/race-view (merge {:home-href "#/" :event data :loading? false
+                          :standings standings}
+                         opts)))
+
 (deftest header-test
-  (let [hiccup (view/race-view "#/" data false)
+  (let [hiccup (render {})
         back (nth hiccup 1)
         header (nth hiccup 2)
         div (nth header 2)
@@ -25,10 +48,32 @@
     (is (= "Official results ↗" (last link)))))
 
 (deftest no-results-link-test
-  (let [div (get-in (view/race-view "#/" (assoc data :results-url nil) false)
-                    [2 2])]
+  (let [div (get-in (render {:event (assoc data :results-url nil)}) [2 2])]
     (is (nil? (last div)))))
 
+(deftest standings-table-test
+  (let [hiccup (render {})
+        table (last hiccup)
+        thead (nth table 2)
+        tbody (nth table 3)
+        headers (mapv last (nth (nth thead 1) 1))
+        row (first (nth tbody 1))]
+    (is (= :table (first table)))
+    (is (= ["Pos" "Name" "Laps" "km" "Time" "Avg pace" "Last lap"] headers))
+    (is (= [1 "Anna de Vries" 24 160.9 "23:59:12" "4:29/km" "12:38"]
+           (mapv last (rest row))))
+    (is (= 2 (count (nth tbody 1))))))
+
+(deftest standings-states-test
+  (is (= [:p "Loading standings..."]
+         (last (render {:standings {:loading? true}}))))
+  (is (= [:p {:style {:color "crimson"}} "Failed to load standings: boom"]
+         (last (render {:standings {:error "boom"}}))))
+  (is (= [:p "No standings."]
+         (last (render {:standings {:rows []}})))))
+
 (deftest states-test
-  (is (= [:h1 "Event not found"] (last (view/race-view "#/" nil false))))
-  (is (= [:p "Loading event..."] (last (view/race-view "#/" nil true)))))
+  (is (= [:h1 "Event not found"]
+         (nth (render {:event nil :standings nil}) 2)))
+  (is (= [:p "Loading event..."]
+         (nth (render {:event nil :loading? true :standings nil}) 2))))

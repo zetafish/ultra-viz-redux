@@ -28,8 +28,24 @@
       (.catch (fn [err]
                 (rf/dispatch [::events-failed (str err)])))))
 
+(defn- load-standings! [slug]
+  (-> (js/fetch (str api-base "/api/races/" (js/encodeURIComponent slug) "/standings")
+                #js {:headers #js {"Accept" "application/json"}})
+      (.then (fn [resp]
+               (if (.-ok resp)
+                 (.json resp)
+                 (throw (js/Error. (str "HTTP " (.-status resp)))))))
+      (.then (fn [data]
+               (rf/dispatch [::standings-loaded
+                             slug
+                             (js->clj data :keywordize-keys true)])))
+      (.catch (fn [err]
+                (rf/dispatch [::standings-failed slug (str err)])))))
+
 (defn- on-navigate [match]
-  (rf/dispatch [::navigated match]))
+  (rf/dispatch [::navigated match])
+  (when (= :uv2.routes/race (get-in match [:data :name]))
+    (rf/dispatch [::load-standings (get-in match [:path-params :event-id])])))
 
 (rf/reg-event-db ::initialize
   (fn [_ _] {:ready? true :loading? true}))
@@ -46,6 +62,23 @@
     (load-events!)
     {}))
 
+(rf/reg-fx ::fetch-standings load-standings!)
+
+(rf/reg-event-fx ::load-standings
+  (fn [{:keys [db]} [_ slug]]
+    (if (get-in db [:standings slug])
+      {}
+      {:db (assoc-in db [:standings slug] {:loading? true})
+       ::fetch-standings slug})))
+
+(rf/reg-event-db ::standings-loaded
+  (fn [db [_ slug data]]
+    (assoc-in db [:standings slug] {:loading? false :data data :error nil})))
+
+(rf/reg-event-db ::standings-failed
+  (fn [db [_ slug error]]
+    (assoc-in db [:standings slug] {:loading? false :error error})))
+
 (rf/reg-event-db ::events-loaded
   (fn [db [_ events]]
     (assoc db :events events :loading? false :error nil)))
@@ -59,6 +92,8 @@
 (rf/reg-sub ::loading? (fn [db _] (:loading? db)))
 (rf/reg-sub ::error (fn [db _] (:error db)))
 (rf/reg-sub ::route (fn [db _] (:route db)))
+(rf/reg-sub ::standings
+  (fn [db [_ slug]] (get-in db [:standings slug])))
 
 (defn- root []
   (let [route @(rf/subscribe [::route])]

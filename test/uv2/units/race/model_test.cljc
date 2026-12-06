@@ -34,3 +34,47 @@
 (deftest not-found-test
   (is (nil? (model/page-data events "z" identity)))
   (is (nil? (model/page-data [] "a" identity))))
+
+(deftest pace-format-test
+  (let [row (fn [pace]
+              {:standing/position 1
+               :runner/name "X"
+               :standing/laps 1
+               :standing/km 1.0
+               :standing/time-seconds 3600
+               :standing/avg-pace-s-per-km pace
+               :standing/last-lap-seconds 300})]
+    (is (= "4:29/km" (:avg-pace (first (model/table-rows [(row 269)])))))
+    (is (= "1:01:40/km" (:avg-pace (first (model/table-rows [(row 3700)])))))))
+
+(deftest table-rows-test
+  (is (= [{:position 1
+           :name "Anna de Vries"
+           :laps 24
+           :km 160.9
+           :time "23:59:12"
+           :avg-pace "4:29/km"
+           :last-lap "12:38"}
+          {:position 2
+           :name "Marco Janssen"
+           :laps 23
+           :km 154.2
+           :time "24:00:20"
+           :avg-pace "4:40/km"
+           :last-lap "12:42"}]
+         (model/table-rows
+          [{:standing/position 1
+            :runner/name "Anna de Vries"
+            :standing/laps 24
+            :standing/km 160.9
+            :standing/time-seconds 86352
+            :standing/avg-pace-s-per-km 269
+            :standing/last-lap-seconds 758}
+           {:standing/position 2
+            :runner/name "Marco Janssen"
+            :standing/laps 23
+            :standing/km 154.2
+            :standing/time-seconds 86420
+            :standing/avg-pace-s-per-km 280
+            :standing/last-lap-seconds 762}])))
+  (is (= [] (model/table-rows nil))))

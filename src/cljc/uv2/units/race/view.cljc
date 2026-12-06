@@ -17,12 +17,61 @@
            :style {:color "#1a0dab" :text-decoration "underline"}}
        "Official results ↗"])]])
 
-(defn race-view [home-href data loading?]
+(def ^:private cell
+  {:padding "0.35rem 0.6rem"
+   :border-bottom "1px solid #e5e5e5"
+   :text-align "left"})
+
+(def ^:private num-cell
+  {:padding "0.35rem 0.6rem"
+   :border-bottom "1px solid #e5e5e5"
+   :text-align "right"
+   :font-variant-numeric "tabular-nums"})
+
+(def ^:private columns
+  ["Pos" "Name" "Laps" "km" "Time" "Avg pace" "Last lap"])
+
+(defn- standings-table [{:keys [loading? error rows]}]
+  (cond
+    error
+    [:p {:style {:color "crimson"}} (str "Failed to load standings: " error)]
+
+    loading?
+    [:p "Loading standings..."]
+
+    (empty? rows)
+    [:p "No standings."]
+
+    :else
+    [:table {:style {:width "100%"
+                     :border-collapse "collapse"
+                     :margin-top "1.5rem"
+                     :font-size "0.95rem"}}
+     [:thead
+      [:tr
+       (for [column columns]
+         ^{:key column}
+         [:th {:style (assoc cell :border-bottom "2px solid #ccc")} column])]]
+     [:tbody
+      (for [{:keys [position name laps km time avg-pace last-lap]} rows]
+        ^{:key position}
+        [:tr
+         [:td {:style num-cell} position]
+         [:td {:style cell} name]
+         [:td {:style num-cell} laps]
+         [:td {:style num-cell} km]
+         [:td {:style num-cell} time]
+         [:td {:style num-cell} avg-pace]
+         [:td {:style num-cell} last-lap]])]]))
+
+(defn race-view [{:keys [home-href event loading? standings]}]
   [:<> 
    [:a {:href home-href
         :style {:color "#1a0dab" :text-decoration "none"}}
     "← All events"]
    (cond
-     data (header data)
+     event (header event)
      loading? [:p "Loading event..."]
-     :else [:h1 "Event not found"])])
+     :else [:h1 "Event not found"])
+   (when event
+     (standings-table standings))])

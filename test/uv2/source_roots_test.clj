@@ -13,7 +13,7 @@
        (contains? #{"clj" "cljs" "cljc"}
                   (last (str/split (.getName f) #"\.")))))
 
-(defn- ns-name [root ^java.io.File f]
+(defn- namespace-of [root ^java.io.File f]
   (let [rel (subs (path-of f) (inc (count root)))]
     (-> rel
         (str/replace #"\.clj[sc]?$" "")
@@ -25,7 +25,7 @@
                    (mapcat (fn [root]
                              (for [f (file-seq (io/file root))
                                    :when (source-file? f)]
-                               [(ns-name root f) (path-of f)])))
+                               [(namespace-of root f) (path-of f)])))
                    (group-by first)
                    (keep (fn [[ns files]]
                            (when (< 1 (count files))

@@ -7,7 +7,14 @@
 
 (defn page [slug]
   (let [events @(rf/subscribe [:uv2.core/events])
-        loading? @(rf/subscribe [:uv2.core/loading?])]
-    (view/race-view (rfe/href :uv2.routes/home)
-                    (model/page-data events slug format/date)
-                    loading?)))
+        loading? @(rf/subscribe [:uv2.core/loading?])
+        standings @(rf/subscribe [:uv2.core/standings slug])]
+    (view/race-view
+     {:home-href (rfe/href :uv2.routes/home)
+      :event (model/page-data events slug format/date)
+      :loading? loading?
+      :standings (if standings
+                   {:loading? (:loading? standings)
+                    :error (:error standings)
+                    :rows (model/table-rows (:data standings))}
+                   {:loading? true})})))

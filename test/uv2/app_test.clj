@@ -25,6 +25,26 @@
     (is (= "event/sittard-2026" (first ids)))
     (is (= "event/sittard-2022" (last ids)))))
 
+(deftest standings-endpoint
+  (let [resp (http/handler {:request-method :get
+                            :uri "/api/races/sittard-2024/standings"})
+        body (body resp)]
+    (is (= 200 (:status resp)))
+    (is (= 8 (count body)))
+    (is (= 1 (:standing/position (first body))))
+    (is (every? (fn [r]
+                  (and (string? (:runner/name r))
+                       (int? (:standing/laps r))
+                       (number? (:standing/km r))
+                       (pos-int? (:standing/time-seconds r))
+                       (pos-int? (:standing/avg-pace-s-per-km r))
+                       (pos-int? (:standing/last-lap-seconds r))))
+                body))))
+
+(deftest standings-unknown-event
+  (is (= 404 (:status (http/handler {:request-method :get
+                                     :uri "/api/races/nope/standings"})))))
+
 (deftest config-reads
   (is (pos-int? (get-in (config/read-config) [:server :port]))))
 
