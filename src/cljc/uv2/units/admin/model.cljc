@@ -35,6 +35,18 @@
 (defn- status-label [status]
   (get status-labels status))
 
+(def ^:private activated-states #{:fetching :polling :archived})
+
+(defn- ->kw [v]
+  (when v (keyword (name v))))
+
+(defn activation-status
+  "Groups the finer activation state into :activated or :deactivated."
+  [race]
+  (if (activated-states (->kw (:race/activation-state race)))
+    :activated
+    :deactivated))
+
 (defn- source-label [{:source/keys [type event-id page list contest]}]
   (when-let [parts (seq (remove str/blank?
                                 (map str [(label type) event-id page list contest])))]
@@ -52,6 +64,7 @@
                     :city (:race/city race)
                     :source (source-label (:race/source race))
                     :race-status (status-label (race-status race now-ms))
+                    :activation-status (some-> (activation-status race) name)
                     :state (label (:race/activation-state race))}))
                races)})
 

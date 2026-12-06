@@ -6,7 +6,7 @@
    :text-align "left"})
 
 (def ^:private columns
-  ["Name" "Date" "Location" "Source" "Race status" "State"])
+  ["Name" "Date" "Location" "Source" "Race status" "Activation status" "State"])
 
 (def ^:private input-style
   {:padding "0.35rem 0.5rem"
@@ -159,7 +159,8 @@
        ^{:key column}
        [:th {:style (assoc cell :border-bottom "2px solid #ccc")} column])]]
    [:tbody
-    (for [{:keys [id name date flag city source race-status state]} rows]
+    (for [{:keys [id name date flag city source race-status activation-status
+                  state]} rows]
       ^{:key id}
       [:tr
        [:td {:style cell} name]
@@ -167,6 +168,7 @@
        [:td {:style cell} (str flag " " city)]
        [:td {:style cell} source]
        [:td {:style cell} race-status]
+       [:td {:style cell} activation-status]
        [:td {:style cell} state]])]])
 
 (defn admin-view [{:keys [rows loading? error] :as data}]

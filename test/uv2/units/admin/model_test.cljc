@@ -25,8 +25,21 @@
                     :city "Sittard"
                     :source "raceresult · 999999 · results"
                     :race-status "started"
+                    :activation-status "deactivated"
                     :state "onboarded"}]}
            data))))
+
+(deftest activation-status-test
+  (doseq [[state expected] [[:onboarded :deactivated]
+                            [:fetching :activated]
+                            [:polling :activated]
+                            [:paused :deactivated]
+                            [:archived :activated]
+                            [:error :deactivated]]]
+    (is (= expected (model/activation-status {:race/activation-state state}))
+        (str state)))
+  (is (= :activated (model/activation-status {:race/activation-state "polling"})))
+  (is (= :deactivated (model/activation-status {}))))
 
 (deftest race-status-test
   (let [race {:race/started-at "2027-05-08T10:00:00Z"

@@ -70,6 +70,7 @@
              :city "Sittard"
              :source "raceresult · 1 · results"
              :race-status "started"
+             :activation-status "deactivated"
              :state "onboarded"}
         hiccup (view/admin-view {:rows [row] :loading? false :error nil})
         table (last hiccup)
@@ -77,5 +78,5 @@
     (is (= :table (first table)))
     (is (= "r1" (:key (meta tr))))
     (is (= ["Race" "DATE" "🇳🇱 Sittard" "raceresult · 1 · results" "started"
-            "onboarded"]
+            "deactivated" "onboarded"]
            (mapv last (rest tr))))))
