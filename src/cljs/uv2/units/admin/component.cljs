@@ -30,6 +30,19 @@
 (defn- on-edit [id]
   (rf/dispatch [:uv2.core/admin-edit-start id]))
 
+(defn- on-delete [id]
+  (rf/dispatch [:uv2.core/admin-delete-start id]))
+
+(defn- on-delete-input [e]
+  (rf/dispatch [:uv2.core/admin-delete-input-changed (.. e -target -value)]))
+
+(defn- on-delete-confirm [e]
+  (.preventDefault e)
+  (rf/dispatch [:uv2.core/admin-delete-confirm]))
+
+(defn- on-delete-cancel []
+  (rf/dispatch [:uv2.core/admin-delete-cancelled]))
+
 (defn- on-edit-change [field e]
   (rf/dispatch [:uv2.core/admin-edit-changed field (.. e -target -value)]))
 
@@ -51,6 +64,7 @@
         import-url @(rf/subscribe [:uv2.core/admin-import-url])
         import @(rf/subscribe [:uv2.core/admin-import])
         edit @(rf/subscribe [:uv2.core/admin-edit])
+        delete @(rf/subscribe [:uv2.core/admin-delete])
         form (if edit (:form edit) base-form)
         form-errors (if edit (:errors edit) base-form-errors)
         submit (if edit (:submit edit) base-submit)
@@ -75,6 +89,11 @@
             :on-stop on-stop
             :on-reset on-reset
             :on-edit on-edit
+            :delete delete
+            :on-delete on-delete
+            :on-delete-change on-delete-input
+            :on-delete-confirm on-delete-confirm
+            :on-delete-cancel on-delete-cancel
             :on-edit-change on-edit-change
             :on-edit-submit on-edit-submit
             :on-edit-cancel on-edit-cancel))))

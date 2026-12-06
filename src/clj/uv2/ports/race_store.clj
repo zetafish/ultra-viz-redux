@@ -8,4 +8,5 @@
   (mark-fetched! [store id])
   (mark-error! [store id message])
   (reset-race! [store id])
-  (update-race! [store id race]))
+  (update-race! [store id race])
+  (delete-race! [store id]))

@@ -78,12 +78,12 @@
         cells (rest tr)]
     (is (= :table (first table)))
     (is (= "r1" (:key (meta tr))))
-    (is (= ["Race" "DATE" "Sittard" "raceresult · 1 · results" "started"
-            "deactivated" "onboarded"]
-           (mapv last (take 7 cells))))
-    (is (= "/flags/nl.svg" (get-in (nth cells 2) [2 1 :src])))
-    (is (= ["Edit" "Activate" "Stop" "Reset"]
-           (mapv last (by-tags (last cells) :button))))))
+    (is (= ["Race" "DATE" "Sittard" "started" "deactivated" "onboarded"]
+           (mapv last (take 6 (rest cells)))))
+    (is (= "/flags/nl.svg" (get-in (nth cells 3) [2 1 :src])))
+    (is (= ["Edit" "Activate" "Stop" "Reset" "Delete"]
+           (mapv last (by-tags (first (filter #(seq (by-tags % :button)) cells))
+                               :button))))))
 
 (deftest source-is-a-link-test
   (let [row {:id "r1"
@@ -99,12 +99,54 @@
         hiccup (view/admin-view {:rows [row] :loading? false :error nil})
         table (last (last hiccup))
         tr (first (second (nth table 3)))
-        source-cell (nth (rest tr) 3)
+        source-cell (first (rest tr))
         link (first (filter #(and (vector? %) (= :a (first %)))
                             (tree-seq vector? seq source-cell)))]
-    (is (= "https://my.raceresult.com/1/results" (last link)))
+    (is (= "\u2197" (last link)))
     (is (= "https://my.raceresult.com/1/results" (get-in link [1 :href])))
-    (is (= "_blank" (get-in link [1 :target])))))
+    (is (= "_blank" (get-in link [1 :target])))
+    (is (= "Open source: raceresult · 1 · results" (get-in link [1 :aria-label])))))
+
+(deftest delete-dialog-test
+  (let [hiccup (view/admin-view {:rows [{:id "r1" :name "Test 24h" :date "DATE" :flag nil :city "Sittard"
+                                         :source "s" :source-url nil
+                                         :race-status "started"
+                                         :activation-status "deactivated"
+                                         :state "onboarded"}] :loading? false :error nil
+                                 :delete {:name "Test 24h"
+                                          :slug "test-2027"
+                                          :input "test-202"}
+                                 :on-delete-change identity
+                                 :on-delete-confirm identity
+                                 :on-delete-cancel identity})
+        dialog (first (filter #(= "dialog" (get-in % [1 :role])) (by-tags hiccup :div)))
+        heading (by-tag dialog :h2)
+        input (by-tag dialog :input)
+        buttons (by-tags dialog :button)
+        submit (first (filter #(= "submit" (get-in % [1 :type])) buttons))]
+    (is (= "Delete Test 24h?" (last heading)))
+    (is (= "delete-slug" (get-in input [1 :id])))
+    (is (= "test-2027" (re-find #"test-2027" (last (by-tag dialog :label)))))
+    (is (true? (get-in submit [1 :disabled])))
+    (is (= "Cancel" (last (first buttons))))))
+
+(deftest delete-submits-when-slug-matches-test
+  (let [hiccup (view/admin-view {:rows [{:id "r1" :name "Test 24h" :date "DATE" :flag nil :city "Sittard"
+                                         :source "s" :source-url nil
+                                         :race-status "started"
+                                         :activation-status "deactivated"
+                                         :state "onboarded"}] :loading? false :error nil
+                                 :delete {:name "Test 24h"
+                                          :slug "test-2027"
+                                          :input "test-2027"}
+                                 :on-delete-change identity
+                                 :on-delete-confirm identity
+                                 :on-delete-cancel identity})
+        dialog (first (filter #(= "dialog" (get-in % [1 :role])) (by-tags hiccup :div)))
+        submit (first (filter #(= "submit" (get-in % [1 :type]))
+                              (by-tags dialog :button)))]
+    (is (not (true? (get-in submit [1 :disabled]))))
+    (is (= "Delete" (last submit)))))
 
 (deftest edit-is-disabled-for-live-data-test
   (let [row {:id "r1"
@@ -119,8 +161,9 @@
         hiccup (view/admin-view {:rows [row] :loading? false :error nil})
         table (last (last hiccup))
         tr (first (second (nth table 3)))
+        actions (first (filter #(seq (by-tags % :button)) (rest tr)))
         edit-button (first (filter #(= "Edit" (last %))
-                                   (by-tags (last (rest tr)) :button)))]
+                                   (by-tags actions :button)))]
     (is (true? (get-in edit-button [1 :disabled])))
     (is (some? (get-in edit-button [1 :title])))))
 

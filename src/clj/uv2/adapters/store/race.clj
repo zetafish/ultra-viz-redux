@@ -148,6 +148,12 @@
           id]
          opts)
         row->race))
+  (delete-race! [_ id]
+    (some-> (jdbc/execute-one!
+             datasource
+             ["DELETE FROM race WHERE id = ? RETURNING *" id]
+             opts)
+            row->race))
   (update-race! [_ id race]
     (try
       (-> (jdbc/execute-one!
@@ -237,6 +243,11 @@
                              :race/fetched-at nil
                              :race/last-error nil
                              :race/updated-at (Date.)))))
+  (delete-race! [_ id]
+    (locking state
+      (let [race (get-in @state [:races id])]
+        (swap! state update :races dissoc id)
+        race)))
   (update-race! [_ id race]
     (locking state
       (let [races (:races @state)

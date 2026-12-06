@@ -7,12 +7,14 @@
             [uv2.ports.snapshot-store :as snapshots]
             [uv2.ports.source :as source]
             [uv2.units.admin.model :as admin-model])
-  (:import (java.io ByteArrayInputStream)))
+  (:import (java.io ByteArrayInputStream InputStream)))
 
 (def ^:private mapper json/keyword-keys-object-mapper)
 
 (defn- body [resp]
-  (json/read-value (:body resp) mapper))
+  (let [b (:body resp)
+        b (if (instance? InputStream b) (slurp b) b)]
+    (json/read-value b mapper)))
 
 (defn- test-handler []
   (http/make-handler {:race-store (race-store/memory)}))
@@ -198,6 +200,10 @@
             :body (ByteArrayInputStream.
                    (.getBytes (json/write-value-as-string source) "UTF-8"))}))
 
+(defn- delete-race [handler id]
+  (handler {:request-method :delete
+            :uri (str "/api/admin/races/" id "/delete")}))
+
 (defn- new-source [event-id]
   {:source/type "event/raceresult"
    :source/event-id event-id
@@ -266,6 +272,22 @@
       (is (= "fetched" (:outcome again)))
       (is (= 2 @calls))
       (is (some? (snapshots/get-snapshot snapshots 1 2))))))
+
+(deftest delete-removes-race-and-snapshots
+  (let [{:keys [handler snapshots]}
+        (activation-handler
+         (snapshot-source {:runners [] :passings [] :event-over false}))
+        _ (post-race handler (future-dto))
+        _ (post-action handler 1 "activate")
+        resp (delete-race handler 1)
+        deleted (body resp)]
+    (is (= 200 (:status resp)))
+    (is (= "deleted" (:outcome deleted)))
+    (is (= "Test 24h" (get-in deleted [:race :race/name])))
+    (is (= [] (body (handler {:request-method :get
+                              :uri "/api/admin/races"}))))
+    (is (nil? (snapshots/get-snapshot snapshots 1 1)))
+    (is (= 404 (:status (delete-race handler 1))))))
 
 (deftest edit-onboarded-source
   (let [{:keys [handler]} (activation-handler (fn [_] nil))]

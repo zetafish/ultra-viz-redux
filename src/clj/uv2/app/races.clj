@@ -161,6 +161,12 @@
   (require-race race-store race-id)
   (result :reset (store/reset-race! race-store race-id)))
 
+(defn delete-race! [race-store snapshot-store race-id]
+  (let [race (require-race race-store race-id)]
+    (snapshots/delete-snapshots! snapshot-store race-id)
+    (store/delete-race! race-store race-id)
+    (result :deleted race)))
+
 (def ^:private editable-states #{:onboarded :archived})
 
 (defn- edit-dto

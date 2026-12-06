@@ -43,7 +43,12 @@
                                 race-id epoch]
                                opts)
             :snapshot
-            read-json)))
+            read-json))
+  (delete-snapshots! [_ race-id]
+    (jdbc/execute-one! datasource
+                       ["DELETE FROM snapshot WHERE race_id = ?" race-id]
+                       opts)
+    nil))
 
 (defrecord MemorySnapshotStore [state]
   store/SnapshotStore
@@ -51,7 +56,13 @@
     (swap! state assoc [race-id epoch] snapshot)
     snapshot)
   (get-snapshot [_ race-id epoch]
-    (get @state [race-id epoch])))
+    (get @state [race-id epoch]))
+  (delete-snapshots! [_ race-id]
+    (swap! state (fn [snapshots]
+                   (into {}
+                         (remove (fn [[[id _] _]] (= id race-id))
+                                 snapshots))))
+    nil))
 
 (defn pg [datasource]
   (->PgSnapshotStore datasource))

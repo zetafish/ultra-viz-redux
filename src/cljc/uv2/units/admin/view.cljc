@@ -7,7 +7,7 @@
    :text-align "left"})
 
 (def ^:private columns
-  ["Name" "Date" "Location" "Source" "Race status" "Activation status" "State"
+  ["" "Name" "Date" "Location" "Race status" "Activation status" "State"
    "Actions"])
 
 (def ^:private action-button-style
@@ -185,7 +185,72 @@
          (action-button "Cancel" (when on-edit-cancel #(on-edit-cancel)) {}))
        (submit-message submit)]]]))
 
-(defn- races-table [rows {:keys [on-activate on-stop on-reset on-edit]}]
+(defn- source-link [source source-url]
+  (when source-url
+    [:a {:href source-url
+         :target "_blank"
+         :rel "noopener noreferrer"
+         :title source
+         :aria-label (str "Open source: " source)
+         :style {:color "var(--link)" :text-decoration "none" :font-size "1.1rem"}}
+     "\u2197"]))
+
+(defn- delete-dialog [{:keys [name slug input error submitting? on-change
+                              on-confirm on-cancel]}]
+  (let [matches? (= input slug)]
+    [:div {:role "dialog"
+           :aria-modal "true"
+           :aria-labelledby "delete-title"
+           :style {:position "fixed" :inset 0 :z-index 50
+                   :display "flex" :align-items "center" :justify-content "center"
+                   :background "rgba(0, 0, 0, 0.45)"}}
+     [:form {:on-submit on-confirm
+             :style {:width "min(28rem, 90vw)"
+                     :padding "1.25rem"
+                     :border "1px solid var(--border-strong)"
+                     :border-radius "8px"
+                     :background "var(--surface)"
+                     :box-shadow "0 12px 32px rgba(0, 0, 0, 0.3)"}}
+      [:h2 {:id "delete-title" :style {:margin "0 0 0.5rem"}}
+       (str "Delete " name "?")]
+      [:p {:style {:margin "0 0 0.75rem" :color "var(--muted)"}}
+       "This permanently deletes the race, its snapshots, and its standings."]
+      [:label {:for "delete-slug"
+               :style {:display "block" :margin-bottom "0.25rem"
+                       :font-size "0.85rem" :color "var(--label)"}}
+       (str "Type " slug " to confirm")]
+      [:input {:id "delete-slug"
+               :value (or input "")
+               :auto-focus true
+               :on-change on-change
+               :style input-style}]
+      (when error
+        [:p {:role "alert"
+             :style {:margin "0.5rem 0 0" :color "var(--danger)"
+                     :font-size "0.85rem"}}
+         error])
+      [:div {:style {:display "flex" :justify-content "flex-end"
+                     :gap "0.5rem" :margin-top "1rem"}}
+       (action-button "Cancel" (when on-cancel #(on-cancel)) {})
+       [:button {:type "submit"
+                 :disabled (or submitting? (not matches?))
+                 :style {:padding "0.2rem 0.75rem"
+                         :border "1px solid var(--danger)"
+                         :border-radius "4px"
+                         :background (if (and matches? (not submitting?))
+                                       "var(--danger)"
+                                       "var(--disabled-bg)")
+                         :color (if (and matches? (not submitting?))
+                                  "var(--on-primary)"
+                                  "var(--disabled-fg)")
+                         :font-size "0.8rem"
+                         :cursor (if (and matches? (not submitting?))
+                                   "pointer"
+                                   "default")}}
+        (if submitting? "Deleting..." "Delete")]]]]))
+
+(defn- races-table [rows {:keys [on-activate on-stop on-reset on-edit
+                                 on-delete]}]
   [:table {:style {:width "100%"
                    :border-collapse "collapse"
                    :margin-top "1.5rem"
@@ -194,24 +259,18 @@
     [:tr
      (for [column columns]
        ^{:key column}
-       [:th {:style (assoc cell :border-bottom "2px solid var(--border-strong)")} column])]]
+       [:th (cond-> {:style (assoc cell :border-bottom "2px solid var(--border-strong)")}
+              (empty? column) (assoc :style {:padding 0 :width "1%"}))
+        column])]]
    [:tbody
     (for [{:keys [id name date city source source-url race-status
                   activation-status state] flag-src :flag} rows]
       ^{:key id}
       [:tr
+       [:td {:style cell} (source-link source source-url)]
        [:td {:style cell} name]
        [:td {:style cell} date]
        [:td {:style cell} (flag/icon flag-src) " " city]
-       [:td {:style (assoc cell :word-break "break-all")}
-        (if source-url
-          [:a {:href source-url
-               :target "_blank"
-               :rel "noopener noreferrer"
-               :title source
-               :style {:color "var(--link)"}}
-           source-url]
-          source)]
        [:td {:style cell} race-status]
        [:td {:style cell} activation-status]
        [:td {:style cell} state]
@@ -223,9 +282,17 @@
                                    "Reset this race before editing it.")})
           (action-button "Activate" (when on-activate #(on-activate id)) {})
           (action-button "Stop" (when on-stop #(on-stop id)) {})
-          (action-button "Reset" (when on-reset #(on-reset id)) {})])])]])
+          (action-button "Reset" (when on-reset #(on-reset id)) {})
+          [:button {:type "button"
+                    :on-click (when on-delete #(on-delete id))
+                    :style (assoc action-button-style
+                                  :color "var(--danger)"
+                                  :border-color "var(--danger)")}
+           "Delete"]])])]])
 
-(defn admin-view [{:keys [rows loading? error action edit] :as data}]
+(defn admin-view [{:keys [rows loading? error action edit delete
+                          on-delete-change on-delete-confirm on-delete-cancel]
+                   :as data}]
   [:<>
    [:h1 "Admin · Races"]
    (onboarding-form data)
@@ -240,6 +307,11 @@
      [:p "No races yet."]
 
      :else
-     [:<>
-      (when action (submit-message action))
-      (races-table rows data)])])
+     (cond-> [:<>
+              (when action (submit-message action))
+              (races-table rows data)]
+       delete (conj (delete-dialog
+                     (assoc delete
+                            :on-change on-delete-change
+                            :on-confirm on-delete-confirm
+                            :on-cancel on-delete-cancel)))))])

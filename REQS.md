@@ -86,3 +86,9 @@ timezone, rules, country, city, and source (type, event id, page, list,
 contest), then activate it again. A race with live data must be reset first.
 Editing is the repair path for a wrong race; there is no in-place edit of live
 data. Editing returns the race to `onboarded` and bumps its epoch.
+
+## R9. Delete a race (✅ DONE)
+
+An admin can permanently delete a race from the admin page. Deletion removes
+the race row and all of its stored snapshots. The button asks for confirmation
+and only enables the delete action once the admin types the race's slug exactly.

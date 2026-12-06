@@ -118,6 +118,16 @@
           (throw e))))
     (not-found-race req)))
 
+(defn- admin-delete [store snapshot-store req]
+  (if-let [id (parse-id (get-in req [:path-params :id]))]
+    (try
+      (response/response (races/delete-race! store snapshot-store id))
+      (catch clojure.lang.ExceptionInfo e
+        (if (= :not-found (:type (ex-data e)))
+          (not-found-race req)
+          (throw e))))
+    (not-found-race req)))
+
 (defn- admin-edit-race [store req]
   (if-let [id (parse-id (get-in req [:path-params :id]))]
     (try
@@ -151,7 +161,7 @@
 
 (def ^:private cors-headers
   {"Access-Control-Allow-Origin" "*"
-   "Access-Control-Allow-Methods" "GET, POST, PUT, OPTIONS"
+   "Access-Control-Allow-Methods" "GET, POST, PUT, DELETE, OPTIONS"
    "Access-Control-Allow-Headers" "Content-Type, Accept"})
 
 (defn- wrap-cors [handler]
@@ -188,7 +198,9 @@
          ["/api/admin/races/:id/stop"
           {:post (partial admin-stop race-store)}]
          ["/api/admin/races/:id/reset"
-          {:post (partial admin-reset race-store)}]])
+          {:post (partial admin-reset race-store)}]
+         ["/api/admin/races/:id/delete"
+          {:delete (partial admin-delete race-store snapshot-store)}]])
        not-found)
       (muuntaja/wrap-format)
       (wrap-resource "public")

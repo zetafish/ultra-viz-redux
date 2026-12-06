@@ -2,4 +2,5 @@
 
 (defprotocol SnapshotStore
   (put-snapshot! [store race-id epoch snapshot])
-  (get-snapshot [store race-id epoch]))
+  (get-snapshot [store race-id epoch])
+  (delete-snapshots! [store race-id]))

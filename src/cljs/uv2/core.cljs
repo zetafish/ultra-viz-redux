@@ -175,6 +175,26 @@
                 (rf/dispatch [::admin-edit-failed
                               (or (.-message err) (str err))])))))
 
+(defn- delete-admin-race! [id]
+  (-> (js/fetch (str api-base "/api/admin/races/" id "/delete")
+                #js {:method "DELETE"
+                     :headers #js {"Accept" "application/json"}})
+      (.then (fn [resp]
+               (if (.-ok resp)
+                 (.json resp)
+                 (-> (.json resp)
+                     (.catch (fn [_] (js/Promise.resolve nil)))
+                     (.then (fn [body]
+                              (throw (js/Error.
+                                      (or (some-> body .-error)
+                                          (str "HTTP " (.-status resp)))))))))))
+      (.then (fn [result]
+               (rf/dispatch [::admin-delete-succeeded
+                             (js->clj result :keywordize-keys true)])))
+      (.catch (fn [err]
+                (rf/dispatch [::admin-delete-failed
+                              (or (.-message err) (str err))])))))
+
 (defn- outcome-message [result]
   (case (:outcome result)
     "fetched" (str "Fetched " (:runners result) " runners, "
@@ -185,6 +205,7 @@
     "stopped" "Stopped. Data kept."
     "noop" (or (:message result) "Nothing to do.")
     "reset" "Reset to onboarded. Epoch bumped."
+    "deleted" (str "Deleted " (get-in result [:race :race/name]) ".")
     "edited" "Race updated. Activate to fetch the new source."
     "error" (str "Activation failed: " (:message result))
     (str "Outcome: " (:outcome result))))
@@ -349,6 +370,58 @@
   (fn [db [_ error]]
     (assoc db :admin-action {:status :error :message error})))
 
+(rf/reg-event-db ::admin-delete-start
+  (fn [db [_ id]]
+    (if-let [race (some #(when (= id (:race/id %)) %) (:admin-races db))]
+      (assoc db :admin-delete
+             {:id id
+              :slug (:race/slug race)
+              :name (:race/name race)
+              :input ""})
+      db)))
+
+(rf/reg-event-db ::admin-delete-input-changed
+  (fn [db [_ value]]
+    (if (:admin-delete db)
+      (-> db
+          (assoc-in [:admin-delete :input] value)
+          (update :admin-delete dissoc :error))
+      db)))
+
+(rf/reg-event-db ::admin-delete-cancelled
+  (fn [db _]
+    (dissoc db :admin-delete)))
+
+(rf/reg-fx ::fetch-admin-delete delete-admin-race!)
+
+(rf/reg-event-fx ::admin-delete-confirm
+  (fn [{:keys [db]} _]
+    (let [{:keys [id slug input]} (:admin-delete db)]
+      (cond
+        (nil? (:admin-delete db)) {}
+        (= input slug) {:db (assoc-in db [:admin-delete :submitting?] true)
+                        ::fetch-admin-delete id}
+        :else {:db (assoc-in db [:admin-delete :error]
+                             "Type the slug exactly to confirm.")}))))
+
+(rf/reg-event-fx ::admin-delete-succeeded
+  (fn [{:keys [db]} [_ result]]
+    {:db (-> db
+             (dissoc :admin-delete)
+             (assoc :admin-action
+                    {:id (:race/id (:race result))
+                     :status :ok
+                     :message (outcome-message result)}))
+     ::fetch-admin-races nil}))
+
+(rf/reg-event-db ::admin-delete-failed
+  (fn [db [_ error]]
+    (if (:admin-delete db)
+      (-> db
+          (assoc-in [:admin-delete :error] error)
+          (assoc-in [:admin-delete :submitting?] false))
+      db)))
+
 (rf/reg-event-db ::admin-edit-start
   (fn [db [_ id]]
     (if-let [race (some #(when (= id (:race/id %)) %) (:admin-races db))]
@@ -437,6 +510,7 @@
 (rf/reg-sub ::runner
   (fn [db [_ slug runner-id]] (get-in db [:runner slug runner-id])))
 (rf/reg-sub ::admin-races (fn [db _] (:admin-races db)))
+(rf/reg-sub ::admin-delete (fn [db _] (:admin-delete db)))
 (rf/reg-sub ::admin-races-loading? (fn [db _] (:admin-races-loading? db)))
 (rf/reg-sub ::admin-races-error (fn [db _] (:admin-races-error db)))
 (rf/reg-sub ::admin-form (fn [db _] (:admin-form db)))
