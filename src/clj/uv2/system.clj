@@ -1,8 +1,8 @@
 (ns uv2.system
   (:require [donut.system :as ds]
             [nrepl.server :as nrepl]
-            [uv2.app.race-store :as race-store]
-            [uv2.app.snapshot-store :as snapshot-store]
+            [uv2.adapters.store.race :as race-store]
+            [uv2.adapters.store.snapshot :as snapshot-store]
             [uv2.db :as db]
             [uv2.http :as http]))
 

@@ -1,21 +1,12 @@
-(ns uv2.app.race-store
+(ns uv2.adapters.store.race
   (:require [clojure.string :as str]
             [jsonista.core :as json]
             [next.jdbc :as jdbc]
-            [next.jdbc.result-set :as rs])
+            [next.jdbc.result-set :as rs]
+            [uv2.ports.race-store :as store])
   (:import (java.sql SQLException Timestamp)
            (java.time Instant OffsetDateTime)
            (java.util Date)))
-
-(defprotocol RaceStore
-  (create-race! [store race])
-  (list-races [store])
-  (get-race [store id])
-  (set-activation-state! [store id state])
-  (mark-fetched! [store id])
-  (mark-error! [store id message])
-  (reset-race! [store id])
-  (update-race! [store id race]))
 
 (def ^:private mapper json/keyword-keys-object-mapper)
 (def ^:private opts {:builder-fn rs/as-unqualified-lower-maps})
@@ -78,7 +69,7 @@
    :race/updated-at (->date (:updated_at row))})
 
 (defrecord PgRaceStore [datasource]
-  RaceStore
+  store/RaceStore
   (create-race! [_ race]
     (try
       (-> (jdbc/execute-one!
@@ -200,7 +191,7 @@
         race'))))
 
 (defrecord MemoryRaceStore [state]
-  RaceStore
+  store/RaceStore
   (create-race! [_ race]
     (let [now (Date.)]
       (locking state

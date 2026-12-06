@@ -54,7 +54,10 @@ Shared:
 ```
 deps.edn
 shadow-cljs.edn
-src/clj/      backend (Clojure, I/O allowed)
+src/clj/      backend (Clojure)
+  app/          domain and use cases; no I/O
+  ports/        boundaries the app depends on (protocols)
+  adapters/     implementations of ports (DB, HTTP sources, fixtures)
 src/cljs/     frontend (ClojureScript)
 src/cljc/     shared, pure only (no I/O)
 docs/adr/     architecture decisions
@@ -155,6 +158,8 @@ Accessibility:
 - Letting the data grid or charts own filters, sort, or the time cursor.
 - Re-creating grid or chart instances on every render.
 - Putting I/O or environment-specific code in `.cljc`.
+- Putting database, HTTP, file, or other I/O in `src/clj/uv2/app`; keep `app`
+  behind ports and implement the effects in `adapters`.
 - Sending full payloads for live updates instead of deltas.
 - Using WebSocket/Sente unless the SSE revisit trigger in ADR 0004 is met.
 - Defining the same namespace in more than one of `src/clj`, `src/cljs`,

@@ -1,13 +1,10 @@
-(ns uv2.app.snapshot-store
+(ns uv2.adapters.store.snapshot
   (:require [jsonista.core :as json]
             [next.jdbc :as jdbc]
-            [next.jdbc.result-set :as rs])
+            [next.jdbc.result-set :as rs]
+            [uv2.ports.snapshot-store :as store])
   (:import (java.time Instant)
            (java.util Date)))
-
-(defprotocol SnapshotStore
-  (put-snapshot! [store race-id epoch snapshot])
-  (get-snapshot [store race-id epoch]))
 
 (def ^:private mapper json/keyword-keys-object-mapper)
 (def ^:private opts {:builder-fn rs/as-unqualified-lower-maps})
@@ -28,7 +25,7 @@
     :else (json/read-value (str v) mapper)))
 
 (defrecord PgSnapshotStore [datasource]
-  SnapshotStore
+  store/SnapshotStore
   (put-snapshot! [_ race-id epoch snapshot]
     (jdbc/execute-one!
      datasource
@@ -49,7 +46,7 @@
             read-json)))
 
 (defrecord MemorySnapshotStore [state]
-  SnapshotStore
+  store/SnapshotStore
   (put-snapshot! [_ race-id epoch snapshot]
     (swap! state assoc [race-id epoch] snapshot)
     snapshot)

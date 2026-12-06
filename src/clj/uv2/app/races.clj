@@ -1,8 +1,8 @@
 (ns uv2.app.races
   (:require [clojure.string :as str]
             [malli.core :as m]
-            [uv2.app.race-store :as store]
-            [uv2.app.snapshot-store :as snapshots]
+            [uv2.ports.race-store :as store]
+            [uv2.ports.snapshot-store :as snapshots]
             [uv2.ports.source :as source]
             [uv2.schema :as schema])
   (:import (java.time Instant LocalDate LocalDateTime OffsetDateTime

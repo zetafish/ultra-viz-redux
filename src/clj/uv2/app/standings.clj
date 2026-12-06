@@ -1,14 +1,4 @@
-(ns uv2.app.standings
-  (:require [clojure.java.io :as io]
-            [jsonista.core :as json]))
-
-(def ^:private fixture-slugs
-  ["sittard-2022" "sittard-2023" "sittard-2024" "sittard-2025" "sittard-2026"])
-
-(def ^:private mapper json/keyword-keys-object-mapper)
-
-(defn- read-fixture [slug]
-  (json/read-value (slurp (io/resource (str "fixtures/" slug ".json"))) mapper))
+(ns uv2.app.standings)
 
 (defn- round1 [x]
   (/ (Math/round (* (double x) 10.0)) 10.0))
@@ -46,14 +36,3 @@
 
 (defn find-standing [standings runner-id]
   (first (filter #(= runner-id (:runner/id %)) standings)))
-
-(def ^:private derived
-  (into {}
-        (map (fn [slug] [slug (delay (derive-standings (read-fixture slug)))]))
-        fixture-slugs))
-
-(defn fake-standings [slug]
-  (or (some-> (get derived slug) deref) []))
-
-(defn fake-runner [slug runner-id]
-  (find-standing (fake-standings slug) runner-id))

@@ -1,9 +1,10 @@
 (ns uv2.admin-test
   (:require [clojure.test :refer [deftest is]]
             [jsonista.core :as json]
-            [uv2.app.race-store :as race-store]
-            [uv2.app.snapshot-store :as snapshot-store]
+            [uv2.adapters.store.race :as race-store]
+            [uv2.adapters.store.snapshot :as snapshot-store]
             [uv2.http :as http]
+            [uv2.ports.snapshot-store :as snapshots]
             [uv2.ports.source :as source]
             [uv2.units.admin.model :as admin-model])
   (:import (java.io ByteArrayInputStream)))
@@ -200,8 +201,8 @@
     (is (= 200 (:status resp)))
     (is (= "fetched" (:outcome body)))
     (is (= "paused" (get-in body [:race :race/activation-state])))
-    (is (= 1 (count (:runners (snapshot-store/get-snapshot snapshots 1 1)))))
-    (is (= 1 (count (:passings (snapshot-store/get-snapshot snapshots 1 1)))))))
+    (is (= 1 (count (:runners (snapshots/get-snapshot snapshots 1 1)))))
+    (is (= 1 (count (:passings (snapshots/get-snapshot snapshots 1 1)))))))
 
 (deftest activate-archives-finished-source
   (let [{:keys [handler]}
@@ -235,12 +236,12 @@
     (is (= "reset" (:outcome reset-body)))
     (is (= "onboarded" (get-in reset-body [:race :race/activation-state])))
     (is (= 2 (get-in reset-body [:race :race/epoch])))
-    (is (nil? (snapshot-store/get-snapshot snapshots 1 2)))
-    (is (some? (snapshot-store/get-snapshot snapshots 1 1)))
+    (is (nil? (snapshots/get-snapshot snapshots 1 2)))
+    (is (some? (snapshots/get-snapshot snapshots 1 1)))
     (let [again (body (post-action handler 1 "activate"))]
       (is (= "fetched" (:outcome again)))
       (is (= 2 @calls))
-      (is (some? (snapshot-store/get-snapshot snapshots 1 2))))))
+      (is (some? (snapshots/get-snapshot snapshots 1 2))))))
 
 (deftest edit-onboarded-source
   (let [{:keys [handler]} (activation-handler (fn [_] nil))]
@@ -330,12 +331,12 @@
          (snapshot-source {:runners [] :passings [] :event-over true}))]
     (post-race handler (future-dto))
     (post-action handler 1 "activate")
-    (is (some? (snapshot-store/get-snapshot snapshots 1 1)))
+    (is (some? (snapshots/get-snapshot snapshots 1 1)))
     (let [body (body (put-source handler 1 (new-source 888888)))]
       (is (= "edited" (:outcome body)))
       (is (= "onboarded" (get-in body [:race :race/activation-state])))
       (is (= 2 (get-in body [:race :race/epoch])))
-      (is (nil? (snapshot-store/get-snapshot snapshots 1 2))))
+      (is (nil? (snapshots/get-snapshot snapshots 1 2))))
     (let [body (body (post-action handler 1 "activate"))]
       (is (= "archived" (:outcome body)))
       (is (= 2 (get-in body [:race :race/epoch]))))))
@@ -414,7 +415,7 @@
         handler (http/make-handler {:race-store races
                                     :snapshot-store snapshots})]
     (post-race handler (dto {}))
-    (snapshot-store/put-snapshot!
+    (snapshots/put-snapshot!
      snapshots 1 1
      {:runners [{:runner/id "119" :runner/name "Tibor Erős"}
                 {:runner/id "7" :runner/name "Second"}]

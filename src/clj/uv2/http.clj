@@ -6,12 +6,14 @@
             [ring.middleware.resource :refer [wrap-resource]]
             [ring.util.response :as response]
             [uv2.adapters.source.raceresult]
+            [uv2.adapters.standings.fake :as fixtures]
+            [uv2.adapters.store.race :as race-store]
+            [uv2.adapters.store.snapshot :as snapshot-store]
             [uv2.app.catalog :as catalog]
-            [uv2.app.race-store :as race-store]
             [uv2.app.races :as races]
-            [uv2.app.snapshot-store :as snapshots]
             [uv2.app.standings :as standings]
             [uv2.model.event :as event]
+            [uv2.ports.snapshot-store :as snapshots]
             [uv2.ports.source :as source]
             [uv2.schema :as schema]))
 
@@ -32,7 +34,7 @@
   (if-let [race (races/find-by-slug race-store event-id)]
     (response/response (snapshot-standings snapshot-store race))
     (if (event/find-event (catalog/list-events) event-id)
-      (response/response (standings/fake-standings event-id))
+      (response/response (fixtures/fake-standings event-id))
       (response/not-found {:error "event not found"}))))
 
 (defn- race-runner [race-store snapshot-store
@@ -45,7 +47,7 @@
       (response/not-found {:error "runner not found"}))
     (if-not (event/find-event (catalog/list-events) event-id)
       (response/not-found {:error "event not found"})
-      (if-let [runner (standings/fake-runner event-id runner-id)]
+      (if-let [runner (fixtures/fake-runner event-id runner-id)]
         (response/response runner)
         (response/not-found {:error "runner not found"})))))
 
@@ -145,7 +147,7 @@
   (response/not-found {:error "not found"}))
 
 (defn make-handler [{:keys [race-store snapshot-store make-source]
-                     :or {snapshot-store (snapshots/memory)
+                     :or {snapshot-store (snapshot-store/memory)
                           make-source source/create}}]
   (-> (ring/ring-handler
        (ring/router
