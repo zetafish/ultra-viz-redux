@@ -111,7 +111,7 @@
     (is (= :div (first strip)))
     (is (= ["300 1 0" "320 1 0" "280 1 0"]
            (mapv #(get-in % [1 :style :flex]) bars)))
-    (is (= ["var(--lap-pace-1)" "var(--lap-pace-1)" "var(--lap-pace-1)"]
+    (is (= ["var(--lap-pace-1)" "var(--lap-pace-2)" "var(--lap-pace-1)"]
            (mapv #(get-in % [1 :style :background]) bars)))
     (is (= "Anna de Vries · Lap 1 · 5:00 · 5:00/km"
            (get-in (first bars) [1 :data-tip])))))
@@ -132,13 +132,52 @@
     (is (= "Slow · Lap 1 · 1:01:40 · 1:01:40/km"
            (get-in bar [1 :data-tip])))))
 
-(deftest lap-color-buckets-test
+(deftest own-median-color-buckets-test
   (let [tbody (nth (last (render {:mode :pace})) 3)
+        row (second (nth tbody 1))
+        strip (nth (nth (nth row 3) 2) 2)
+        bars (drop 2 strip)]
+    (is (= ["var(--lap-pace-1)" "var(--lap-pace-1)" "var(--lap-pace-3)" "var(--lap-pace-5)"]
+           (mapv #(get-in % [1 :style :background]) bars)))))
+
+(deftest absolute-color-buckets-test
+  (let [tbody (nth (last (render {:mode :pace :bucket-mode :absolute})) 3)
         row (second (nth tbody 1))
         strip (nth (nth (nth row 3) 2) 2)
         bars (drop 2 strip)]
     (is (= ["var(--lap-pace-2)" "var(--lap-pace-3)" "var(--lap-pace-5)" "var(--lap-pace-6)"]
            (mapv #(get-in % [1 :style :background]) bars)))))
+
+(deftest bucket-switch-test
+  (let [pace-view (render {:mode :pace})
+        switch (nth pace-view 4)
+        buttons (drop 2 (nth switch 3))]
+    (is (= :div (first switch)))
+    (is (= "Lap color by" (last (nth switch 2))))
+    (is (= "Lap color buckets" (get-in switch [3 1 :aria-label])))
+    (is (= ["Own median" "Absolute"] (mapv last buttons)))
+    (is (= [true false] (mapv #(get-in % [1 :aria-pressed]) buttons)))
+    (is (= [false true]
+           (mapv #(get-in % [1 :aria-pressed])
+                 (drop 2 (nth (nth (render {:mode :pace :bucket-mode :absolute}) 4) 3)))))
+    (is (not= "Lap color buckets"
+              (get-in (nth (render {:mode :ranking}) 3) [1 :aria-label])))))
+
+(deftest bucket-legend-test
+  (let [legend (nth (render {:mode :pace}) 5)
+        items (drop 2 legend)]
+    (is (= :div (first legend)))
+    (is (= "Lap color legend" (get-in legend [1 :aria-label])))
+    (is (= ["up to +2%" "+2-10%" "+10-25%" "+25-50%" "+50-100%" "over 2x"]
+           (mapv #(get-in % [3 2]) items)))
+    (is (= ["var(--lap-pace-1)" "var(--lap-pace-2)" "var(--lap-pace-3)"
+            "var(--lap-pace-4)" "var(--lap-pace-5)" "var(--lap-pace-6)"]
+           (mapv #(get-in % [2 1 :style :background]) items))))
+  (let [legend (nth (render {:mode :pace :bucket-mode :absolute}) 5)
+        items (drop 2 legend)]
+    (is (= ["under 5:30" "5:30-6:00" "6:00-7:00" "7:00-9:00"
+            "9:00-11:30" "over 11:30"]
+           (mapv #(get-in % [3 2]) items)))))
 
 (deftest standings-states-test
   (is (= [:p "Loading standings..."]
