@@ -258,7 +258,7 @@
             :rules/format "timed"
             :rules/duration-h "24"
             :race/name "24hrs Sittard 2025: 24 hours"
-            :race/slug "24hrs-sittard-2025"
+            :race/slug "24hrs-sittard-2025-timed-24"
             :race/started-at "2025-05-03T00:00"
             :race/country "NED"
             :race/city "Sittard"

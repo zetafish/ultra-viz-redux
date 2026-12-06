@@ -360,10 +360,13 @@
         duration (or (duration-hours label) (duration-hours event-name))
         name (race-name event-name year duration)
         base-slug (some-> event-name slugify not-empty)
-        slug (cond
-               (nil? base-slug) nil
-               (or (nil? year) (str/ends-with? base-slug year)) base-slug
-               :else (str base-slug "-" year))
+        dated-slug (cond
+                     (nil? base-slug) nil
+                     (or (nil? year) (str/ends-with? base-slug year)) base-slug
+                     :else (str base-slug "-" year))
+        slug (when dated-slug
+               (str dated-slug
+                    (when duration (str "-timed-" duration))))
         review (cond-> []
                  true (conj :race/slug)
                  (nil? explicit-start) (conj :race/started-at)
@@ -391,6 +394,5 @@
     {:form form :review review :message message}))
 
 ;; (def parsed (parse-publish-url "https://my.raceresult.com/336870/results#2_65F4E1"))
-
 
 ;; (derive-form parsed )

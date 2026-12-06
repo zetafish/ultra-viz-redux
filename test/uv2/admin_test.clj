@@ -508,7 +508,7 @@
     (is (= 200 (:status resp)))
     (is (= 336870 (:event-id @parsed)))
     (is (= "24hrs Sittard 2025: 24 hours" (get-in body [:form :race/name])))
-    (is (= "24hrs-sittard-2025" (get-in body [:form :race/slug])))
+    (is (= "24hrs-sittard-2025-timed-24" (get-in body [:form :race/slug])))
     (is (= "336870" (get-in body [:form :source/event-id])))
     (is (= "5E0213" (get-in body [:form :source/list])))
     (is (= ["race/slug" "race/started-at" "race/tz"] (:review body)))))
