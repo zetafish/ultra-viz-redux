@@ -20,7 +20,7 @@
       :task (shell "docker" "compose" "up" "-d")}
   down {:doc "Stop local services"
         :task (shell "docker" "compose" "down")}
-  restart {:doc "Restart local services"
-           :task (shell "docler" "compose" "restart")}
-  restart:app {:doc "Restart app"
-               :task (shell "docker" "compose" "restart" "app")}}}
+  restart {:doc "Recreate local services from the current images"
+           :task (shell "docker" "compose" "up" "-d" "--force-recreate")}
+  restart:app {:doc "Recreate the app container from the current image"
+               :task (shell "docker" "compose" "up" "-d" "--force-recreate" "app")}}}
