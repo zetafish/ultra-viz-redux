@@ -59,7 +59,7 @@
 
 (defn- name-cell
   ([href name] (name-cell href name nil))
-  ([href name {:keys [truncate? slowing]}]
+  ([href name {:keys [truncate?]}]
    [:td {:style (cond-> (assoc cell :title name)
                   truncate? (assoc :overflow "hidden"
                                    :text-overflow "ellipsis"
@@ -69,16 +69,7 @@
       [:a {:href href
            :style {:color "var(--link)" :text-decoration "none"}}
        name]
-      name)
-    (when slowing
-      (let [tip (str "Slowing: last 2 yards " (time/minutes-seconds slowing)
-                     " slower per lap than the 6 before")]
-        [:span {:title tip
-                :aria-label tip
-                :style {:color "var(--danger)"
-                        :margin-left "0.4rem"
-                        :font-size "0.75rem"}}
-         "▼"]))]))
+      name)]))
 
 (defn- median [xs]
   (let [xs (vec (sort xs))
@@ -141,20 +132,6 @@
               (when (seq window)
                 (/ (reduce + window) (count window)))))
           (range (count secs)))))
-
-(defn- slowing
-  "Slowdown in seconds per lap when the last two yards are at least three
-  minutes slower than the six before them."
-  [lap-seconds]
-  (let [n (count lap-seconds)]
-    (when (>= n 8)
-      (let [secs (vec lap-seconds)
-            last2 (subvec secs (- n 2))
-            prev6 (subvec secs (- n 8) (- n 2))
-            avg2 (/ (reduce + last2) 2)
-            avg6 (/ (reduce + prev6) 6)
-            delta (- avg2 avg6)]
-        (when (>= delta 180) delta)))))
 
 (defn- slowing-laps
   "Flags for each lap that belongs to a slowing window: the last two laps
@@ -328,7 +305,6 @@
         own (median (lap-pace-list row))
         margins (rolling-margins lap-seconds)
         laps (count lap-seconds)
-        slow (slowing lap-seconds)
         slow-flags (slowing-laps lap-seconds)
         bars (for [i (range laps)]
                (let [seconds (nth lap-seconds i nil)
@@ -341,7 +317,8 @@
                                (margin-color (nth margins i nil))
                                (relative-lap-color pace reference)))]
                  (with-meta (byu-lap-bar name (inc i) seconds pace color
-                                         (nth slow-flags i false))
+                                         (and (= :margin bucket-mode)
+                                              (nth slow-flags i false)))
                    {:key i})))
         filler (when (< laps max-laps)
                  (with-meta
@@ -351,7 +328,7 @@
     (with-meta
       [:tr
        [:td {:style num-cell} position]
-       (name-cell href name {:truncate? true :slowing slow})
+       (name-cell href name {:truncate? true})
        [:td {:style {:padding "0.1rem 0.6rem" :border-bottom "0"}}
         (if (seq lap-seconds)
           (into [:div {:style {:display "flex"
@@ -447,7 +424,7 @@
                       :height "0.9rem"
                       :border-radius "2px"
                       :border "1px solid var(--border)"}
-        extras (when byu?
+        extras (when (and byu? (= :margin bucket-mode))
                  [^{:key "slowing-lap"}
                   [:span {:style item-style}
                    [:span {:aria-hidden "true"
@@ -455,12 +432,7 @@
                                          :background "var(--margin-4)"
                                          :background-image
                                          "linear-gradient(to top, rgba(0,0,0,0.32) 50%, rgba(0,0,0,0) 50%)")}]
-                   [:span {:style {:color "var(--muted)"}} "slowing lap"]]
-                  ^{:key "slowing-runner"}
-                  [:span {:style item-style}
-                   [:span {:aria-hidden "true"
-                           :style {:color "var(--danger)" :font-size "0.75rem"}} "▼"]
-                   [:span {:style {:color "var(--muted)"}} "slowing runner"]]])]
+                   [:span {:style {:color "var(--muted)"}} "slowing lap"]]])]
     (into [:div {:aria-label "Lap color legend"
                  :style {:display "flex"
                          :flex-wrap "wrap"

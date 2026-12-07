@@ -282,21 +282,21 @@
         render-row (fn [hiccup]
                      (first (filter #(= "Fading" (get-in % [2 2]))
                                     (nth (nth (last hiccup) 3) 1))))
-        hiccup (render {:event byu-data
-                        :standings {:loading? false :rows rows}
-                        :mode :pace})
-        row (render-row hiccup)
-        name-cell (nth row 2)
-        indicator (last name-cell)
-        bars (drop 2 (get-in row [3 2]))
+        render-bars (fn [bucket-mode]
+                      (let [hiccup (render {:event byu-data
+                                            :standings {:loading? false :rows rows}
+                                            :mode :pace :bucket-mode bucket-mode})
+                            row (render-row hiccup)]
+                        [row (drop 2 (get-in row [3 2]))]))
         dark? #(get-in % [1 :style :background-image])
-        quick-row (first (nth (nth (last hiccup) 3) 1))]
-    (is (= "▼" (last indicator)))
-    (is (= "Slowing: last 2 yards 5:00 slower per lap than the 6 before"
-           (get-in indicator [1 :title])))
+        [row bars] (render-bars :margin)
+        [_ own-bars] (render-bars :own-median)
+        [_ field-bars] (render-bars :field-median)]
+    (is (= "Fading" (get-in row [2 2])))
     (is (nil? (dark? (nth bars 5))))
     (is (every? dark? (drop 6 bars)))
-    (is (= "Quick" (get-in quick-row [2 2])))))
+    (is (not-any? dark? own-bars))
+    (is (not-any? dark? field-bars))))
 
 (deftest byu-margin-test
   (let [rows [{:position 1 :name "Bea" :lap-seconds [3600 3300 3000]
@@ -323,6 +323,7 @@
             "var(--margin-3)" "var(--margin-4)" "var(--margin-5)"
             "var(--margin-6)" "var(--margin-7)" "var(--margin-8)"]
            (mapv #(get-in % [2 1 :style :background]) items)))
-    (is (= ["slowing lap" "slowing runner"]
-           (mapv #(get-in % [3 2]) extras)))
-    (is (= "var(--margin-4)" (get-in (first extras) [2 1 :style :background])))))
+    (is (= ["slowing lap"] (mapv #(get-in % [3 2]) extras)))
+    (is (= "var(--margin-4)" (get-in (first extras) [2 1 :style :background]))))
+  (let [legend (nth (render {:event byu-data :mode :pace}) 5)]
+    (is (empty? (drop 11 legend)))))
