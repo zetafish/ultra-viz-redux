@@ -260,5 +260,69 @@
            (get-in bar1 [1 :data-tip])))
     (is (= ["1 1 0" "1 1 0" "1 1 0"]
            (mapv #(get-in % [1 :style :flex]) bars)))
-    (is (= "var(--lap-pace-4)" (get-in bar3 [1 :style :background])))
-    (is (= "var(--lap-pace-2)" (get-in bar1 [1 :style :background])))))
+    (is (= "var(--lap-pace-4)" (get-in bar3 [1 :style :background-color])))
+    (is (= "var(--lap-pace-2)" (get-in bar1 [1 :style :background-color])))))
+
+(deftest byu-stopped-runner-test
+  (let [rows (nth (nth (last (render {:event byu-data
+                                      :standings byu-standings
+                                      :mode :pace})) 3) 1)
+        marco (nth rows 1)
+        cells (drop 2 (get-in marco [3 2]))]
+    (is (= 2 (count (filter #(get-in % [1 :class]) cells))))
+    (is (nil? (get-in (last cells) [1 :class])))
+    (is (= 1 (get-in (last cells) [1 :style :flex-grow])))))
+
+(deftest byu-slowing-test
+  (let [rows [{:position 1 :name "Quick" :lap-seconds (vec (repeat 6 3000))
+               :lap-paces (vec (repeat 6 450))}
+              {:position 2 :name "Fading"
+               :lap-seconds [3000 3000 3000 3000 3000 3000 3300 3300]
+               :lap-paces [450 450 450 450 450 450 495 495]}]
+        render-row (fn [hiccup]
+                     (first (filter #(= "Fading" (get-in % [2 2]))
+                                    (nth (nth (last hiccup) 3) 1))))
+        hiccup (render {:event byu-data
+                        :standings {:loading? false :rows rows}
+                        :mode :pace})
+        row (render-row hiccup)
+        name-cell (nth row 2)
+        indicator (last name-cell)
+        bars (drop 2 (get-in row [3 2]))
+        dark? #(get-in % [1 :style :background-image])
+        quick-row (first (nth (nth (last hiccup) 3) 1))]
+    (is (= "▼" (last indicator)))
+    (is (= "Slowing: last 2 yards 5:00 slower per lap than the 6 before"
+           (get-in indicator [1 :title])))
+    (is (nil? (dark? (nth bars 5))))
+    (is (every? dark? (drop 6 bars)))
+    (is (= "Quick" (get-in quick-row [2 2])))))
+
+(deftest byu-margin-test
+  (let [rows [{:position 1 :name "Bea" :lap-seconds [3600 3300 3000]
+               :lap-paces [600 550 500]}]
+        hiccup (render {:event byu-data
+                        :standings {:loading? false :rows rows}
+                        :mode :pace :bucket-mode :margin})
+        row (first (nth (nth (last hiccup) 3) 1))
+        bars (drop 2 (get-in row [3 2]))]
+    (is (= ["var(--margin-8)" "var(--margin-7)" "var(--margin-6)"]
+           (mapv #(get-in % [1 :style :background-color]) bars))))
+  (let [switch (nth (render {:event byu-data :mode :pace}) 4)
+        buttons (drop 2 (nth switch 3))]
+    (is (= ["Own median" "Field median" "Margin"]
+           (mapv last buttons))))
+  (let [legend (nth (render {:event byu-data :mode :pace
+                             :bucket-mode :margin}) 5)
+        items (take 9 (drop 2 legend))
+        extras (drop 11 legend)]
+    (is (= ["18:00 or more" "15–18 min" "12–15 min" "10–12 min"
+            "8–10 min" "6–8 min" "4–6 min" "2–4 min" "under 2:00"]
+           (mapv #(get-in % [3 2]) items)))
+    (is (= ["var(--margin-0)" "var(--margin-1)" "var(--margin-2)"
+            "var(--margin-3)" "var(--margin-4)" "var(--margin-5)"
+            "var(--margin-6)" "var(--margin-7)" "var(--margin-8)"]
+           (mapv #(get-in % [2 1 :style :background]) items)))
+    (is (= ["slowing lap" "slowing runner"]
+           (mapv #(get-in % [3 2]) extras)))
+    (is (= "var(--margin-4)" (get-in (first extras) [2 1 :style :background])))))

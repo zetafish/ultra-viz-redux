@@ -18,10 +18,20 @@ multi-hour axis, makes every lap look the same width. For BYU:
 - **Pace view.** The axis becomes one fixed-width cell per lap; each cell is one
   hour. Every lap cell is the same width regardless of lap time, so the strip
   reads as an hourly barcode. Color carries the comparison, using the existing
-  own-median or field-median lap-pace buckets; a runner who stops leaves empty
-  cells after their last lap. Cells are labeled every six laps. The tooltip
+  own-median or field-median lap-pace buckets; a runner who stops leaves blank
+  space after their last lap instead of outlined empty cells. Cells are labeled every six laps. The tooltip
   names the lap, lap time, pace per km, and the time left before the next hour
-  start.
+  start. A third color mode, `Margin`, tints each cell by the average time to
+  spare across the last three yards: near-white at eighteen minutes or more,
+  stepping in three-minute bands above ten minutes, then two-minute bands down
+  to dark red under two minutes. A red ▼ beside the name flags a runner whose
+  last two yards average three minutes or more slower per lap than the six
+  before, with the exact slowdown in the tooltip. The same rule shades the
+  bottom half of the flagged lap cells darker, so the deceleration is visible
+  inside the strip as well as beside the name. The legend adds two entries for
+  BYU: `slowing lap` (half-shaded swatch) and `slowing runner` (the ▼ marker). It answers a different question
+  than pace: not how fast the lap was, but how close the runner is to missing
+  the next hour.
 - **Ranking view.** The empty `Rest (m)` column is dropped and a `To spare`
   column shows `60:00 - last lap` for the last completed lap. Runners on the
   same lap share a position (standard competition ranking, so the next distinct

@@ -59,7 +59,7 @@
 
 (defn- name-cell
   ([href name] (name-cell href name nil))
-  ([href name {:keys [truncate?]}]
+  ([href name {:keys [truncate? slowing]}]
    [:td {:style (cond-> (assoc cell :title name)
                   truncate? (assoc :overflow "hidden"
                                    :text-overflow "ellipsis"
@@ -69,7 +69,16 @@
       [:a {:href href
            :style {:color "var(--link)" :text-decoration "none"}}
        name]
-      name)]))
+      name)
+    (when slowing
+      (let [tip (str "Slowing: last 2 yards " (time/minutes-seconds slowing)
+                     " slower per lap than the 6 before")]
+        [:span {:title tip
+                :aria-label tip
+                :style {:color "var(--danger)"
+                        :margin-left "0.4rem"
+                        :font-size "0.75rem"}}
+         "▼"]))]))
 
 (defn- median [xs]
   (let [xs (vec (sort xs))
@@ -105,6 +114,64 @@
       (<= ratio 1.25) "var(--lap-pace-4)"
       (<= ratio 1.50) "var(--lap-pace-5)"
       :else "var(--lap-pace-6)")))
+
+(def ^:private margin-buckets
+  [[1080 "18:00 or more" "var(--margin-0)"]
+   [900 "15–18 min" "var(--margin-1)"]
+   [720 "12–15 min" "var(--margin-2)"]
+   [600 "10–12 min" "var(--margin-3)"]
+   [480 "8–10 min" "var(--margin-4)"]
+   [360 "6–8 min" "var(--margin-5)"]
+   [240 "4–6 min" "var(--margin-6)"]
+   [120 "2–4 min" "var(--margin-7)"]
+   [0 "under 2:00" "var(--margin-8)"]])
+
+(defn- margin-color [margin]
+  (some (fn [[min-seconds _ color]]
+          (when (and margin (>= margin min-seconds)) color))
+        margin-buckets))
+
+(defn- rolling-margins
+  "Average time to spare over the last three yards, indexed by lap."
+  [lap-seconds]
+  (let [secs (vec lap-seconds)]
+    (mapv (fn [i]
+            (let [window (keep #(spare (nth secs % nil))
+                               (range (max 0 (- i 2)) (inc i)))]
+              (when (seq window)
+                (/ (reduce + window) (count window)))))
+          (range (count secs)))))
+
+(defn- slowing
+  "Slowdown in seconds per lap when the last two yards are at least three
+  minutes slower than the six before them."
+  [lap-seconds]
+  (let [n (count lap-seconds)]
+    (when (>= n 8)
+      (let [secs (vec lap-seconds)
+            last2 (subvec secs (- n 2))
+            prev6 (subvec secs (- n 8) (- n 2))
+            avg2 (/ (reduce + last2) 2)
+            avg6 (/ (reduce + prev6) 6)
+            delta (- avg2 avg6)]
+        (when (>= delta 180) delta)))))
+
+(defn- slowing-laps
+  "Flags for each lap that belongs to a slowing window: the last two laps
+  average at least three minutes slower than the six before them."
+  [lap-seconds]
+  (let [secs (vec lap-seconds)
+        n (count secs)
+        marks (loop [i 7 marks #{}]
+                (if (>= i n)
+                  marks
+                  (let [avg2 (/ (+ (nth secs (dec i)) (nth secs i)) 2)
+                        prev6 (/ (reduce + (subvec secs (- i 7) (dec i))) 6)]
+                    (recur (inc i)
+                           (if (>= (- avg2 prev6) 180)
+                             (conj marks (dec i) i)
+                             marks)))))]
+    (mapv #(contains? marks %) (range n))))
 
 (defn- axis-max-seconds [rows]
   (let [max-s (apply max 0 (map :time-seconds rows))
@@ -241,42 +308,56 @@
                         :font-variant-numeric "tabular-nums"}}
          (str lap)])]]]])
 
-(defn- byu-lap-bar [name lap seconds pace color]
-  [:div {:class "lap-bar"
+(defn- byu-lap-bar [name lap seconds pace color slowing?]
+  [:div {:class "lap-bar byu-lap-bar"
          :data-tip (when seconds
                      (str name " · Lap " lap " · "
                           (time/pace seconds) " · "
                           (time/pace pace) "/km · "
                           (time/minutes-seconds (spare seconds)) " to spare"))
-         :style {:flex "1 1 0"
-                 :min-width "1px"
-                 :height "100%"
-                 :background color}}])
+         :style (cond-> {:flex "1 1 0"
+                         :min-width "1px"
+                         :height "100%"
+                         :background-color color}
+                  slowing?
+                  (assoc :background-image
+                         "linear-gradient(to top, rgba(0,0,0,0.32) 50%, rgba(0,0,0,0) 50%)"))}])
 
 (defn- byu-pace-row [row max-laps bucket-mode field]
   (let [{:keys [position name href lap-seconds lap-paces]} row
         own (median (lap-pace-list row))
-        bars (if (seq lap-seconds)
-               (for [i (range max-laps)]
-                 (let [seconds (nth lap-seconds i nil)
-                       pace (when seconds (nth lap-paces i seconds))
-                       reference (if (= :field-median bucket-mode)
-                                   (nth field i nil)
-                                   own)
-                       color (when seconds (relative-lap-color pace reference))]
-                   (with-meta (byu-lap-bar name (inc i) seconds pace color)
-                     {:key i})))
-               [])]
+        margins (rolling-margins lap-seconds)
+        laps (count lap-seconds)
+        slow (slowing lap-seconds)
+        slow-flags (slowing-laps lap-seconds)
+        bars (for [i (range laps)]
+               (let [seconds (nth lap-seconds i nil)
+                     pace (when seconds (nth lap-paces i seconds))
+                     reference (if (= :field-median bucket-mode)
+                                 (nth field i nil)
+                                 own)
+                     color (when seconds
+                             (if (= :margin bucket-mode)
+                               (margin-color (nth margins i nil))
+                               (relative-lap-color pace reference)))]
+                 (with-meta (byu-lap-bar name (inc i) seconds pace color
+                                         (nth slow-flags i false))
+                   {:key i})))
+        filler (when (< laps max-laps)
+                 (with-meta
+                   [:div {:style {:flex-grow (- max-laps laps)
+                                  :flex-basis "0"}}]
+                   {:key :stopped}))]
     (with-meta
       [:tr
        [:td {:style num-cell} position]
-       (name-cell href name {:truncate? true})
+       (name-cell href name {:truncate? true :slowing slow})
        [:td {:style {:padding "0.1rem 0.6rem" :border-bottom "0"}}
         (if (seq lap-seconds)
           (into [:div {:style {:display "flex"
                                :gap "1px"
                                :height "1.35rem"}}]
-                bars)
+                (if filler (concat bars [filler]) bars))
           [:span {:style {:color "var(--faint)"}} "—"])]]
       {:key position})))
 
@@ -316,6 +397,13 @@
   [[:own-median "Own median"]
    [:field-median "Field median"]])
 
+(defn- bucket-modes-for [format]
+  (cond-> bucket-modes
+    (= :byu format) (conj [:margin "Margin"])))
+
+(defn- margin-legend []
+  (mapv (fn [[_ label color]] [color label]) margin-buckets))
+
 (def ^:private relative-legend
   [["var(--lap-pace-1)" "over 10% faster"]
    ["var(--lap-pace-2)" "0–10% faster"]
@@ -348,8 +436,31 @@
           ^{:key id}
           (mode-button id label mode on-mode))))
 
-(defn- bucket-legend [_bucket-mode]
-  (let [items relative-legend]
+(defn- bucket-legend [bucket-mode format]
+  (let [byu? (= :byu format)
+        items (if (and (= :margin bucket-mode) byu?)
+                (margin-legend)
+                relative-legend)
+        item-style {:display "inline-flex" :align-items "center" :gap "0.3rem"}
+        swatch-style {:display "inline-block"
+                      :width "0.9rem"
+                      :height "0.9rem"
+                      :border-radius "2px"
+                      :border "1px solid var(--border)"}
+        extras (when byu?
+                 [^{:key "slowing-lap"}
+                  [:span {:style item-style}
+                   [:span {:aria-hidden "true"
+                           :style (assoc swatch-style
+                                         :background "var(--margin-4)"
+                                         :background-image
+                                         "linear-gradient(to top, rgba(0,0,0,0.32) 50%, rgba(0,0,0,0) 50%)")}]
+                   [:span {:style {:color "var(--muted)"}} "slowing lap"]]
+                  ^{:key "slowing-runner"}
+                  [:span {:style item-style}
+                   [:span {:aria-hidden "true"
+                           :style {:color "var(--danger)" :font-size "0.75rem"}} "▼"]
+                   [:span {:style {:color "var(--muted)"}} "slowing runner"]]])]
     (into [:div {:aria-label "Lap color legend"
                  :style {:display "flex"
                          :flex-wrap "wrap"
@@ -357,21 +468,16 @@
                          :gap "0.75rem"
                          :margin-top "0.75rem"
                          :font-size "0.8rem"}}]
-          (for [[color label] items]
-            ^{:key label}
-            [:span {:style {:display "inline-flex"
-                            :align-items "center"
-                            :gap "0.3rem"}}
-             [:span {:aria-hidden "true"
-                     :style {:display "inline-block"
-                             :width "0.9rem"
-                             :height "0.9rem"
-                             :border-radius "2px"
-                             :background color
-                             :border "1px solid var(--border)"}}]
-             [:span {:style {:color "var(--muted)"}} label]]))))
+          (concat
+           (for [[color label] items]
+             ^{:key label}
+             [:span {:style item-style}
+              [:span {:aria-hidden "true"
+                      :style (assoc swatch-style :background color)}]
+              [:span {:style {:color "var(--muted)"}} label]])
+           extras))))
 
-(defn- bucket-switch [bucket-mode on-bucket-mode]
+(defn- bucket-switch [format bucket-mode on-bucket-mode]
   [:div {:style {:display "flex"
                  :align-items "center"
                  :gap "0.5rem"
@@ -382,7 +488,7 @@
                 :aria-label "Lap color buckets"
                 :style {:display "inline-flex"
                         :gap "0.35rem"}}]
-         (for [[value label] bucket-modes]
+         (for [[value label] (bucket-modes-for format)]
            ^{:key value}
            (mode-button value label bucket-mode on-bucket-mode)))])
 
@@ -391,7 +497,10 @@
   (let [format (:format event)
         views (fmt/race-views format)
         mode (fmt/resolve-view views (or mode :ranking))
-        pace? (= :pace mode)]
+        pace? (= :pace mode)
+        bucket-mode (if (and (not= :byu format) (= :margin bucket-mode))
+                      :own-median
+                      (or bucket-mode :own-median))]
     [:<>
      [:a {:href home-href
           :style {:color "var(--link)" :text-decoration "none"}}
@@ -403,10 +512,8 @@
      (when event
        (mode-switch views mode on-mode))
      (when (and event pace?)
-       (bucket-switch (or bucket-mode :own-median) on-bucket-mode))
+       (bucket-switch format bucket-mode on-bucket-mode))
      (when (and event pace?)
-       (bucket-legend (or bucket-mode :own-median)))
+       (bucket-legend bucket-mode format))
      (when event
-       (standings-table standings mode
-                        (or bucket-mode :own-median)
-                        format))]))
+       (standings-table standings mode bucket-mode format))]))

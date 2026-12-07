@@ -36,6 +36,16 @@
   --lap-pace-4: #4a7fb8;
   --lap-pace-5: #2a5d9c;
   --lap-pace-6: #143d75;
+  --margin-0: #f4f4f4;
+  --margin-1: #fbe9e9;
+  --margin-2: #f8dcdc;
+  --margin-3: #f4cccc;
+  --margin-4: #efbcbc;
+  --margin-5: #e7a5a5;
+  --margin-6: #db8585;
+  --margin-7: #c85e5e;
+  --margin-8: #a83232;
+  --margin-edge: rgba(0, 0, 0, 0.16);
 }
 
 :root[data-theme="dark"] {
@@ -76,6 +86,16 @@
   --lap-pace-4: #7fa9cc;
   --lap-pace-5: #accbe6;
   --lap-pace-6: #dcebf8;
+  --margin-0: #f5f5f5;
+  --margin-1: #f3e0e0;
+  --margin-2: #efd0d0;
+  --margin-3: #e9bebe;
+  --margin-4: #e0a6a6;
+  --margin-5: #d48989;
+  --margin-6: #c56969;
+  --margin-7: #b24949;
+  --margin-8: #963030;
+  --margin-edge: rgba(255, 255, 255, 0.2);
 }
 
 html,
@@ -132,6 +152,10 @@ body {
 
 .lap-bar {
   position: relative;
+}
+
+.byu-lap-bar {
+  box-shadow: inset 0 0 0 1px var(--margin-edge);
 }
 
 .lap-bar:hover {

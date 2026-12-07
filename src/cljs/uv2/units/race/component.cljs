@@ -9,7 +9,7 @@
 (def ^:private mode-key "uv2.race.view-mode")
 (def ^:private modes #{:ranking :pace})
 (def ^:private bucket-key "uv2.race.bucket-mode")
-(def ^:private bucket-modes #{:own-median :field-median})
+(def ^:private bucket-modes #{:own-median :field-median :margin})
 
 (defn- stored-mode []
   (try
