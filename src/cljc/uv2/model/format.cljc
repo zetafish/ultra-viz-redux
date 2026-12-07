@@ -9,7 +9,7 @@
 
 (def ^:private default-config
   {:race/views [{:id :ranking :label "Ranking"}
-                {:id :pace :label "Pace"}]
+                {:id :pace :label "Laps"}]
    :runner/views [{:id :pace :label "Pace"}
                   {:id :projection :label "Projection"}]
    :race/ranking :default
@@ -20,7 +20,7 @@
   {:timed default-config
    :distance default-config
    :byu {:race/views [{:id :ranking :label "Ranking"}
-                      {:id :pace :label "Yards"}]
+                      {:id :pace :label "Laps"}]
          :runner/views [{:id :pace :label "Yards"}]
          :race/ranking :byu
          :race/pace :hourly

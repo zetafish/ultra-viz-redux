@@ -4,7 +4,7 @@
 
 (deftest default-views-test
   (doseq [format [:timed :distance "timed" nil :unknown]]
-    (is (= ["Ranking" "Pace"] (mapv :label (fmt/race-views format))))
+    (is (= ["Ranking" "Laps"] (mapv :label (fmt/race-views format))))
     (is (= ["Pace" "Projection"] (mapv :label (fmt/runner-views format))))
     (is (= :default (fmt/race-ranking format)))
     (is (= :timeline (fmt/race-pace format)))
@@ -12,7 +12,7 @@
 
 (deftest byu-views-test
   (doseq [format [:byu "byu"]]
-    (is (= [{:id :ranking :label "Ranking"} {:id :pace :label "Yards"}]
+    (is (= [{:id :ranking :label "Ranking"} {:id :pace :label "Laps"}]
            (fmt/race-views format)))
     (is (= [{:id :pace :label "Yards"}] (fmt/runner-views format)))
     (is (= :byu (fmt/race-ranking format)))

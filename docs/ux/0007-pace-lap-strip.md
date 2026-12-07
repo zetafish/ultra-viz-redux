@@ -7,7 +7,7 @@
 
 ## Decision
 
-The race page has two table modes, selected by a `[Ranking] [Pace]` switch.
+The race page has two table modes, selected by a `[Ranking] [Laps]` switch.
 
 Ranking is the current standings table. Pace replaces each row with
 `Pos | Name | timeline`, where the last cell is a horizontal strip of one bar

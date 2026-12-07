@@ -84,12 +84,12 @@
         buttons (drop 2 switch)]
     (is (= :div (first switch)))
     (is (= "Table view" (get-in switch [1 :aria-label])))
-    (is (= ["Ranking" "Pace"] (mapv last buttons)))
+    (is (= ["Ranking" "Laps"] (mapv last buttons)))
     (is (= [true false] (mapv #(get-in % [1 :aria-pressed]) buttons)))
     (is (= [false true]
            (mapv #(get-in % [1 :aria-pressed])
                  (drop 2 (nth (render {:mode :pace}) 3)))))
-    (is (= ["Ranking" "Yards"]
+    (is (= ["Ranking" "Laps"]
            (mapv last (drop 2 (nth (render {:event (assoc data :format :byu)})
                                    3)))))))
 

@@ -13,8 +13,9 @@ Every BYU lap starts on the hour, so lap durations cluster just under 60 minutes
 and the timed-race strip, which sizes bars by lap duration on a shared
 multi-hour axis, makes every lap look the same width. For BYU:
 
-- **Button label.** The `Pace` button is labeled `Yards`; the view id stays
-  `:pace` so the renderer and stored mode are shared with timed races.
+- **Button label.** The `Laps` button (race page) and `Yards` button (runner
+  page) share the view id `:pace`, so the renderer and stored mode are shared
+  with timed races.
 - **Pace view.** The axis becomes one fixed-width cell per lap; each cell is one
   hour. Every lap cell is the same width regardless of lap time, so the strip
   reads as an hourly barcode. Color carries the comparison, using the existing
