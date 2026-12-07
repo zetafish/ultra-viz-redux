@@ -33,6 +33,28 @@
         header (nth (render {:runner-select picker}) 1)]
     (is (= picker (nth header 2)))))
 
+(deftest compare-select-test
+  (let [picker [:div "compare"]
+        header (nth (render {:runner-select [:div "picker"]
+                             :compare-select picker}) 1)
+        controls (nth header 2)]
+    (is (= "runner-controls" (get-in controls [1 :class])))
+    (is (= [:div "picker"] (nth controls 2)))
+    (is (= picker (nth controls 3)))))
+
+(deftest compare-legend-test
+  (let [page (assoc page :chart {:compare {:name "Bert"}})
+        hiccup (view/runner-view {:race-href "#/race/a"
+                                  :page page
+                                  :state {:loading? false}
+                                  :chart [:div "chart"]})
+        section (nth hiccup 2)
+        legend (nth section 3)]
+    (is (= [:div "chart"] (last section)))
+    (is (= "chart-legend" (get-in legend [1 :class])))
+    (is (= ["Anna de Vries" "Bert"]
+           (mapv (fn [item] (last (nth item 3))) (drop 2 legend))))))
+
 (deftest stats-test
   (let [hiccup (render {})
         stats (last hiccup)

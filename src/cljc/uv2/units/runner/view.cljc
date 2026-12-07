@@ -1,15 +1,18 @@
 (ns uv2.units.runner.view
   (:require [uv2.view.flag :as flag]))
 
-(defn- header [{:keys [name race date] flag-src :flag} runner-select race-href]
+(defn- header [{:keys [name race date] flag-src :flag}
+               runner-select compare-select race-href]
   [:<>
    [:a {:href race-href
         :class "runner-race-link"}
     [:span (flag/icon flag-src)]
     [:span (str race " · " date)]]
-   (if runner-select
-     runner-select
-     [:h1 name])])
+   (if (and runner-select compare-select)
+     [:div {:class "runner-controls"} runner-select compare-select]
+     (if runner-select
+       runner-select
+       [:h1 name]))])
 
 (def ^:private stat-box
   {:border "1px solid var(--border)"
@@ -67,16 +70,31 @@
           ^{:key value}
           (chart-button value label mode on-mode))))
 
+(defn- compare-legend [name compare]
+  [:div {:class "chart-legend" :aria-label "Chart series"}
+   [:span {:class "chart-legend-item"}
+    [:span {:class "chart-swatch"
+            :style {:background "var(--link)"}
+            :aria-hidden "true"}]
+    [:span name]]
+   [:span {:class "chart-legend-item"}
+    [:span {:class "chart-swatch"
+            :style {:background "var(--chart-compare)"}
+            :aria-hidden "true"}]
+    [:span (:name compare)]]])
+
 (defn runner-view [{:keys [race-href page state chart chart-mode on-chart-mode
-                           runner-select]}]
+                           runner-select compare-select]}]
   [:<>
    (cond
-     page (header page runner-select race-href)
+     page (header page runner-select compare-select race-href)
      (:error state) [:h1 "Runner not found"]
      :else [:p "Loading runner..."])
    (when (and page chart)
      [:section {:style {:margin-top "1.5rem"}}
       (chart-switch (or chart-mode :pace) on-chart-mode)
+      (when-let [compare (:compare (:chart page))]
+        (compare-legend (:name page) compare))
       chart])
    (when page
      (stats (:stats page)))])

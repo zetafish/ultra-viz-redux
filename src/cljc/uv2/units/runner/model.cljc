@@ -107,6 +107,23 @@
        :cum-pace-max (reduce max cum-paces)
        :fastest (reduce (fn [a b] (if (< (second b) (second a)) b a)) points)})))
 
+(defn- with-compare [chart compare-runner]
+  (if-let [other (and chart compare-runner (pace-chart compare-runner))]
+    (let [x-max (max (:x-max chart) (:x-max other))
+          interval (chunky-interval x-max)]
+      (-> chart
+          (assoc :x-axis-max (* interval 12)
+                 :x-interval interval
+                 :pace-min (min (:pace-min chart) (:pace-min other))
+                 :pace-max (max (:pace-max chart) (:pace-max other))
+                 :cum-pace-min (min (:cum-pace-min chart) (:cum-pace-min other))
+                 :cum-pace-max (max (:cum-pace-max chart) (:cum-pace-max other))
+                 :compare {:name (:runner/name compare-runner)
+                           :points (:points other)
+                           :cum-points (:cum-points other)
+                           :cum-runs (:cum-runs other)})))
+    chart))
+
 (defn- find-race [races slug]
   (some (fn [race] (when (= slug (:race/slug race)) race)) races))
 
@@ -118,18 +135,21 @@
                       :bib (:runner/bib r)
                       :position (:standing/position r)}))))
 
-(defn page-data [races events slug runner ->date]
-  (when runner
-    (let [race (find-race races slug)
-          e (event/find-event events slug)
-          name (or (:race/name race) (:event/name e))
-          code (or (:race/country race) (:event/country e))
-          start (or (:race/started-at race) (:event/start e))]
-      (when name
-        (let [chart (pace-chart runner)]
-          (cond-> {:name (:runner/name runner)
-                   :flag (country/flag-src code)
-                   :race name
-                   :date (->date start)
-                   :stats (stats runner)}
-            chart (assoc :chart chart)))))))
+(defn page-data
+  ([races events slug runner ->date]
+   (page-data races events slug runner ->date nil))
+  ([races events slug runner ->date compare-runner]
+   (when runner
+     (let [race (find-race races slug)
+           e (event/find-event events slug)
+           name (or (:race/name race) (:event/name e))
+           code (or (:race/country race) (:event/country e))
+           start (or (:race/started-at race) (:event/start e))]
+       (when name
+         (let [chart (with-compare (pace-chart runner) compare-runner)]
+           (cond-> {:name (:runner/name runner)
+                    :flag (country/flag-src code)
+                    :race name
+                    :date (->date start)
+                    :stats (stats runner)}
+             chart (assoc :chart chart))))))))

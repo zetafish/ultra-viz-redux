@@ -86,6 +86,40 @@
            (:cum-runs chart)))
     (is (= [[900 7900]] (:pauses chart)))))
 
+(deftest pace-chart-compare-test
+  (let [primary (assoc runner
+                       :standing/lap-seconds [300 320 280]
+                       :standing/lap-paces [300 320 280])
+        other {:runner/id "bert"
+               :runner/name "Bert"
+               :standing/lap-seconds [400 400]
+               :standing/lap-paces [360 340]}
+        chart (:chart (model/page-data [] events "a" primary
+                                       (constantly "DATE") other))]
+    (is (= {:name "Bert"
+            :points [[400 360] [800 340]]
+            :cum-points [[400 360] [800 350]]
+            :cum-runs [{:slow? false :points [[400 360] [800 350]]}]}
+           (:compare chart)))
+    (is (= {:x-interval 120
+            :x-axis-max 1440
+            :pace-min 280
+            :pace-max 360
+            :cum-pace-min 300
+            :cum-pace-max 360}
+           (select-keys chart [:x-interval :x-axis-max :pace-min :pace-max
+                               :cum-pace-min :cum-pace-max])))))
+
+(deftest pace-chart-compare-without-laps-test
+  (let [primary (assoc runner
+                       :standing/lap-seconds [300 320 280]
+                       :standing/lap-paces [300 320 280])
+        other {:runner/id "bert" :runner/name "Bert"}
+        chart (:chart (model/page-data [] events "a" primary
+                                       (constantly "DATE") other))]
+    (is (nil? (:compare chart)))
+    (is (= 1440 (:x-axis-max chart)))))
+
 (deftest runner-options-test
   (is (= [{:id "1" :name "Anna" :bib "10" :position 1}
           {:id "2" :name "Bert" :bib "20" :position 2}]

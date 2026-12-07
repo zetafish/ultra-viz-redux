@@ -54,27 +54,26 @@
                                    :formatter (fn [_] (time/pace pace))}}))
     data))
 
-(defn- line-series [name points line]
-  #js {:name name
-       :type "line"
-       :symbol "circle"
-       :symbolSize 5
-       :lineStyle #js {:color line :width 2}
-       :itemStyle #js {:color line}
-       :data (clj->js points)})
+(defn- line-series
+  ([name id points line] (line-series name id points line "solid"))
+  ([name id points line line-type]
+   #js {:id id
+        :name name
+        :type "line"
+        :symbol "circle"
+        :symbolSize 5
+        :lineStyle #js {:color line :width 2 :type line-type}
+        :itemStyle #js {:color line}
+        :data (clj->js points)}))
 
-(defn- cum-series [cum-runs line]
+(defn- cum-series [name prefix cum-runs line]
   (let [arr #js []]
-    (doseq [{:keys [slow? points]} cum-runs]
-      (.push arr #js {:name "Cumulative pace"
-                      :type "line"
-                      :symbol "circle"
-                      :symbolSize 5
-                      :lineStyle #js {:color line
-                                      :width 2
-                                      :type (if slow? "dotted" "solid")}
-                      :itemStyle #js {:color line}
-                      :data (clj->js points)}))
+    (doseq [[i {:keys [slow? points]}] (map-indexed vector cum-runs)]
+      (.push arr (line-series name
+                              (str prefix "-" i)
+                              points
+                              line
+                              (if slow? "dotted" "solid"))))
     arr))
 
 (defn- pause-area [pauses]
@@ -86,9 +85,31 @@
                                 [{:xAxis start} {:xAxis end}])
                               pauses))}))
 
-(defn- chart-option [{:keys [points cum-runs pauses x-axis-max x-interval
-                            pace-min pace-max pace-over
-                            cum-pace-min cum-pace-max fastest]} name mode]
+(defn- nearest-index [points elapsed]
+  (second (apply min-key
+                 first
+                 (map-indexed (fn [i [t _]]
+                                [(js/Math.abs (- t elapsed)) i])
+                              points))))
+
+(defn- tooltip-row [{:keys [name points]} elapsed]
+  (let [idx (nearest-index points elapsed)
+        [lap-elapsed pace] (nth points idx)
+        prev-elapsed (if (pos? idx) (first (nth points (dec idx))) 0)]
+    (str "<b>Lap " (inc idx) "</b> · " name " · "
+         (time/pace (- lap-elapsed prev-elapsed)) " · "
+         (time/pace pace) "/km")))
+
+(defn- tooltip-html [primary compare params]
+  (let [{:keys [axisValue value]} (first (js->clj params :keywordize-keys true))
+        elapsed (or axisValue (first value))]
+    (->> (cond-> [(tooltip-row primary elapsed)]
+           compare (conj (tooltip-row compare elapsed)))
+         (str/join "<br/>"))))
+
+(defn- chart-option [{:keys [points cum-points cum-runs pauses x-axis-max
+                             x-interval pace-min pace-max pace-over
+                             cum-pace-min cum-pace-max fastest compare]} name mode]
   (let [cum? (= :cum-pace mode)
         low (if cum? cum-pace-min pace-min)
         high (if cum? cum-pace-max pace-max)
@@ -100,6 +121,8 @@
         background (css-var "--bg")
         text (css-var "--text")
         line (css-var "--link")
+        compare-line (css-var "--chart-compare")
+        compare-note (when compare (str " compared with " (:name compare)))
         over-note (when (and (not cum?) (seq pace-over))
                     (let [n (count pace-over)]
                       (str " " n (if (= 1 n) " lap is" " laps are")
@@ -108,20 +131,38 @@
                    " Dotted segments mark laps slower than three times the median, such as stops.")
         pause-note (when (seq pauses) " Gray bands mark pauses.")
         pause (pause-area pauses)
-        pace-series (line-series "Pace" points line)
-        _ (when-not cum?
-            (aset pace-series "markPoint"
-                  #js {:data (mark-data fastest pace-over y-max
-                                        background muted line)}))
-        series (if cum? (cum-series cum-runs line) #js [pace-series])
-        _paused (when (and pause (pos? (alength series)))
-                  (aset (aget series 0) "markArea" pause))]
+        primary {:name name
+                 :points (if cum? cum-points points)}
+        compare-info (when compare
+                       {:name (:name compare)
+                        :points (if cum? (:cum-points compare)
+                                    (:points compare))})
+        primary-series (if cum?
+                         (cum-series name "primary" cum-runs line)
+                         #js [(line-series name "primary-0" points line)])
+        compare-series (when compare
+                         (if cum?
+                           (cum-series (:name compare) "compare"
+                                       (:cum-runs compare) compare-line)
+                           #js [(line-series (:name compare) "compare-0"
+                                             (:points compare) compare-line)]))
+        _over (when-not cum?
+                (aset (aget primary-series 0) "markPoint"
+                      #js {:data (mark-data fastest pace-over y-max
+                                            background muted line)}))
+        _pause (when (and pause (pos? (alength primary-series)))
+                 (aset (aget primary-series 0) "markArea" pause))
+        _compare (when compare-series
+                   (doseq [s compare-series]
+                     (.push primary-series s)))
+        series primary-series]
     #js {:animation false
          :aria #js {:enabled true
                     :description (if cum?
                                    (str "Cumulative average pace over elapsed time for "
-                                        name "." cum-note pause-note)
+                                        name compare-note "." cum-note pause-note)
                                    (str "Lap pace over elapsed time for " name
+                                        compare-note
                                         ". An open circle marks the fastest lap."
                                         over-note pause-note))}
          :grid #js {:left 8 :right 16 :top 16 :bottom 8 :containLabel true}
@@ -131,21 +172,7 @@
                        :textStyle #js {:color text}
                        :formatter (fn [params]
                                     (when (pos? (alength params))
-                                      (let [p (aget params 0)
-                                            [elapsed pace] (js->clj (.-value p))
-                                            idx (second (apply min-key
-                                                               first
-                                                               (map-indexed
-                                                                (fn [i [t _]]
-                                                                  [(js/Math.abs (- t elapsed)) i])
-                                                                points)))
-                                            prev-elapsed (if (pos? idx)
-                                                           (first (nth points (dec idx)))
-                                                           0)]
-                                        (str "<b>Lap " (inc idx) "</b> · "
-                                             (time/pace (- elapsed prev-elapsed))
-                                             " · "
-                                             (time/pace pace) "/km"))))}
+                                      (tooltip-html primary compare-info params)))}
          :xAxis #js {:type "value"
                      :min 0
                      :max x-axis-max
@@ -206,7 +233,8 @@
     (js/localStorage.setItem chart-mode-key (name mode))
     (catch :default _ nil)))
 
-(defn- runner-picker [runners current-id slug]
+(defn- runner-picker
+  [{:keys [runners current-id placeholder allow-none? on-select variant]}]
   (r/with-let [open? (r/atom false)
                query (r/atom "")
                input (r/atom nil)]
@@ -222,60 +250,75 @@
                              runners))
           select! (fn [id]
                     (reset! open? false)
-                    (when (not= (str id) (str current-id))
-                      (rfe/push-state :uv2.routes/runner
-                                      {:event-id slug
-                                       :runner-id (str id)})))]
+                    (when on-select (on-select id)))
+          trigger [:button {:type "button"
+                            :class "runner-picker-trigger"
+                            :aria-haspopup "listbox"
+                            :aria-expanded (str (boolean @open?))
+                            :on-click (fn []
+                                        (swap! open? not)
+                                        (reset! query ""))}
+                   [:span (or (:name current) placeholder (str current-id))]
+                   [:span {:class "runner-picker-caret" :aria-hidden "true"} "▾"]]
+          panel (when @open?
+                  [:div {:class "runner-picker-panel"}
+                   [:input {:ref #(reset! input %)
+                            :class "runner-picker-filter"
+                            :type "text"
+                            :placeholder "Filter by name or bib"
+                            :value @query
+                            :on-change #(reset! query (.. % -target -value))
+                            :on-key-down (fn [e]
+                                           (when (= "Escape" (.-key e))
+                                             (reset! open? false)))}]
+                   [:div {:class "runner-picker-list"
+                          :role "listbox"
+                          :aria-label (if (= variant :inline)
+                                        "Compare with runner"
+                                        "Runner")}
+                    (when allow-none?
+                      [:div {:class "runner-picker-option"
+                             :role "option"
+                             :aria-selected (str (nil? current))
+                             :on-click #(select! nil)}
+                       "No comparison"])
+                    (if (seq matches)
+                      (for [{:keys [id name bib position]} matches]
+                        ^{:key id}
+                        [:div {:class "runner-picker-option"
+                               :role "option"
+                               :aria-selected (str (= (str id) (str current-id)))
+                               :on-click #(select! id)}
+                         [:span (if position (str position ". " name) name)]
+                         (when bib
+                           [:span {:class "runner-picker-bib"} (str "bib " bib)])])
+                      [:div {:class "runner-picker-empty"} "No runners match."])]])]
       (r/after-render
        (fn []
          (when (and @open? @input)
            (.focus @input))))
-      [:div {:class "runner-picker"}
-       (when @open?
-         [:div {:class "runner-picker-backdrop"
-                :on-click #(reset! open? false)}])
-       [:h1 {:class "runner-picker-heading"}
-        [:button {:type "button"
-                  :class "runner-picker-trigger"
-                  :aria-haspopup "listbox"
-                  :aria-expanded (str (boolean @open?))
-                  :on-click (fn []
-                              (swap! open? not)
-                              (reset! query ""))}
-         [:span (or (:name current) (str current-id))]
-         [:span {:class "runner-picker-caret" :aria-hidden "true"} "▾"]]]
-       (when @open?
-         [:div {:class "runner-picker-panel"}
-          [:input {:ref #(reset! input %)
-                   :class "runner-picker-filter"
-                   :type "text"
-                   :placeholder "Filter by name or bib"
-                   :value @query
-                   :on-change #(reset! query (.. % -target -value))
-                   :on-key-down (fn [e]
-                                  (when (= "Escape" (.-key e))
-                                    (reset! open? false)))}]
-          [:div {:class "runner-picker-list"
-                 :role "listbox"
-                 :aria-label "Runner"}
-           (if (seq matches)
-             (for [{:keys [id name bib position]} matches]
-               ^{:key id}
-               [:div {:class "runner-picker-option"
-                      :role "option"
-                      :aria-selected (str (= (str id) (str current-id)))
-                      :on-click #(select! id)}
-                [:span (if position (str position ". " name) name)]
-                (when bib
-                  [:span {:class "runner-picker-bib"} (str "bib " bib)])])
-             [:div {:class "runner-picker-empty"} "No runners match."])]])])))
+      (if (= variant :inline)
+        [:div {:class "runner-picker runner-picker-inline"}
+         [:span {:class "runner-picker-label"} "Compare with"]
+         (when @open?
+           [:div {:class "runner-picker-backdrop"
+                  :on-click #(reset! open? false)}])
+         trigger
+         panel]
+        [:div {:class "runner-picker"}
+         (when @open?
+           [:div {:class "runner-picker-backdrop"
+                  :on-click #(reset! open? false)}])
+         [:h1 {:class "runner-picker-heading"} trigger]
+         panel]))))
 
 (defn- standing-row [standings runner-id]
   (some (fn [r] (when (= (str runner-id) (str (:runner/id r))) r))
         standings))
 
 (defn page [slug runner-id]
-  (r/with-let [chart-mode (r/atom (stored-chart-mode))]
+  (r/with-let [chart-mode (r/atom (stored-chart-mode))
+               compare-id (r/atom nil)]
     (let [_theme @(rf/subscribe [:uv2.theme/mode])
           races @(rf/subscribe [:uv2.core/races])
           events @(rf/subscribe [:uv2.core/events])
@@ -283,13 +326,38 @@
           state @(rf/subscribe [:uv2.core/runner slug runner-id])
           rows (:data standings)
           runner (or (:data state) (standing-row rows runner-id))
-          page (model/page-data races events slug runner format/date)]
+          options (model/runner-options rows)
+          compare-runners (filterv (fn [r]
+                                     (not= (str (:id r)) (str runner-id)))
+                                   options)
+          compare-runner (when @compare-id
+                           (standing-row rows @compare-id))
+          page (model/page-data races events slug runner format/date
+                                compare-runner)]
       (view/runner-view
        {:race-href (rfe/href :uv2.routes/race {:event-id slug})
         :page page
-        :runner-select (when (seq rows)
-                         [runner-picker (model/runner-options rows)
-                          runner-id slug])
+        :runner-select
+        (when (seq rows)
+          [runner-picker {:runners options
+                          :current-id runner-id
+                          :variant :heading
+                          :on-select (fn [id]
+                                       (when (= (str id) (str @compare-id))
+                                         (reset! compare-id nil))
+                                       (when (not= (str id) (str runner-id))
+                                         (rfe/push-state
+                                          :uv2.routes/runner
+                                          {:event-id slug
+                                           :runner-id (str id)})))}])
+        :compare-select
+        (when (seq compare-runners)
+          [runner-picker {:runners compare-runners
+                          :current-id @compare-id
+                          :placeholder "—"
+                          :allow-none? true
+                          :variant :inline
+                          :on-select #(reset! compare-id %)}])
         :chart (when-let [data (:chart page)]
                  (pace-chart data (:name page) @chart-mode))
         :chart-mode @chart-mode

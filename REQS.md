@@ -36,10 +36,33 @@ remain for the direct-URL fixture pages.
 ## R4. Runner detail page (✅ DONE)
 
 Clicking a runner in the standings table navigates to a runner detail page.
-The page shows the runner's name, event context, a chart switchable between lap
-pace and cumulative average pace over elapsed time, and current stats: position, laps, distance, time, avg pace, and
-last lap. For onboarded races the stats come from the stored snapshot; the
-catalog fixtures remain for fixture pages.
+The header shows the event context and a runner picker that switches to another
+runner in the same race, filterable by name or bib, without leaving the page.
+Below it is a chart whose two views are defined in R4.1 and R4.2, followed by
+current stats: position, laps, distance, time, avg pace, and last lap. For
+onboarded races the stats come from the stored snapshot; the catalog fixtures
+remain for fixture pages.
+
+## R4.1. Runner pace view (✅ DONE)
+
+The chart's `Pace` view plots each lap's pace over elapsed time. The fastest lap
+is marked, and stop laps are pinned to the top edge as labelled triangles and
+shaded as gray pause columns so they do not flatten the axis.
+
+## R4.2. Runner cumulative pace view (✅ DONE)
+
+The chart's `Cum Pace` view plots the running average pace over elapsed time:
+total elapsed time divided by total distance covered so far. The segment through
+a stop lap is dotted and the pause is shaded gray, so a stop reads as stopped
+time rather than as a worsening of pace.
+
+## R4.3. Runner comparison (✅ DONE)
+
+Next to the runner picker is a `Compare with` picker, empty by default. It
+lists the other runners in the race and can be cleared with `No comparison`.
+Selecting one draws that runner's series on the pace chart in both views, in a
+second color with a legend naming both runners, on axes that cover both. The
+hover shows one row per runner with the lap number, name, lap time, and pace.
 
 ## R5. Admin onboards races (✅ DONE)
 

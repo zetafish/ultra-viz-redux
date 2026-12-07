@@ -10,6 +10,7 @@
   --border-strong: #cccccc;
   --border-input: #bbbbbb;
   --link: #1a0dab;
+  --chart-compare: #b45309;
   --primary: #1a0dab;
   --on-primary: #ffffff;
   --danger: #dc143c;
@@ -45,6 +46,7 @@
   --border-strong: #3d3d3d;
   --border-input: #555555;
   --link: #8ab4f8;
+  --chart-compare: #fbbf24;
   --primary: #8ab4f8;
   --on-primary: #111111;
   --danger: #ff8a80;
@@ -163,6 +165,50 @@ body {
   position: relative;
   display: inline-block;
   max-width: 100%;
+}
+
+.runner-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1.25rem;
+}
+
+.runner-picker-inline {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  font-size: 1rem;
+}
+
+.runner-picker-label {
+  color: var(--muted);
+}
+
+.runner-picker-inline .runner-picker-trigger {
+  color: var(--link);
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.chart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.chart-swatch {
+  display: inline-block;
+  width: 1rem;
+  height: 0.2rem;
+  border-radius: 1px;
 }
 
 .runner-picker-heading {
