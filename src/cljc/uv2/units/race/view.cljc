@@ -307,7 +307,7 @@
                          :background-color color}
                   slowing?
                   (assoc :background-image
-                         "linear-gradient(to top, rgba(0,0,0,0.32) 50%, rgba(0,0,0,0) 50%)"))}])
+                         "linear-gradient(to top, var(--slow-marker) 50%, transparent 50%)"))}])
 
 (defn- byu-pace-row [row max-laps bucket-mode field]
   (let [{:keys [position name href laps km lap-seconds lap-paces]} row
@@ -444,7 +444,7 @@
                            :style (assoc swatch-style
                                          :background "var(--margin-4)"
                                          :background-image
-                                         "linear-gradient(to top, rgba(0,0,0,0.32) 50%, rgba(0,0,0,0) 50%)")}]
+                                         "linear-gradient(to top, var(--slow-marker) 50%, transparent 50%)")}]
                    [:span {:style {:color "var(--muted)"}} "slowing lap"]]])]
     (into [:div {:aria-label "Lap color legend"
                  :style {:display "flex"

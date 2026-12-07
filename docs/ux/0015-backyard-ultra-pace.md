@@ -27,10 +27,13 @@ multi-hour axis, makes every lap look the same width. For BYU:
   start. A third color mode, `Margin`, tints each cell by the average time to
   spare across the last three yards: near-white at eighteen minutes or more,
   stepping in three-minute bands above ten minutes, then two-minute bands down
-  to dark red under two minutes. In this mode only, when the last two yards
+  to dark red under two minutes. The dark theme flips the ramp's luminance, as
+  the pace ramps do (UX 0007): eighteen minutes or more sits closest to the page
+  background (dark) and under two minutes is the brightest red, so the
+  near-miss end stays the most prominent in both themes. In this mode only, when the last two yards
   average three minutes or more slower per lap than the six before, the bottom
-  half of those lap cells is shaded darker, so a deceleration shows inside the
-  strip. The legend adds a `slowing lap` entry (half-shaded swatch) while Margin
+  half of those lap cells is shaded darker in the light theme and lighter in the
+  dark theme, so a deceleration shows inside the strip. The legend adds a `slowing lap` entry (half-shaded swatch) while Margin
   is selected. Margin answers a different question than pace: not how fast the
   lap was, but how close the runner is to missing the next hour.
 - **Ranking view.** The empty `Rest (m)` column is dropped and a `To spare`
