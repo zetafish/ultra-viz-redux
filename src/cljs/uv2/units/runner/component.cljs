@@ -233,6 +233,20 @@
     (js/localStorage.setItem chart-mode-key (name mode))
     (catch :default _ nil)))
 
+(def ^:private compare-key-prefix "uv2.runner.compare/")
+
+(defn- stored-compare [slug]
+  (try
+    (js/localStorage.getItem (str compare-key-prefix slug))
+    (catch :default _ nil)))
+
+(defn- store-compare! [slug id]
+  (try
+    (if id
+      (js/localStorage.setItem (str compare-key-prefix slug) (str id))
+      (js/localStorage.removeItem (str compare-key-prefix slug)))
+    (catch :default _ nil)))
+
 (defn- runner-picker
   [{:keys [runners current-id placeholder allow-none? on-select variant]}]
   (r/with-let [open? (r/atom false)
@@ -318,7 +332,13 @@
 
 (defn page [slug runner-id]
   (r/with-let [chart-mode (r/atom (stored-chart-mode))
-               compare-id (r/atom nil)]
+               compare-id (r/atom (stored-compare slug))
+               owner-slug (r/atom slug)]
+    (r/after-render
+     (fn []
+       (when (not= @owner-slug slug)
+         (reset! owner-slug slug)
+         (reset! compare-id (stored-compare slug)))))
     (let [_theme @(rf/subscribe [:uv2.theme/mode])
           races @(rf/subscribe [:uv2.core/races])
           events @(rf/subscribe [:uv2.core/events])
@@ -344,7 +364,8 @@
                           :variant :heading
                           :on-select (fn [id]
                                        (when (= (str id) (str @compare-id))
-                                         (reset! compare-id nil))
+                                         (reset! compare-id nil)
+                                         (store-compare! slug nil))
                                        (when (not= (str id) (str runner-id))
                                          (rfe/push-state
                                           :uv2.routes/runner
@@ -357,7 +378,9 @@
                           :placeholder "—"
                           :allow-none? true
                           :variant :inline
-                          :on-select #(reset! compare-id %)}])
+                          :on-select (fn [id]
+                                       (reset! compare-id id)
+                                       (store-compare! slug id))}])
         :chart (when-let [data (:chart page)]
                  (pace-chart data (:name page) @chart-mode))
         :chart-mode @chart-mode

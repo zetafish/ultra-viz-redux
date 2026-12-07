@@ -63,6 +63,7 @@ lists the other runners in the race and can be cleared with `No comparison`.
 Selecting one draws that runner's series on the pace chart in both views, in a
 second color with a legend naming both runners, on axes that cover both. The
 hover shows one row per runner with the lap number, name, lap time, and pace.
+The choice is remembered per race across reloads.
 
 ## R5. Admin onboards races (✅ DONE)
 

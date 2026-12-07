@@ -44,6 +44,9 @@ time.
 - Easier: compare pacing shape and relative slowdowns side by side.
 - Harder: the y and x bounds must be computed across both runners, and the
   tooltip must map each series back to its own laps.
-- The compare selection resets when the main runner changes to the same runner.
+- The compare choice is stored per race in `localStorage` under
+  `uv2.runner.compare/<slug>`, so it survives a reload and applies to every
+  runner page in that race. It clears when the main runner changes to the same
+  runner.
 - Accessibility: the legend and tooltip name each series in text; the aria
   description names both runners.
