@@ -130,11 +130,22 @@
                        :borderColor border
                        :textStyle #js {:color text}
                        :formatter (fn [params]
-                                    (let [p (aget params 0)
-                                          [elapsed pace] (js->clj (.-value p))]
-                                      (str (time/hms elapsed)
-                                           "<br/>"
-                                           (time/pace pace) "/km")))}
+                                    (when (pos? (alength params))
+                                      (let [p (aget params 0)
+                                            [elapsed pace] (js->clj (.-value p))
+                                            idx (second (apply min-key
+                                                               first
+                                                               (map-indexed
+                                                                (fn [i [t _]]
+                                                                  [(js/Math.abs (- t elapsed)) i])
+                                                                points)))
+                                            prev-elapsed (if (pos? idx)
+                                                           (first (nth points (dec idx)))
+                                                           0)]
+                                        (str "<b>Lap " (inc idx) "</b> · "
+                                             (time/pace (- elapsed prev-elapsed))
+                                             " · "
+                                             (time/pace pace) "/km"))))}
          :xAxis #js {:type "value"
                      :min 0
                      :max x-axis-max

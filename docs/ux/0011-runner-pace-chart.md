@@ -15,8 +15,9 @@ A `[Pace] [Cum Pace]` switch selects the series, plotted on the ECharts canvas:
   hidden (a 24-hour race shows `2h` through `24h`, two hours apart);
 - y-axis: lap pace in minutes per km, bounded below by the fastest lap and above
   by the slowest lap within three times the runner's median lap pace;
-- one line with a point per lap and an axis tooltip showing elapsed time and
-  pace;
+- one line with a point per lap and an axis tooltip showing the lap number, its
+  lap time, and its pace, in the compact `Lap 15 · 10:21 · 5:06 /km` form used
+  by the standings lap bars;
 - laps slower than that bound (stops at an aid station, a long rest) are drawn
   as a small triangle on the top edge, labelled with their real pace, so they
   cannot flatten the rest of the chart;
