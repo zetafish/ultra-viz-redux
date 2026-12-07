@@ -14,8 +14,7 @@
   (doseq [format [:byu "byu"]]
     (is (= [{:id :ranking :label "Ranking"} {:id :pace :label "Yards"}]
            (fmt/race-views format)))
-    (is (= [{:id :pace :label "Yards"} {:id :projection :label "Projection"}]
-           (fmt/runner-views format)))
+    (is (= [{:id :pace :label "Yards"}] (fmt/runner-views format)))
     (is (= :byu (fmt/race-ranking format)))
     (is (= :hourly (fmt/race-pace format)))
     (is (true? (fmt/shared-positions? format)))))

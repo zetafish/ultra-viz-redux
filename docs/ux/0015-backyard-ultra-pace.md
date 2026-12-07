@@ -36,7 +36,9 @@ multi-hour axis, makes every lap look the same width. For BYU:
   lap count skips ahead), because in a backyard ultra surviving the same number
   of hours is the same result.
 
-Timed races keep the current shared-clock strip and `Rest (m)` column.
+The runner page shows only `Yards` for BYU; the projection is meaningless when
+each lap restarts the clock, so there is no `Projection` switch. Timed races
+keep the current shared-clock strip and `Rest (m)` column.
 
 ## Evidence
 

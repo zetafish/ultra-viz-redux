@@ -88,7 +88,8 @@
        :else [:p "Loading runner..."])
      (when (and page chart)
        [:section {:style {:margin-top "1.5rem"}}
-        (chart-switch views mode on-chart-mode)
+        (when (next views)
+          (chart-switch views mode on-chart-mode))
         (when (seq legend)
           (series-legend legend))
         chart])

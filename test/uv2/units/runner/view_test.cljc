@@ -97,6 +97,6 @@
 (deftest byu-chart-test
   (let [hiccup (render {:page (assoc page :format :byu)
                         :chart [:div "chart"]})
-        switch (nth (nth hiccup 2) 2)
-        buttons (drop 2 switch)]
-    (is (= ["Yards" "Projection"] (mapv last buttons)))))
+        section (nth hiccup 2)]
+    (is (= [:div "chart"] (last section)))
+    (is (nil? (nth section 2)))))
