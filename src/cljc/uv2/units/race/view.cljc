@@ -163,6 +163,10 @@
                         :width "2.5rem")} ""]
     [:th {:style (assoc cell :border-bottom "2px solid var(--border-strong)"
                         :width "10rem")} ""]
+    [:th {:style (assoc num-cell :border-bottom "2px solid var(--border-strong)"
+                        :width "4rem")} "Laps"]
+    [:th {:style (assoc num-cell :border-bottom "2px solid var(--border-strong)"
+                        :width "7rem")} "Distance (km)"]
     [:th {:aria-label "Lap timeline"
           :style {:padding 0
                   :border-bottom "2px solid var(--border-strong)"
@@ -252,11 +256,13 @@
                      :font-size "0.95rem"}}
      (timeline-head axis)
      [:tbody
-      (for [{:keys [position name href lap-seconds lap-paces]} rows]
+      (for [{:keys [position name href laps km lap-seconds lap-paces]} rows]
         ^{:key position}
         [:tr
          [:td {:style num-cell} position]
          (name-cell href name {:truncate? true})
+         [:td {:style num-cell} laps]
+         [:td {:style num-cell} km]
          [:td {:style cell}
           (lap-bars name lap-seconds lap-paces axis bucket-mode field)]])]]))
 
@@ -267,6 +273,10 @@
                         :width "2.5rem")} ""]
     [:th {:style (assoc cell :border-bottom "2px solid var(--border-strong)"
                         :width "10rem")} ""]
+    [:th {:style (assoc num-cell :border-bottom "2px solid var(--border-strong)"
+                        :width "4rem")} "Laps"]
+    [:th {:style (assoc num-cell :border-bottom "2px solid var(--border-strong)"
+                        :width "7rem")} "Distance (km)"]
     [:th {:aria-label "Lap timeline"
           :style {:padding 0
                   :border-bottom "2px solid var(--border-strong)"
@@ -301,12 +311,12 @@
                          "linear-gradient(to top, rgba(0,0,0,0.32) 50%, rgba(0,0,0,0) 50%)"))}])
 
 (defn- byu-pace-row [row max-laps bucket-mode field]
-  (let [{:keys [position name href lap-seconds lap-paces]} row
+  (let [{:keys [position name href laps km lap-seconds lap-paces]} row
         own (median (lap-pace-list row))
         margins (rolling-margins lap-seconds)
-        laps (count lap-seconds)
+        n-laps (count lap-seconds)
         slow-flags (slowing-laps lap-seconds)
-        bars (for [i (range laps)]
+        bars (for [i (range n-laps)]
                (let [seconds (nth lap-seconds i nil)
                      pace (when seconds (nth lap-paces i seconds))
                      reference (if (= :field-median bucket-mode)
@@ -320,15 +330,17 @@
                                          (and (= :margin bucket-mode)
                                               (nth slow-flags i false)))
                    {:key i})))
-        filler (when (< laps max-laps)
+        filler (when (< n-laps max-laps)
                  (with-meta
-                   [:div {:style {:flex-grow (- max-laps laps)
+                   [:div {:style {:flex-grow (- max-laps n-laps)
                                   :flex-basis "0"}}]
                    {:key :stopped}))]
     (with-meta
       [:tr
        [:td {:style num-cell} position]
        (name-cell href name {:truncate? true})
+       [:td {:style num-cell} laps]
+       [:td {:style num-cell} km]
        [:td {:style {:padding "0.1rem 0.6rem" :border-bottom "0"}}
         (if (seq lap-seconds)
           (into [:div {:style {:display "flex"

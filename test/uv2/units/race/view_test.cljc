@@ -71,7 +71,7 @@
         headers (mapv last (nth (nth thead 1) 1))
         row (first (nth tbody 1))]
     (is (= :table (first table)))
-    (is (= ["Pos" "Name" "Laps" "Distance (km)" "Rest (m)" "Time" "Avg pace" "Last lap"]
+    (is (= ["Pos" "Name" "Laps" "Dist (km)" "Rest (m)" "Time" "Avg pace" "Last lap"]
            headers))
     (is (= "Anna de Vries" (last (nth (nth row 2) 2))))
     (is (= "#/race/a/runner/r1" (get-in row [2 2 1 :href])))
@@ -99,18 +99,20 @@
         tbody (nth table 3)
         head-row (nth thead 1)
         row (first (nth tbody 1))
-        strip (nth (nth (nth row 3) 2) 2)
+        strip (nth (nth (nth row 5) 2) 2)
         bars (drop 2 strip)]
-    (is (= ["" ""] (mapv #(nth % 2) (take 2 (drop 1 head-row)))))
+    (is (= ["" "" "Laps" "Distance (km)"]
+           (mapv #(nth % 2) (take 4 (drop 1 head-row)))))
     (is (= ["0h" "2h" "4h" "6h" "8h" "10h" "12h" "14h"
             "16h" "18h" "20h" "22h" "24h"]
-           (mapv last (first (drop 2 (nth (nth head-row 3) 2))))))
-    (is (= 4 (count row)))
+           (mapv last (first (drop 2 (nth (nth head-row 5) 2))))))
+    (is (= 6 (count row)))
     (is (= "fixed" (get-in table [1 :style :table-layout])))
     (is (= "2.5rem" (get-in head-row [1 1 :style :width])))
     (is (= "10rem" (get-in head-row [2 1 :style :width])))
     (is (= "hidden" (get-in row [2 1 :style :overflow])))
     (is (= "Anna de Vries" (last (nth (nth row 2) 2))))
+    (is (= [24 "160.900"] (mapv #(last (nth row %)) [3 4])))
     (is (= :div (first strip)))
     (is (= ["300 1 0" "320 1 0" "280 1 0"]
            (mapv #(get-in % [1 :style :flex]) bars)))
@@ -130,7 +132,7 @@
         table (last (render {:mode :pace :standings standings}))
         tbody (nth table 3)
         row (first (nth tbody 1))
-        strip (nth (nth (nth row 3) 2) 2)
+        strip (nth (nth (nth row 5) 2) 2)
         bar (first (drop 2 strip))]
     (is (= "Slow · Lap 1 · 1:01:40 · 1:01:40/km"
            (get-in bar [1 :data-tip])))))
@@ -138,7 +140,7 @@
 (deftest own-median-color-buckets-test
   (let [tbody (nth (last (render {:mode :pace})) 3)
         row (second (nth tbody 1))
-        strip (nth (nth (nth row 3) 2) 2)
+        strip (nth (nth (nth row 5) 2) 2)
         bars (drop 2 strip)]
     (is (= ["var(--lap-pace-1)" "var(--lap-pace-1)" "var(--lap-pace-4)" "var(--lap-pace-6)"]
            (mapv #(get-in % [1 :style :background]) bars)))))
@@ -146,7 +148,7 @@
 (deftest field-median-color-buckets-test
   (let [tbody (nth (last (render {:mode :pace :bucket-mode :field-median})) 3)
         row (second (nth tbody 1))
-        strip (nth (nth (nth row 3) 2) 2)
+        strip (nth (nth (nth row 5) 2) 2)
         bars (drop 2 strip)]
     (is (= ["var(--lap-pace-3)" "var(--lap-pace-3)" "var(--lap-pace-5)" "var(--lap-pace-2)"]
            (mapv #(get-in % [1 :style :background]) bars)))))
@@ -249,12 +251,14 @@
         tbody (nth table 3)
         head-row (nth thead 1)
         row (first (nth tbody 1))
-        strip (nth (nth row 3) 2)
+        strip (nth (nth row 5) 2)
         bars (drop 2 strip)
         bar1 (first bars)
         bar3 (nth bars 2)]
-    (is (= ["1"] (mapv last (nth (nth (nth head-row 3) 2) 2))))
-    (is (= 4 (count row)))
+    (is (= ["1"] (mapv last (nth (nth (nth head-row 5) 2) 2))))
+    (is (= ["Laps" "Distance (km)"] (mapv #(last (nth head-row %)) [3 4])))
+    (is (= 6 (count row)))
+    (is (= [3 "20.112"] (mapv #(last (nth row %)) [3 4])))
     (is (= 3 (count bars)))
     (is (= "Anna de Vries · Lap 1 · 43:49 · 6:32/km · 16:11 to spare"
            (get-in bar1 [1 :data-tip])))
@@ -268,7 +272,7 @@
                                       :standings byu-standings
                                       :mode :pace})) 3) 1)
         marco (nth rows 1)
-        cells (drop 2 (get-in marco [3 2]))]
+        cells (drop 2 (get-in marco [5 2]))]
     (is (= 2 (count (filter #(get-in % [1 :class]) cells))))
     (is (nil? (get-in (last cells) [1 :class])))
     (is (= 1 (get-in (last cells) [1 :style :flex-grow])))))
@@ -287,7 +291,7 @@
                                             :standings {:loading? false :rows rows}
                                             :mode :pace :bucket-mode bucket-mode})
                             row (render-row hiccup)]
-                        [row (drop 2 (get-in row [3 2]))]))
+                        [row (drop 2 (get-in row [5 2]))]))
         dark? #(get-in % [1 :style :background-image])
         [row bars] (render-bars :margin)
         [_ own-bars] (render-bars :own-median)
@@ -305,7 +309,7 @@
                         :standings {:loading? false :rows rows}
                         :mode :pace :bucket-mode :margin})
         row (first (nth (nth (last hiccup) 3) 1))
-        bars (drop 2 (get-in row [3 2]))]
+        bars (drop 2 (get-in row [5 2]))]
     (is (= ["var(--margin-8)" "var(--margin-7)" "var(--margin-6)"]
            (mapv #(get-in % [1 :style :background-color]) bars))))
   (let [switch (nth (render {:event byu-data :mode :pace}) 4)

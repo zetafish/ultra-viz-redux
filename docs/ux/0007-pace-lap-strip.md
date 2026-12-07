@@ -10,16 +10,19 @@
 The race page has two table modes, selected by a `[Ranking] [Laps]` switch.
 
 Ranking is the current standings table. Pace replaces each row with
-`Pos | Name | timeline`, where the last cell is a horizontal strip of one bar
-per completed lap on a shared race clock. The strip starts at 0 and each bar's
-width is proportional to that lap's duration, so every row uses the same scale
-and the strip ends where the runner's race does. The clock is the slowest
-recorded elapsed time rounded up to the next two-hour mark; tick labels every
-two hours sit above the strips. Column labels over Position and Name are dropped
-as obvious. Those two columns use fixed narrow widths (2.5rem and 10rem) so the
-strip keeps the remaining width; a longer name truncates with an ellipsis and
-keeps the full text in a tooltip. Bars are colored by lap pace (duration divided by that lap's
-distance) on a six-step ramp: lighter is faster, darker is slower.
+`Pos | Name | Laps | Distance (km) | timeline`, where the last cell is a
+horizontal strip of one bar per completed lap on a shared race clock. The strip
+starts at 0 and each bar's width is proportional to that lap's duration, so
+every row uses the same scale and the strip ends where the runner's race does.
+The clock is the slowest recorded elapsed time rounded up to the next two-hour
+mark; tick labels every two hours sit above the strips. The Laps and Distance
+columns repeat the runner's current total from the standings, so the pace view
+stays readable without switching modes. Column labels over Position and Name are
+dropped as obvious. Those two columns use fixed narrow widths (2.5rem and
+10rem), Laps and Distance use 4rem and 7rem, so the strip keeps the remaining
+width; a longer name truncates with an ellipsis and keeps the full text in a
+tooltip. Bars are colored by lap pace (duration divided by that lap's distance)
+on a six-step ramp: lighter is faster, darker is slower.
 
 The ramp can be bucketed two ways, selected by an `[Own median] [Field median]`
 switch shown in Pace mode:

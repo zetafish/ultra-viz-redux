@@ -18,7 +18,9 @@ multi-hour axis, makes every lap look the same width. For BYU:
   with timed races.
 - **Pace view.** The axis becomes one fixed-width cell per lap; each cell is one
   hour. Every lap cell is the same width regardless of lap time, so the strip
-  reads as an hourly barcode. Color carries the comparison, using the existing
+  reads as an hourly barcode. As in the timed pace view, each row also shows the
+  runner's `Laps` and `Distance (km)` totals before the strip. Color carries the
+  comparison, using the existing
   own-median or field-median lap-pace buckets; a runner who stops leaves blank
   space after their last lap instead of outlined empty cells. Cells are labeled every six laps. The tooltip
   names the lap, lap time, pace per km, and the time left before the next hour
