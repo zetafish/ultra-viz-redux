@@ -8,7 +8,7 @@
 ## Decision
 
 The runner detail page shows a chart under the header, above the stat tiles.
-A `[Pace] [Cum Pace]` switch selects the series, plotted on the ECharts canvas:
+A `[Pace] [Projection]` switch selects the series, plotted on the ECharts canvas:
 
 - x-axis: elapsed race time at each completed lap, starting at 0 and ending at
   the runner's total lap time, with 12 evenly spaced labels and the origin label
@@ -23,11 +23,9 @@ A `[Pace] [Cum Pace]` switch selects the series, plotted on the ECharts canvas:
   cannot flatten the rest of the chart;
 - each such lap also shades a gray, full-height column over its pause interval,
   from the previous lap's elapsed time to the slow lap's elapsed time, in both
-  modes;
-- `Pace` plots each lap's pace; `Cum Pace` plots the running average pace,
-  total elapsed time divided by total distance covered so far, and draws the
-  segment through a slow lap dotted so a stop reads differently from real
-  pacing;
+  views;
+- `Pace` plots each lap's pace; `Projection` plots the projected finish from the
+  cumulative pace, with slow-lap segments dotted, and is described in 0014;
 - an open circle at the runner's fastest lap, filled with the page background so
   the line does not show through it;
 - line and axes use the theme tokens so day and night both read correctly, and
@@ -51,10 +49,10 @@ every ordinary lap collapses into a thin band at the bottom. A median-relative
 cap keeps the axis on the runner's working pace, while the off-scale triangles
 keep the stops discoverable instead of deleting them.
 
-In Cum Pace a stop appears as a straight rise in the running average, which can
-be mistaken for a real worsening of pace. Drawing the segment through the slow
-lap dotted, and shading a gray column over the same interval, makes it read as
-time stopped rather than pace drifting.
+In Projection a stop bends the projection down, which can be mistaken for a real
+worsening of pace. Drawing the segment through the slow lap dotted, and shading
+a gray column over the same interval, makes it read as time stopped rather than
+pace drifting.
 
 ## Alternatives considered
 
@@ -76,4 +74,4 @@ time stopped rather than pace drifting.
   the ECharts `markArea` component, which must be registered in the modular
   build.
 - The mode persists in `localStorage` under `uv2.runner.chart-mode`.
-- Follow-up: the switch can host more chart types (for example elevation).
+- The switch now also hosts the `Projection` view; see 0014.

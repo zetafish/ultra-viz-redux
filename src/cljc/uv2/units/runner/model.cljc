@@ -33,18 +33,43 @@
   #?(:clj (Math/round (double x))
      :cljs (js/Math.round (double x))))
 
-(defn- cumulative-paces [times seconds paces]
-  (let [distances (mapv (fn [s p] (if (pos? p) (/ s p) 0.0)) seconds paces)
-        cum-distance (vec (rest (reductions + 0.0 distances)))]
-    (mapv (fn [elapsed distance]
-            (if (pos? distance) (round-int (/ elapsed distance)) elapsed))
-          times cum-distance)))
+(defn- ceil-int [x]
+  #?(:clj (Math/ceil (double x))
+     :cljs (js/Math.ceil (double x))))
+
+(defn- floor-int [x]
+  #?(:clj (Math/floor (double x))
+     :cljs (js/Math.floor (double x))))
+
+(defn- round-km [x]
+  (/ (double (round-int (* 1000.0 x))) 1000.0))
+
+(defn- lap-distances [seconds paces]
+  (mapv (fn [s p] (if (pos? p) (/ s p) 0.0)) seconds paces))
+
+(defn- cumulative-distances [distances]
+  (mapv round-km (vec (rest (reductions + 0.0 distances)))))
 
 (defn- chunky-interval [x-max]
   (let [target (/ x-max 12.0)]
     (or (some (fn [step] (when (>= step target) step)) nice-intervals)
         (loop [step 86400]
           (if (>= step target) step (recur (* 2 step)))))))
+
+(def ^:private distance-steps
+  [1 2 5 10 20 25 50 100 200 250 500 1000 2000 5000])
+
+(defn- projected-axis [minimum maximum]
+  (let [span (max 1.0 (- maximum minimum))
+        target (/ span 6.0)
+        step (or (some (fn [step]
+                         (when (>= step target) step))
+                       distance-steps)
+                 (loop [step 5000]
+                   (if (>= step target) step (recur (* 2 step)))))
+        low (* step (floor-int (/ minimum step)))
+        high (* step (ceil-int (/ maximum step)))]
+    [low (if (<= high low) (+ low step) high) step]))
 
 (defn- line-runs
   "Splits a point sequence into contiguous runs of same-paced segments.
@@ -77,13 +102,14 @@
           paces (effective-paces seconds (:standing/lap-paces runner))
           times (vec (rest (reductions + 0 seconds)))
           interval (chunky-interval (peek times))
-          cum-paces (cumulative-paces times seconds paces)
+          distances (lap-distances seconds paces)
+          cum-distances (cumulative-distances distances)
+          distance-points (mapv vector times cum-distances)
           points (mapv vector times paces)
           cap (* rest-factor (median paces))
           over? (some (fn [[_ pace]] (> pace cap)) points)
           inliers (if over? (filterv (fn [[_ pace]] (<= pace cap)) points) points)
           pace-over (if over? (filterv (fn [[_ pace]] (> pace cap)) points) [])
-          cum-points (mapv vector times cum-paces)
           slow-indices (if over?
                          (vec (keep-indexed (fn [i pace]
                                               (when (> pace cap) i))
@@ -91,11 +117,10 @@
                          [])
           pauses (->> slow-indices
                       (filter pos?)
-                      (mapv (fn [i] [(nth times (dec i)) (nth times i)])))
-          cum-runs (line-runs cum-points slow-indices)]
+                      (mapv (fn [i] [(nth times (dec i)) (nth times i)])))]
       {:points points
-       :cum-points cum-points
-       :cum-runs cum-runs
+       :distance-points distance-points
+       :slow-indices slow-indices
        :pauses pauses
        :x-max (peek times)
        :x-axis-max (* interval 12)
@@ -103,33 +128,59 @@
        :pace-min (reduce min paces)
        :pace-max (reduce max (map second inliers))
        :pace-over pace-over
-       :cum-pace-min (reduce min cum-paces)
-       :cum-pace-max (reduce max cum-paces)
        :fastest (reduce (fn [a b] (if (< (second b) (second a)) b a)) points)})))
 
-(defn- with-compares [chart compare-runners]
-  (let [others (vec (keep (fn [r]
-                            (when-let [c (pace-chart r)]
-                              {:runner r :chart c}))
-                          compare-runners))
-        charts (into [chart] (map :chart others))]
-    (if (and chart (seq others))
-      (let [x-max (apply max (map :x-max charts))
-            interval (chunky-interval x-max)]
-        (-> chart
-            (assoc :x-axis-max (* interval 12)
-                   :x-interval interval
-                   :pace-min (apply min (map :pace-min charts))
-                   :pace-max (apply max (map :pace-max charts))
-                   :cum-pace-min (apply min (map :cum-pace-min charts))
-                   :cum-pace-max (apply max (map :cum-pace-max charts))
-                   :compares (mapv (fn [{:keys [runner chart]}]
-                                     {:name (:runner/name runner)
-                                      :points (:points chart)
-                                      :cum-points (:cum-points chart)
-                                      :cum-runs (:cum-runs chart)})
-                                   others))))
-      chart)))
+(defn- projected-points [distance-points race-seconds]
+  (mapv (fn [[elapsed distance]]
+          [elapsed (round-km (* race-seconds (/ distance elapsed)))])
+        distance-points))
+
+(defn- with-compares [chart compare-runners race-seconds]
+  (when chart
+    (let [others (vec (keep (fn [r]
+                              (when-let [c (pace-chart r)]
+                                {:runner r :chart c}))
+                            compare-runners))
+          charts (into [chart] (map :chart others))
+          x-max (apply max (map :x-max charts))
+          interval (chunky-interval x-max)
+          race-seconds (or race-seconds (apply max (map :x-max charts)))
+          projected (mapv (fn [c]
+                            (let [points (projected-points (:distance-points c)
+                                                           race-seconds)]
+                              {:points points
+                               :runs (line-runs points (:slow-indices c))}))
+                          charts)
+          points (apply concat (map :points projected))
+          [projected-min projected-max projected-interval]
+          (projected-axis (reduce min (map second points))
+                          (reduce max (map second points)))]
+      (cond-> (-> chart
+                  (dissoc :distance-points)
+                  (assoc :x-axis-max (* interval 12)
+                         :x-interval interval
+                         :pace-min (apply min (map :pace-min charts))
+                         :pace-max (apply max (map :pace-max charts))
+                         :race-seconds race-seconds
+                         :projected-points (:points (first projected))
+                         :projected-runs (:runs (first projected))
+                         :projected-min projected-min
+                         :projected-max projected-max
+                         :projected-interval projected-interval))
+        (seq others)
+        (assoc :compares (mapv (fn [{:keys [runner chart]} projected]
+                                 {:name (:runner/name runner)
+                                  :points (:points chart)
+                                  :projected-points (:points projected)
+                                  :projected-runs (:runs projected)})
+                               others (rest projected)))))))
+
+(defn- race-seconds [race]
+  (let [rules (:race/rules race)
+        format (some-> (:rules/format rules) keyword)
+        hours (:rules/duration-h rules)]
+    (when (and (= :timed format) (pos-int? hours))
+      (* hours 3600))))
 
 (defn- find-race [races slug]
   (some (fn [race] (when (= slug (:race/slug race)) race)) races))
@@ -153,7 +204,8 @@
            code (or (:race/country race) (:event/country e))
            start (or (:race/started-at race) (:event/start e))]
        (when name
-         (let [chart (with-compares (pace-chart runner) compare-runners)]
+         (let [chart (with-compares (pace-chart runner) compare-runners
+                       (race-seconds race))]
            (cond-> {:name (:runner/name runner)
                     :flag (country/flag-src code)
                     :race name

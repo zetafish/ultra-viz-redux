@@ -71,14 +71,16 @@
         :itemStyle #js {:color line}
         :data (clj->js points)}))
 
-(defn- cum-series [name prefix cum-runs line]
+(defn- projected-runs-series [name prefix runs line]
   (let [arr #js []]
-    (doseq [[i {:keys [slow? points]}] (map-indexed vector cum-runs)]
-      (.push arr (line-series name
-                              (str prefix "-" i)
-                              points
-                              line
-                              (if slow? "dotted" "solid"))))
+    (doseq [[i {:keys [slow? points]}] (map-indexed vector runs)]
+      (let [series (line-series name
+                                (str prefix "-" i)
+                                points
+                                line
+                                (if slow? "dotted" "solid"))]
+        (aset series "yAxisIndex" 1)
+        (.push arr series)))
     arr))
 
 (defn- pause-area [pauses]
@@ -97,29 +99,41 @@
                                 [(js/Math.abs (- t elapsed)) i])
                               points))))
 
-(defn- tooltip-row [{:keys [name points]} elapsed]
+(defn- tooltip-row [mode race-seconds {:keys [name points]} elapsed]
   (let [idx (nearest-index points elapsed)
-        [lap-elapsed pace] (nth points idx)
-        prev-elapsed (if (pos? idx) (first (nth points (dec idx))) 0)]
-    (str "<b>Lap " (inc idx) "</b> · " name " · "
-         (time/pace (- lap-elapsed prev-elapsed)) " · "
-         (time/pace pace) "/km")))
+        [lap-elapsed value] (nth points idx)
+        prev (when (pos? idx) (nth points (dec idx)))
+        prev-elapsed (if prev (first prev) 0)]
+    (if (= :projection mode)
+      (str "<b>Lap " (inc idx) "</b> · " name " · "
+           (time/pace (js/Math.round (/ race-seconds value))) " /km · "
+           (.toFixed (double value) 1) " km projected")
+      (str "<b>Lap " (inc idx) "</b> · " name " · "
+           (time/pace (- lap-elapsed prev-elapsed)) " · "
+           (time/pace value) "/km"))))
 
-(defn- tooltip-html [infos params]
+(defn- tooltip-html [mode race-seconds infos params]
   (let [{:keys [axisValue value]} (first (js->clj params :keywordize-keys true))
         elapsed (or axisValue (first value))]
     (->> infos
-         (map #(tooltip-row % elapsed))
+         (map #(tooltip-row mode race-seconds % elapsed))
          (str/join "<br/>"))))
 
-(defn- chart-option [{:keys [points cum-points cum-runs pauses x-axis-max
-                             x-interval pace-min pace-max pace-over
-                             cum-pace-min cum-pace-max fastest compares]} name mode]
-  (let [cum? (= :cum-pace mode)
-        low (if cum? cum-pace-min pace-min)
-        high (if cum? cum-pace-max pace-max)
-        y-min (if (= low high) (dec low) low)
-        y-max (if (= low high) (inc high) high)
+(defn- km-axis [v]
+  (let [v (double v)]
+    (str (if (== v (js/Math.round v))
+           (.toFixed v 0)
+           (.toFixed v 1))
+         " km")))
+
+(defn- chart-option [{:keys [points projected-points projected-runs
+                             projected-min projected-max projected-interval
+                             race-seconds pauses x-axis-max x-interval
+                             pace-min pace-max pace-over fastest compares]}
+                     name mode]
+  (let [projection? (= :projection mode)
+        y-min (if (= pace-min pace-max) (dec pace-min) pace-min)
+        y-max (if (= pace-min pace-max) (inc pace-max) pace-max)
         muted (css-var "--muted")
         border (css-var "--border")
         surface (css-var "--surface")
@@ -130,34 +144,40 @@
         compare-note (when (seq compares)
                        (str " compared with "
                             (str/join ", " (map :name compares))))
-        over-note (when (and (not cum?) (seq pace-over))
+        over-note (when (and (not projection?) (seq pace-over))
                     (let [n (count pace-over)]
                       (str " " n (if (= 1 n) " lap is" " laps are")
                            " above the visible range at the top edge.")))
-        cum-note (when (some :slow? cum-runs)
-                   " Dotted segments mark laps slower than three times the median, such as stops.")
+        slow-note (when (some :slow? projected-runs)
+                    " Dotted segments mark laps slower than three times the median, such as stops.")
         pause-note (when (seq pauses) " Gray bands mark pauses.")
         pause (pause-area pauses)
+        info-points (fn [points projected-points]
+                      (if projection? projected-points points))
         infos (into [{:name name
-                      :points (if cum? cum-points points)}]
+                      :points (info-points points projected-points)}]
                     (map (fn [c]
                            {:name (:name c)
-                            :points (if cum? (:cum-points c) (:points c))})
+                            :points (info-points (:points c)
+                                                 (:projected-points c))})
                          compares))
-        primary-series (if cum?
-                         (cum-series name "primary" cum-runs line)
+        primary-series (if projection?
+                         (projected-runs-series name "primary"
+                                                projected-runs line)
                          #js [(line-series name "primary-0" points line)])
         compare-series (mapv (fn [i c]
                                (let [color (css-var (compare-token i))]
-                                 (if cum?
-                                   (cum-series (:name c) (str "compare-" i)
-                                               (:cum-runs c) color)
+                                 (if projection?
+                                   (projected-runs-series (:name c)
+                                                          (str "compare-" i)
+                                                          (:projected-runs c)
+                                                          color)
                                    #js [(line-series (:name c)
                                                      (str "compare-" i "-0")
                                                      (:points c)
                                                      color)])))
                              (range) compares)
-        _over (when-not cum?
+        _over (when-not projection?
                 (aset (aget primary-series 0) "markPoint"
                       #js {:data (mark-data fastest pace-over y-max
                                             background muted line)}))
@@ -166,24 +186,63 @@
         _compare (doseq [arr compare-series
                          s arr]
                    (.push primary-series s))
-        series primary-series]
+        series primary-series
+        y-axis (if projection?
+                 #js [#js {:type "value"
+                           :position "left"
+                           :name "Pace"
+                           :nameTextStyle #js {:color muted}
+                           :min projected-min
+                           :max projected-max
+                           :interval projected-interval
+                           :axisLine #js {:lineStyle #js {:color border}}
+                           :axisLabel #js {:color muted
+                                           :formatter (fn [v]
+                                                        (when (pos? v)
+                                                          (time/pace
+                                                           (js/Math.round
+                                                            (/ race-seconds v)))))}
+                           :splitLine #js {:show false}}
+                      #js {:type "value"
+                           :position "right"
+                           :name "Projected"
+                           :nameTextStyle #js {:color muted}
+                           :min projected-min
+                           :max projected-max
+                           :interval projected-interval
+                           :axisLine #js {:lineStyle #js {:color border}}
+                           :axisLabel #js {:color muted
+                                           :formatter km-axis}
+                           :splitLine #js {:lineStyle #js {:color border}}}]
+                 #js {:type "value"
+                      :min y-min
+                      :max y-max
+                      :axisLine #js {:lineStyle #js {:color border}}
+                      :axisLabel #js {:color muted
+                                      :formatter (fn [v] (time/pace v))}
+                      :splitLine #js {:lineStyle #js {:color border}}})]
     #js {:animation false
          :aria #js {:enabled true
-                    :description (if cum?
-                                   (str "Cumulative average pace over elapsed time for "
-                                        name compare-note "." cum-note pause-note)
+                    :description (if projection?
+                                   (str "Projected distance over elapsed time for "
+                                        name compare-note
+                                        ", assuming the cumulative pace at each point holds"
+                                        " to the end of the race. The left axis shows pace and"
+                                        " the right axis projected distance."
+                                        slow-note pause-note)
                                    (str "Lap pace over elapsed time for " name
                                         compare-note
                                         ". An open circle marks the fastest lap."
                                         over-note pause-note))}
-         :grid #js {:left 8 :right 16 :top 16 :bottom 8 :containLabel true}
+         :grid #js {:left 8 :right 16 :top (if projection? 30 16) :bottom 8
+                    :containLabel true}
          :tooltip #js {:trigger "axis"
                        :backgroundColor surface
                        :borderColor border
                        :textStyle #js {:color text}
                        :formatter (fn [params]
                                     (when (pos? (alength params))
-                                      (tooltip-html infos params)))}
+                                      (tooltip-html mode race-seconds infos params)))}
          :xAxis #js {:type "value"
                      :min 0
                      :max x-axis-max
@@ -194,13 +253,7 @@
                                                   (when-not (zero? v)
                                                     (chart-time v)))}
                      :splitLine #js {:show false}}
-         :yAxis #js {:type "value"
-                     :min y-min
-                     :max y-max
-                     :axisLine #js {:lineStyle #js {:color border}}
-                     :axisLabel #js {:color muted
-                                     :formatter (fn [v] (time/pace v))}
-                     :splitLine #js {:lineStyle #js {:color border}}}
+         :yAxis y-axis
          :series series}))
 
 (defn- pace-chart [data name mode]
@@ -222,8 +275,8 @@
          (.setOption @inst (chart-option data name mode) true))))
     [:div {:ref node-ref
            :role "img"
-           :aria-label (if (= :cum-pace mode)
-                         "Cumulative average pace over elapsed time"
+           :aria-label (if (= :projection mode)
+                         "Projected distance at the cumulative pace over elapsed time"
                          "Lap pace over elapsed time")
            :style {:width "100%" :height "18rem"}}]
     (finally
@@ -231,12 +284,15 @@
       (when-let [i @inst] (.dispose i)))))
 
 (def ^:private chart-mode-key "uv2.runner.chart-mode")
-(def ^:private chart-modes #{:pace :cum-pace})
+(def ^:private chart-modes #{:pace :projection})
 
 (defn- stored-chart-mode []
   (try
     (let [mode (keyword (js/localStorage.getItem chart-mode-key))]
-      (if (contains? chart-modes mode) mode :pace))
+      (cond
+        (contains? chart-modes mode) mode
+        (contains? #{:cum-pace :distance} mode) :projection
+        :else :pace))
     (catch :default _ :pace)))
 
 (defn- store-chart-mode! [mode]

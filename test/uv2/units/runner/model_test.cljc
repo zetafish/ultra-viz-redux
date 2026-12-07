@@ -57,9 +57,7 @@
                       :standing/lap-paces [300 320 280])
         page (model/page-data [] events "a" runner (constantly "DATE"))]
     (is (= {:points [[300 300] [620 320] [900 280]]
-            :cum-points [[300 300] [620 310] [900 300]]
-            :cum-runs [{:slow? false
-                        :points [[300 300] [620 310] [900 300]]}]
+            :slow-indices []
             :pauses []
             :x-max 900
             :x-axis-max 1440
@@ -67,9 +65,14 @@
             :pace-min 280
             :pace-max 320
             :pace-over []
-            :cum-pace-min 300
-            :cum-pace-max 310
-            :fastest [900 280]}
+            :fastest [900 280]
+            :race-seconds 900
+            :projected-points [[300 3.0] [620 2.903] [900 3.0]]
+            :projected-runs [{:slow? false
+                              :points [[300 3.0] [620 2.903] [900 3.0]]}]
+            :projected-min 2.0
+            :projected-max 3.0
+            :projected-interval 1}
            (:chart page))))
   (is (nil? (:chart (model/page-data [] events "a" runner (constantly "DATE"))))))
 
@@ -81,9 +84,15 @@
     (is (= 320 (:pace-max chart)))
     (is (= [[7900 3500]] (:pace-over chart)))
     (is (= [280 3500] [(:pace-min chart) (last (last (:points chart)))]))
-    (is (= [{:slow? false :points [[300 300] [620 310] [900 300]]}
-            {:slow? true :points [[900 300] [7900 1580]]}]
-           (:cum-runs chart)))
+    (is (= [[300 26.333] [620 25.484] [900 26.333] [7900 5.0]]
+           (:projected-points chart)))
+    (is (= [7900 5.0 30.0 5] ((juxt :race-seconds :projected-min
+                                    :projected-max :projected-interval)
+                              chart)))
+    (is (= [{:slow? false
+             :points [[300 26.333] [620 25.484] [900 26.333]]}
+            {:slow? true :points [[900 26.333] [7900 5.0]]}]
+           (:projected-runs chart)))
     (is (= [[900 7900]] (:pauses chart)))))
 
 (deftest pace-chart-compare-test
@@ -98,17 +107,21 @@
                                        (constantly "DATE") [other]))]
     (is (= [{:name "Bert"
              :points [[400 360] [800 340]]
-             :cum-points [[400 360] [800 350]]
-             :cum-runs [{:slow? false :points [[400 360] [800 350]]}]}]
+             :projected-points [[400 2.5] [800 2.574]]
+             :projected-runs [{:slow? false
+                               :points [[400 2.5] [800 2.574]]}]}]
            (:compares chart)))
     (is (= {:x-interval 120
             :x-axis-max 1440
             :pace-min 280
             :pace-max 360
-            :cum-pace-min 300
-            :cum-pace-max 360}
+            :race-seconds 900
+            :projected-min 2.0
+            :projected-max 3.0
+            :projected-interval 1}
            (select-keys chart [:x-interval :x-axis-max :pace-min :pace-max
-                               :cum-pace-min :cum-pace-max])))))
+                               :race-seconds :projected-min :projected-max
+                               :projected-interval])))))
 
 (deftest pace-chart-compare-without-laps-test
   (let [primary (assoc runner
@@ -139,10 +152,13 @@
             :x-axis-max 1440
             :pace-min 240
             :pace-max 360
-            :cum-pace-min 240
-            :cum-pace-max 360}
+            :race-seconds 900
+            :projected-min 2.0
+            :projected-max 4.0
+            :projected-interval 1}
            (select-keys chart [:x-interval :x-axis-max :pace-min :pace-max
-                               :cum-pace-min :cum-pace-max])))))
+                               :race-seconds :projected-min :projected-max
+                               :projected-interval])))))
 
 (deftest runner-options-test
   (is (= [{:id "1" :name "Anna" :bib "10" :position 1}
@@ -160,6 +176,17 @@
         chart (:chart (model/page-data [] events "a" runner (constantly "DATE")))]
     (is (= 86400 (:x-axis-max chart)))
     (is (= 7200 (:x-interval chart)))))
+
+(deftest pace-chart-projects-to-race-duration-test
+  (let [race (assoc (first races)
+                    :race/rules {:rules/format :timed :rules/duration-h 24})
+        runner (assoc runner
+                      :standing/lap-seconds [43200 86326]
+                      :standing/lap-paces [300 310])
+        chart (:chart (model/page-data [race] [] "test-2027" runner
+                                       (constantly "DATE")))]
+    (is (= 86400 (:race-seconds chart)))
+    (is (= [43200 288.0] (first (:projected-points chart))))))
 
 (deftest missing-test
   (is (nil? (model/page-data [] events "a" nil (constantly "DATE"))))

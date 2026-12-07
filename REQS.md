@@ -38,7 +38,7 @@ remain for the direct-URL fixture pages.
 Clicking a runner in the standings table navigates to a runner detail page.
 The header shows the event context and a runner picker that switches to another
 runner in the same race, filterable by name or bib, without leaving the page.
-Below it is a chart whose two views are defined in R4.1 and R4.2, followed by
+Below it is a chart whose views are defined in R4.1 and R4.3, followed by
 current stats: position, laps, distance, time, avg pace, and last lap. For
 onboarded races the stats come from the stored snapshot; the catalog fixtures
 remain for fixture pages.
@@ -49,21 +49,24 @@ The chart's `Pace` view plots each lap's pace over elapsed time. The fastest lap
 is marked, and stop laps are pinned to the top edge as labelled triangles and
 shaded as gray pause columns so they do not flatten the axis.
 
-## R4.2. Runner cumulative pace view (✅ DONE)
-
-The chart's `Cum Pace` view plots the running average pace over elapsed time:
-total elapsed time divided by total distance covered so far. The segment through
-a stop lap is dotted and the pause is shaded gray, so a stop reads as stopped
-time rather than as a worsening of pace.
-
-## R4.3. Runner comparison (✅ DONE)
+## R4.2. Runner comparison (✅ DONE)
 
 Next to the runner picker is a multi-select `Compare with` picker, empty by
 default, listing the other runners in the race and capped at five. It can be
-cleared with `Clear all`. Selecting runners draws their series on the pace chart
-in both views, in distinct colors with a legend naming every runner, on axes
-that cover them. The hover shows one row per runner with the lap number, name,
-lap time, and pace. The selection is remembered per race across reloads.
+cleared with `Clear all`. Selecting runners draws their series in every chart
+view, in distinct colors with a legend naming every runner, on axes that cover
+them. The hover shows one row per runner with the lap number, name, and the
+active view's measures. The selection is remembered per race across reloads.
+
+## R4.3. Runner projection view (✅ DONE)
+
+The chart's `Projection` view plots the distance projected for the race duration
+if the cumulative pace at each point holds. The left axis shows that pace and
+the right axis the projected distance. Slow-lap segments are dotted, and every
+lap has a visible point. The primary runner and every compared runner draw on
+shared axes, and the hover shows the lap number, name, cumulative pace, and
+projected distance. Pauses remain shaded gray. This view replaces the former
+`Cum Pace` view.
 
 ## R5. Admin onboards races (✅ DONE)
 

@@ -44,7 +44,7 @@
 
 (def ^:private chart-modes
   [[:pace "Pace"]
-   [:cum-pace "Cum Pace"]])
+   [:projection "Projection"]])
 
 (defn- chart-button [value label mode on-mode]
   (let [active? (= value mode)]

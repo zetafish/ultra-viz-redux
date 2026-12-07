@@ -45,6 +45,7 @@ component library, accessibility baseline, interaction model, i18n.
 | 0011 | Runner pace chart                       | visual      | accepted |
 | 0012 | Runner switcher in the runner header    | interaction | accepted |
 | 0013 | Compare runners with others             | interaction | accepted |
+| 0014 | Runner projection view                  | visual      | accepted |
 
 ## Template
 

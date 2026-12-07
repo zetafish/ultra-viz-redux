@@ -15,13 +15,13 @@ rows show a check and `aria-selected`, and `Clear all` removes the whole
 selection. Up to five runners can be compared at once; at the cap the remaining
 options are dimmed and disabled.
 
-Each selected runner draws its series on the pace chart in both `Pace` and
-`Cum Pace` views, on a shared axis whose bounds cover every series. The
+Each selected runner draws its series on every chart view (`Pace` and
+`Projection`), on a shared axis whose bounds cover every series. The
 comparisons take the `--chart-compare-1` through `--chart-compare-5` tokens,
 distinct from the primary `--link` line, and a legend names every series with
 its color swatch. The fastest-lap marker and pause bands stay with the primary
-runner. The tooltip shows one line per runner on the axis in
-`Lap N · Name · lap time · pace/km` form, with the lap number bold.
+runner. The tooltip shows one line per runner on the axis in the active view's
+measures, with the lap number bold.
 
 ## Evidence
 
@@ -38,7 +38,7 @@ even when runners are on different laps at the same elapsed time.
 
 ## Alternatives considered
 
-1. Dashed compare lines: conflicts with the dotted slow-lap segments in `Cum Pace`.
+1. Dashed compare lines: conflicts with the dotted slow-lap segments in `Projection`.
 2. Separate axes per runner: doubles the chrome and hides the relative gap.
 3. Storing the selection in the URL: useful for sharing, but the picker is a
    transient inspection tool; state stays local.
