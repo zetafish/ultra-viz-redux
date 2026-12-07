@@ -192,3 +192,67 @@
          (nth (render {:event nil :standings nil}) 2)))
   (is (= [:p "Loading event..."]
          (nth (render {:event nil :loading? true :standings nil}) 2))))
+
+(def ^:private byu-data (assoc data :format :byu))
+
+(def ^:private byu-standings
+  {:loading? false
+   :error nil
+   :rows [{:id "r1"
+           :href "#/race/a/runner/r1"
+           :position 1
+           :name "Anna de Vries"
+           :laps 3
+           :km "20.112"
+           :time-seconds 8929
+           :lap-seconds [2629 2700 3600]
+           :lap-paces [392 400 500]
+           :time "02:28:49"
+           :avg-pace "7:25"
+           :last-lap "1:00:00"
+           :last-lap-seconds 3600}
+          {:id "r2"
+           :href "#/race/a/runner/r2"
+           :position 2
+           :name "Marco Janssen"
+           :laps 2
+           :km "13.408"
+           :time-seconds 5960
+           :lap-seconds [2900 3060]
+           :lap-paces [430 450]
+           :time "01:39:20"
+           :avg-pace "7:40"
+           :last-lap "51:00"
+           :last-lap-seconds 3060}]})
+
+(deftest byu-ranking-test
+  (let [hiccup (render {:event byu-data :standings byu-standings})
+        table (last hiccup)
+        thead (nth table 2)
+        tbody (nth table 3)
+        headers (mapv last (nth (nth thead 1) 1))
+        row (first (nth tbody 1))]
+    (is (= ["Pos" "Name" "Laps" "Distance (km)" "Time" "Avg pace"
+            "Last lap" "To spare"]
+           headers))
+    (is (= "0:00" (last (last row))))
+    (is (= "9:00" (last (last (second (nth tbody 1))))))))
+
+(deftest byu-pace-test
+  (let [hiccup (render {:event byu-data :standings byu-standings :mode :pace})
+        table (last hiccup)
+        thead (nth table 2)
+        tbody (nth table 3)
+        head-row (nth thead 1)
+        row (first (nth tbody 1))
+        lap1 (nth row 3)
+        lap3 (nth row 5)
+        bar1 (nth lap1 2)
+        bar3 (nth lap3 2)]
+    (is (= "Lap 1" (get-in (first (nth head-row 3)) [1 :aria-label])))
+    (is (= 6 (count row)))
+    (is (= "Anna de Vries · Lap 1 · 43:49 · 6:32/km · 16:11 to spare"
+           (get-in bar1 [1 :data-tip])))
+    (is (= "100.0%" (get-in bar3 [2 1 :style :width])))
+    (is (= "var(--border)" (get-in bar1 [1 :style :background])))
+    (is (= "var(--lap-pace-1)" (get-in bar1 [2 1 :style :background])))))

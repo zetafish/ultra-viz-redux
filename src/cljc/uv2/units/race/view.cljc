@@ -40,6 +40,22 @@
    {:label "Avg pace" :num? true}
    {:label "Last lap" :num? true}])
 
+(def ^:private byu-ranking-columns
+  [{:label "Pos" :num? true}
+   {:label "Name" :num? false}
+   {:label "Laps" :num? true}
+   {:label "Distance (km)" :num? true}
+   {:label "Time" :num? true}
+   {:label "Avg pace" :num? true}
+   {:label "Last lap" :num? true}
+   {:label "To spare" :num? true}])
+
+(def ^:private hour-seconds 3600)
+
+(defn- spare [lap-seconds]
+  (when lap-seconds
+    (max 0 (- hour-seconds lap-seconds))))
+
 (defn- name-cell
   ([href name] (name-cell href name nil))
   ([href name {:keys [truncate?]}]
@@ -148,24 +164,30 @@
       ^{:key label}
       [:th {:style (assoc (if num? num-cell cell) :border-bottom "2px solid var(--border-strong)")} label])]])
 
-(defn- ranking-table [rows]
+(defn- ranking-table [rows byu?]
   [:table {:style {:width "100%"
                    :border-collapse "collapse"
                    :margin-top "1.5rem"
                    :font-size "0.95rem"}}
-   (table-head ranking-columns)
+   (table-head (if byu? byu-ranking-columns ranking-columns))
    [:tbody
-    (for [{:keys [position name href laps km rest-m time avg-pace last-lap]} rows]
+    (for [{:keys [position name href laps km rest-m time avg-pace last-lap
+                  last-lap-seconds]} rows]
       ^{:key position}
       [:tr
        [:td {:style num-cell} position]
        (name-cell href name)
        [:td {:style num-cell} laps]
        [:td {:style num-cell} km]
-       [:td {:style num-cell} rest-m]
+       (when-not byu? [:td {:style num-cell} rest-m])
        [:td {:style num-cell} time]
        [:td {:style num-cell} avg-pace]
-       [:td {:style num-cell} last-lap]])]])
+       [:td {:style num-cell} last-lap]
+       (when byu?
+         [:td {:style num-cell}
+          (if-let [s (spare last-lap-seconds)]
+            (time/minutes-seconds s)
+            "—")])])]])
 
 (defn- pace-table [rows bucket-mode]
   (let [axis (axis-max-seconds rows)]
@@ -183,7 +205,88 @@
          (name-cell href name {:truncate? true})
          [:td {:style cell} (lap-bars name lap-seconds lap-paces axis bucket-mode)]])]]))
 
-(defn- standings-table [{:keys [loading? error rows]} mode bucket-mode]
+(defn- byu-timeline-head [max-laps]
+  [:thead
+   [:tr
+    [:th {:style (assoc cell :border-bottom "2px solid var(--border-strong)"
+                        :width "2.5rem")} ""]
+    [:th {:style (assoc cell :border-bottom "2px solid var(--border-strong)"
+                        :width "10rem")} ""]
+    (for [lap (range 1 (inc max-laps))]
+      ^{:key lap}
+      [:th {:aria-label (str "Lap " lap)
+            :style {:padding 0
+                    :border-bottom "2px solid var(--border-strong)"
+                    :font-weight "normal"}}
+       [:div {:style {:height "1.5rem"
+                      :display "flex"
+                      :align-items "center"
+                      :justify-content "center"
+                      :font-size "0.7rem"
+                      :color "var(--muted)"
+                      :font-variant-numeric "tabular-nums"}}
+        (cond
+          (= 1 lap) "1"
+          (zero? (mod lap 6)) (str lap)
+          :else "")]])]])
+
+(defn- byu-lap-cell [name lap seconds pace color]
+  (let [tip (when seconds
+              (str name " · Lap " lap " · "
+                   (time/pace seconds) " · "
+                   (time/pace pace) "/km · "
+                   (time/minutes-seconds (spare seconds)) " to spare"))]
+    [:td {:style {:padding "0.1rem 1px" :border-bottom "0"}}
+     (if seconds
+       (let [frac (min 1.0 (/ (double seconds) hour-seconds))]
+         [:div {:class "lap-bar"
+                :data-tip tip
+                :style {:height "1.1rem"
+                        :position "relative"
+                        :background "var(--border)"}}
+          [:div {:style {:height "100%"
+                         :width (str (* 100 frac) "%")
+                         :background color}}]])
+       [:div {:style {:height "1.1rem"}}])]))
+
+(defn- byu-pace-row [{:keys [position name href lap-seconds lap-paces]}
+                     max-laps bucket-mode]
+  (let [paces (mapv (fn [i seconds] (nth lap-paces i seconds))
+                    (range (count lap-seconds))
+                    lap-seconds)
+        median-pace (when (= :own-median bucket-mode) (median paces))
+        cells (if (seq lap-seconds)
+                (for [i (range max-laps)]
+                  (let [seconds (nth lap-seconds i nil)
+                        pace (when seconds (nth lap-paces i seconds))
+                        color (when seconds
+                                (if median-pace
+                                  (own-median-lap-color pace median-pace)
+                                  (absolute-lap-color pace)))]
+                    (with-meta (byu-lap-cell name (inc i) seconds pace color)
+                      {:key i})))
+                [[:td {:style (assoc cell :colspan max-laps)}
+                  [:span {:style {:color "var(--faint)"}} "—"]]])]
+    (with-meta
+      (into [:tr
+             [:td {:style num-cell} position]
+             (name-cell href name {:truncate? true})]
+            cells)
+      {:key position})))
+
+(defn- byu-pace-table [rows bucket-mode]
+  (let [max-laps (apply max 0 (map (comp count :lap-seconds) rows))]
+    [:table {:style {:width "100%"
+                     :border-collapse "collapse"
+                     :table-layout "fixed"
+                     :margin-top "1.5rem"
+                     :font-size "0.95rem"}}
+     (byu-timeline-head max-laps)
+     [:tbody
+      (for [row rows]
+        (byu-pace-row row max-laps bucket-mode))]]))
+
+(defn- standings-table [{:keys [loading? error rows]} mode bucket-mode byu?]
   (cond
     error
     [:p {:style {:color "var(--danger)"}} (str "Failed to load standings: " error)]
@@ -195,10 +298,12 @@
     [:p "No standings."]
 
     (= :pace mode)
-    (pace-table rows bucket-mode)
+    (if byu?
+      (byu-pace-table rows bucket-mode)
+      (pace-table rows bucket-mode))
 
     :else
-    (ranking-table rows)))
+    (ranking-table rows byu?)))
 
 (def ^:private modes
   [[:ranking "Ranking"]
@@ -304,4 +409,5 @@
      (bucket-legend (or bucket-mode :own-median)))
    (when event
      (standings-table standings (or mode :ranking)
-                      (or bucket-mode :own-median)))])
+                      (or bucket-mode :own-median)
+                      (= :byu (:format event))))])

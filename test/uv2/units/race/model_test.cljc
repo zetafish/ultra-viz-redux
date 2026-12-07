@@ -22,12 +22,14 @@
           :date "DATE"
           :flag "/flags/nl.svg"
           :place "Sittard, Netherlands"
+          :format :timed
           :results-url "https://my.raceresult.com/272873/results"}
          (model/page-data [] events "a" (constantly "DATE"))))
   (is (= {:name "Race B"
           :date "DATE"
           :flag "/flags/be.svg"
           :place "Elsewhere, Belgium"
+          :format :timed
           :results-url nil}
          (model/page-data [] events "b" (constantly "DATE")))))
 
@@ -45,10 +47,16 @@
           :date "DATE"
           :flag "/flags/nl.svg"
           :place "Sittard, Netherlands"
+          :format :timed
           :results-url "https://my.raceresult.com/999999/results"}
          (model/page-data races [] "test-2027" (constantly "DATE"))))
   (is (= "Test 24h"
-         (:name (model/page-data races events "test-2027" (constantly "DATE"))))))
+         (:name (model/page-data races events "test-2027" (constantly "DATE")))))
+  (is (= :byu
+         (:format
+          (model/page-data
+           [(assoc (first races) :race/rules {:rules/format "byu"})]
+           [] "test-2027" (constantly "DATE"))))))
 
 (deftest not-found-test
   (is (nil? (model/page-data [] events "z" identity)))
@@ -78,7 +86,8 @@
            :lap-paces [300 320 280]
            :time "23:59:12"
            :avg-pace "4:29"
-           :last-lap "12:38"}
+           :last-lap "12:38"
+           :last-lap-seconds 758}
           {:id "r2"
            :position 2
            :name "Marco Janssen"
@@ -88,7 +97,8 @@
            :time-seconds 86420
            :time "24:00:20"
            :avg-pace "4:40"
-           :last-lap "12:42"}]
+           :last-lap "12:42"
+           :last-lap-seconds 762}]
          (model/table-rows
           [{:runner/id "r1"
             :standing/position 1

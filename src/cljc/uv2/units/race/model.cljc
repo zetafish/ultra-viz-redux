@@ -8,6 +8,10 @@
 
 (def ^:private raceresult-types #{:event/raceresult "event/raceresult"})
 
+(defn- race-format [race]
+  (or (some-> (get-in race [:race/rules :rules/format]) name keyword)
+      :timed))
+
 (defn- race-header [race ->date]
   (let [code (:race/country race)
         source (:race/source race)]
@@ -15,6 +19,7 @@
      :date (->date (:race/started-at race))
      :flag (country/flag-src code)
      :place (str (:race/city race) ", " (country/country-name code))
+     :format (race-format race)
      :results-url (when (and source
                              (contains? raceresult-types (:source/type source))
                              (:source/event-id source))
@@ -27,6 +32,7 @@
      :date (->date (:event/start e))
      :flag (country/flag-src code)
      :place (str (:event/city e) ", " (country/country-name code))
+     :format :timed
      :results-url (event/results-url e)}))
 
 (defn page-data [races events slug ->date]
@@ -61,7 +67,8 @@
                    :time-seconds (:standing/time-seconds r)
                    :time (time/hms (:standing/time-seconds r))
                    :avg-pace (time/pace (:standing/avg-pace-s-per-km r))
-                   :last-lap (time/minutes-seconds (:standing/last-lap-seconds r))}
+                   :last-lap (time/minutes-seconds (:standing/last-lap-seconds r))
+                   :last-lap-seconds (:standing/last-lap-seconds r)}
             (seq (:standing/lap-seconds r))
             (assoc :lap-seconds (:standing/lap-seconds r))
             (seq (:standing/lap-paces r))
