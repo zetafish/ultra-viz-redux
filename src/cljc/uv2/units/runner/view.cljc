@@ -70,21 +70,18 @@
           ^{:key value}
           (chart-button value label mode on-mode))))
 
-(defn- compare-legend [name compare]
-  [:div {:class "chart-legend" :aria-label "Chart series"}
-   [:span {:class "chart-legend-item"}
-    [:span {:class "chart-swatch"
-            :style {:background "var(--link)"}
-            :aria-hidden "true"}]
-    [:span name]]
-   [:span {:class "chart-legend-item"}
-    [:span {:class "chart-swatch"
-            :style {:background "var(--chart-compare)"}
-            :aria-hidden "true"}]
-    [:span (:name compare)]]])
+(defn- series-legend [legend]
+  (into [:div {:class "chart-legend" :aria-label "Chart series"}]
+        (for [{:keys [name color]} legend]
+          ^{:key (str name color)}
+          [:span {:class "chart-legend-item"}
+           [:span {:class "chart-swatch"
+                   :style {:background color}
+                   :aria-hidden "true"}]
+           [:span name]])))
 
 (defn runner-view [{:keys [race-href page state chart chart-mode on-chart-mode
-                           runner-select compare-select]}]
+                           runner-select compare-select legend]}]
   [:<>
    (cond
      page (header page runner-select compare-select race-href)
@@ -93,8 +90,8 @@
    (when (and page chart)
      [:section {:style {:margin-top "1.5rem"}}
       (chart-switch (or chart-mode :pace) on-chart-mode)
-      (when-let [compare (:compare (:chart page))]
-        (compare-legend (:name page) compare))
+      (when (seq legend)
+        (series-legend legend))
       chart])
    (when page
      (stats (:stats page)))])

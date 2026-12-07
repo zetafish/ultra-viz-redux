@@ -10,7 +10,11 @@
   --border-strong: #cccccc;
   --border-input: #bbbbbb;
   --link: #1a0dab;
-  --chart-compare: #b45309;
+  --chart-compare-1: #b45309;
+  --chart-compare-2: #047857;
+  --chart-compare-3: #be185d;
+  --chart-compare-4: #7c3aed;
+  --chart-compare-5: #0f766e;
   --primary: #1a0dab;
   --on-primary: #ffffff;
   --danger: #dc143c;
@@ -46,7 +50,11 @@
   --border-strong: #3d3d3d;
   --border-input: #555555;
   --link: #8ab4f8;
-  --chart-compare: #fbbf24;
+  --chart-compare-1: #fbbf24;
+  --chart-compare-2: #34d399;
+  --chart-compare-3: #f472b6;
+  --chart-compare-4: #c4b5fd;
+  --chart-compare-5: #5eead4;
   --primary: #8ab4f8;
   --on-primary: #111111;
   --danger: #ff8a80;
@@ -311,6 +319,36 @@ body {
 .runner-picker-bib {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+.runner-picker-option-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.runner-picker-option-disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.runner-picker-option-disabled:hover {
+  background: transparent;
+}
+
+.runner-picker-check {
+  color: var(--link);
+}
+
+.runner-picker-clear {
+  color: var(--link);
+}
+
+.runner-picker-note {
+  padding: 0.35rem 0.6rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .runner-picker-empty {

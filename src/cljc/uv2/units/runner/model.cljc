@@ -107,22 +107,29 @@
        :cum-pace-max (reduce max cum-paces)
        :fastest (reduce (fn [a b] (if (< (second b) (second a)) b a)) points)})))
 
-(defn- with-compare [chart compare-runner]
-  (if-let [other (and chart compare-runner (pace-chart compare-runner))]
-    (let [x-max (max (:x-max chart) (:x-max other))
-          interval (chunky-interval x-max)]
-      (-> chart
-          (assoc :x-axis-max (* interval 12)
-                 :x-interval interval
-                 :pace-min (min (:pace-min chart) (:pace-min other))
-                 :pace-max (max (:pace-max chart) (:pace-max other))
-                 :cum-pace-min (min (:cum-pace-min chart) (:cum-pace-min other))
-                 :cum-pace-max (max (:cum-pace-max chart) (:cum-pace-max other))
-                 :compare {:name (:runner/name compare-runner)
-                           :points (:points other)
-                           :cum-points (:cum-points other)
-                           :cum-runs (:cum-runs other)})))
-    chart))
+(defn- with-compares [chart compare-runners]
+  (let [others (vec (keep (fn [r]
+                            (when-let [c (pace-chart r)]
+                              {:runner r :chart c}))
+                          compare-runners))
+        charts (into [chart] (map :chart others))]
+    (if (and chart (seq others))
+      (let [x-max (apply max (map :x-max charts))
+            interval (chunky-interval x-max)]
+        (-> chart
+            (assoc :x-axis-max (* interval 12)
+                   :x-interval interval
+                   :pace-min (apply min (map :pace-min charts))
+                   :pace-max (apply max (map :pace-max charts))
+                   :cum-pace-min (apply min (map :cum-pace-min charts))
+                   :cum-pace-max (apply max (map :cum-pace-max charts))
+                   :compares (mapv (fn [{:keys [runner chart]}]
+                                     {:name (:runner/name runner)
+                                      :points (:points chart)
+                                      :cum-points (:cum-points chart)
+                                      :cum-runs (:cum-runs chart)})
+                                   others))))
+      chart)))
 
 (defn- find-race [races slug]
   (some (fn [race] (when (= slug (:race/slug race)) race)) races))
@@ -138,7 +145,7 @@
 (defn page-data
   ([races events slug runner ->date]
    (page-data races events slug runner ->date nil))
-  ([races events slug runner ->date compare-runner]
+  ([races events slug runner ->date compare-runners]
    (when runner
      (let [race (find-race races slug)
            e (event/find-event events slug)
@@ -146,7 +153,7 @@
            code (or (:race/country race) (:event/country e))
            start (or (:race/started-at race) (:event/start e))]
        (when name
-         (let [chart (with-compare (pace-chart runner) compare-runner)]
+         (let [chart (with-compares (pace-chart runner) compare-runners)]
            (cond-> {:name (:runner/name runner)
                     :flag (country/flag-src code)
                     :race name

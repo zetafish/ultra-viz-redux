@@ -44,7 +44,7 @@ component library, accessibility baseline, interaction model, i18n.
 | 0010 | Delete race requires typing the slug     | interaction | accepted |
 | 0011 | Runner pace chart                       | visual      | accepted |
 | 0012 | Runner switcher in the runner header    | interaction | accepted |
-| 0013 | Compare a runner with another           | interaction | accepted |
+| 0013 | Compare runners with others             | interaction | accepted |
 
 ## Template
 

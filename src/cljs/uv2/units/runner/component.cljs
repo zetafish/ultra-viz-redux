@@ -24,6 +24,11 @@
   (.trim (.getPropertyValue (js/getComputedStyle js/document.documentElement)
                             name)))
 
+(def ^:private max-compares 5)
+
+(defn- compare-token [i]
+  (str "--chart-compare-" (inc (mod i max-compares))))
+
 (defn- chart-time [s]
   (let [s (js/Math.round s)
         hours (quot s 3600)
@@ -100,16 +105,16 @@
          (time/pace (- lap-elapsed prev-elapsed)) " · "
          (time/pace pace) "/km")))
 
-(defn- tooltip-html [primary compare params]
+(defn- tooltip-html [infos params]
   (let [{:keys [axisValue value]} (first (js->clj params :keywordize-keys true))
         elapsed (or axisValue (first value))]
-    (->> (cond-> [(tooltip-row primary elapsed)]
-           compare (conj (tooltip-row compare elapsed)))
+    (->> infos
+         (map #(tooltip-row % elapsed))
          (str/join "<br/>"))))
 
 (defn- chart-option [{:keys [points cum-points cum-runs pauses x-axis-max
                              x-interval pace-min pace-max pace-over
-                             cum-pace-min cum-pace-max fastest compare]} name mode]
+                             cum-pace-min cum-pace-max fastest compares]} name mode]
   (let [cum? (= :cum-pace mode)
         low (if cum? cum-pace-min pace-min)
         high (if cum? cum-pace-max pace-max)
@@ -121,8 +126,10 @@
         background (css-var "--bg")
         text (css-var "--text")
         line (css-var "--link")
-        compare-line (css-var "--chart-compare")
-        compare-note (when compare (str " compared with " (:name compare)))
+        compares (vec compares)
+        compare-note (when (seq compares)
+                       (str " compared with "
+                            (str/join ", " (map :name compares))))
         over-note (when (and (not cum?) (seq pace-over))
                     (let [n (count pace-over)]
                       (str " " n (if (= 1 n) " lap is" " laps are")
@@ -131,30 +138,34 @@
                    " Dotted segments mark laps slower than three times the median, such as stops.")
         pause-note (when (seq pauses) " Gray bands mark pauses.")
         pause (pause-area pauses)
-        primary {:name name
-                 :points (if cum? cum-points points)}
-        compare-info (when compare
-                       {:name (:name compare)
-                        :points (if cum? (:cum-points compare)
-                                    (:points compare))})
+        infos (into [{:name name
+                      :points (if cum? cum-points points)}]
+                    (map (fn [c]
+                           {:name (:name c)
+                            :points (if cum? (:cum-points c) (:points c))})
+                         compares))
         primary-series (if cum?
                          (cum-series name "primary" cum-runs line)
                          #js [(line-series name "primary-0" points line)])
-        compare-series (when compare
-                         (if cum?
-                           (cum-series (:name compare) "compare"
-                                       (:cum-runs compare) compare-line)
-                           #js [(line-series (:name compare) "compare-0"
-                                             (:points compare) compare-line)]))
+        compare-series (mapv (fn [i c]
+                               (let [color (css-var (compare-token i))]
+                                 (if cum?
+                                   (cum-series (:name c) (str "compare-" i)
+                                               (:cum-runs c) color)
+                                   #js [(line-series (:name c)
+                                                     (str "compare-" i "-0")
+                                                     (:points c)
+                                                     color)])))
+                             (range) compares)
         _over (when-not cum?
                 (aset (aget primary-series 0) "markPoint"
                       #js {:data (mark-data fastest pace-over y-max
                                             background muted line)}))
         _pause (when (and pause (pos? (alength primary-series)))
                  (aset (aget primary-series 0) "markArea" pause))
-        _compare (when compare-series
-                   (doseq [s compare-series]
-                     (.push primary-series s)))
+        _compare (doseq [arr compare-series
+                         s arr]
+                   (.push primary-series s))
         series primary-series]
     #js {:animation false
          :aria #js {:enabled true
@@ -172,7 +183,7 @@
                        :textStyle #js {:color text}
                        :formatter (fn [params]
                                     (when (pos? (alength params))
-                                      (tooltip-html primary compare-info params)))}
+                                      (tooltip-html infos params)))}
          :xAxis #js {:type "value"
                      :min 0
                      :max x-axis-max
@@ -235,25 +246,50 @@
 
 (def ^:private compare-key-prefix "uv2.runner.compare/")
 
-(defn- stored-compare [slug]
+(defn- stored-compares [slug]
   (try
-    (js/localStorage.getItem (str compare-key-prefix slug))
+    (let [raw (js/localStorage.getItem (str compare-key-prefix slug))]
+      (if (nil? raw)
+        []
+        (try
+          (let [parsed (js->clj (js/JSON.parse raw))]
+            (cond
+              (vector? parsed) (mapv str parsed)
+              (nil? parsed) []
+              :else [(str parsed)]))
+          (catch :default _ [raw]))))
+    (catch :default _ [])))
+
+(defn- store-compares! [slug ids]
+  (try
+    (let [ids (vec (map str ids))]
+      (if (seq ids)
+        (js/localStorage.setItem (str compare-key-prefix slug)
+                                 (js/JSON.stringify (clj->js ids)))
+        (js/localStorage.removeItem (str compare-key-prefix slug))))
     (catch :default _ nil)))
 
-(defn- store-compare! [slug id]
-  (try
-    (if id
-      (js/localStorage.setItem (str compare-key-prefix slug) (str id))
-      (js/localStorage.removeItem (str compare-key-prefix slug)))
-    (catch :default _ nil)))
+(defn- without-id [ids id]
+  (filterv #(not= (str id) (str %)) ids))
 
 (defn- runner-picker
-  [{:keys [runners current-id placeholder allow-none? on-select variant]}]
+  [{:keys [runners selected-ids placeholder multi? max-selected
+           on-select on-toggle on-clear variant]}]
   (r/with-let [open? (r/atom false)
                query (r/atom "")
                input (r/atom nil)]
-    (let [current (some (fn [r] (when (= (str current-id) (str (:id r))) r))
-                        runners)
+    (let [selected-ids (vec selected-ids)
+          selected-set (set (map str selected-ids))
+          selected? (fn [id] (contains? selected-set (str id)))
+          by-id (into {} (map (fn [r] [(str (:id r)) r]) runners))
+          chosen (keep (fn [id] (get by-id (str id))) selected-ids)
+          at-max? (and multi? max-selected
+                       (>= (count selected-ids) max-selected))
+          display (if (seq chosen)
+                    (str/join ", " (map :name chosen))
+                    (when (and multi? (seq selected-ids))
+                      (str (count selected-ids) " selected")))
+          label (or display placeholder (first selected-ids))
           q (str/trim @query)
           matches (if (str/blank? q)
                     runners
@@ -263,16 +299,22 @@
                                    (str/includes? (str bib) q)))
                              runners))
           select! (fn [id]
-                    (reset! open? false)
-                    (when on-select (on-select id)))
+                    (if multi?
+                      (when (and on-toggle
+                                 (or (selected? id) (not at-max?)))
+                        (on-toggle id))
+                      (do
+                        (reset! open? false)
+                        (when on-select (on-select id)))))
           trigger [:button {:type "button"
                             :class "runner-picker-trigger"
+                            :title display
                             :aria-haspopup "listbox"
                             :aria-expanded (str (boolean @open?))
                             :on-click (fn []
                                         (swap! open? not)
                                         (reset! query ""))}
-                   [:span (or (:name current) placeholder (str current-id))]
+                   [:span label]
                    [:span {:class "runner-picker-caret" :aria-hidden "true"} "▾"]]
           panel (when @open?
                   [:div {:class "runner-picker-panel"}
@@ -287,26 +329,42 @@
                                              (reset! open? false)))}]
                    [:div {:class "runner-picker-list"
                           :role "listbox"
-                          :aria-label (if (= variant :inline)
-                                        "Compare with runner"
+                          :aria-multiselectable (when multi? "true")
+                          :aria-label (if multi?
+                                        "Compare with runners"
                                         "Runner")}
-                    (when allow-none?
-                      [:div {:class "runner-picker-option"
+                    (when (and multi? (seq selected-ids))
+                      [:div {:class "runner-picker-option runner-picker-clear"
                              :role "option"
-                             :aria-selected (str (nil? current))
-                             :on-click #(select! nil)}
-                       "No comparison"])
+                             :aria-selected "false"
+                             :on-click (fn [] (when on-clear (on-clear)))}
+                       "Clear all"])
                     (if (seq matches)
                       (for [{:keys [id name bib position]} matches]
-                        ^{:key id}
-                        [:div {:class "runner-picker-option"
-                               :role "option"
-                               :aria-selected (str (= (str id) (str current-id)))
-                               :on-click #(select! id)}
-                         [:span (if position (str position ". " name) name)]
-                         (when bib
-                           [:span {:class "runner-picker-bib"} (str "bib " bib)])])
-                      [:div {:class "runner-picker-empty"} "No runners match."])]])]
+                        (let [picked? (selected? id)
+                              disabled? (and multi? at-max? (not picked?))]
+                          ^{:key id}
+                          [:div {:class (cond-> "runner-picker-option"
+                                          picked?
+                                          (str " runner-picker-option-selected")
+                                          disabled?
+                                          (str " runner-picker-option-disabled"))
+                                 :role "option"
+                                 :aria-selected (str picked?)
+                                 :aria-disabled (str disabled?)
+                                 :on-click (when-not disabled? #(select! id))}
+                           [:span (if position (str position ". " name) name)]
+                           [:span {:class "runner-picker-option-meta"}
+                            (when picked?
+                              [:span {:class "runner-picker-check"
+                                      :aria-hidden "true"} "✓"])
+                            (when bib
+                              [:span {:class "runner-picker-bib"}
+                               (str "bib " bib)])]]))
+                      [:div {:class "runner-picker-empty"} "No runners match."])]
+                   (when at-max?
+                     [:div {:class "runner-picker-note"}
+                      (str "Comparing " max-selected " runners is the maximum.")])])]
       (r/after-render
        (fn []
          (when (and @open? @input)
@@ -332,13 +390,16 @@
 
 (defn page [slug runner-id]
   (r/with-let [chart-mode (r/atom (stored-chart-mode))
-               compare-id (r/atom (stored-compare slug))
+               compare-ids (r/atom (without-id (stored-compares slug) runner-id))
                owner-slug (r/atom slug)]
     (r/after-render
      (fn []
        (when (not= @owner-slug slug)
          (reset! owner-slug slug)
-         (reset! compare-id (stored-compare slug)))))
+         (reset! compare-ids (without-id (stored-compares slug) runner-id)))
+       (when (some #(= (str runner-id) (str %)) @compare-ids)
+         (swap! compare-ids without-id runner-id)
+         (store-compares! slug @compare-ids))))
     (let [_theme @(rf/subscribe [:uv2.theme/mode])
           races @(rf/subscribe [:uv2.core/races])
           events @(rf/subscribe [:uv2.core/events])
@@ -347,25 +408,35 @@
           rows (:data standings)
           runner (or (:data state) (standing-row rows runner-id))
           options (model/runner-options rows)
+          selected-ids (vec @compare-ids)
           compare-runners (filterv (fn [r]
                                      (not= (str (:id r)) (str runner-id)))
                                    options)
-          compare-runner (when @compare-id
-                           (standing-row rows @compare-id))
+          compare-rows (keep (fn [id] (standing-row rows id)) selected-ids)
           page (model/page-data races events slug runner format/date
-                                compare-runner)]
+                                compare-rows)
+          compares (:compares (:chart page))
+          legend (when (seq compares)
+                   (into [{:name (:name page) :color "var(--link)"}]
+                         (map-indexed
+                          (fn [i c]
+                            {:name (:name c)
+                             :color (str "var(" (compare-token i) ")")})
+                          compares)))]
       (view/runner-view
        {:race-href (rfe/href :uv2.routes/race {:event-id slug})
         :page page
+        :legend legend
         :runner-select
         (when (seq rows)
           [runner-picker {:runners options
-                          :current-id runner-id
+                          :selected-ids [runner-id]
                           :variant :heading
                           :on-select (fn [id]
-                                       (when (= (str id) (str @compare-id))
-                                         (reset! compare-id nil)
-                                         (store-compare! slug nil))
+                                       (when (some #(= (str id) (str %))
+                                                   @compare-ids)
+                                         (swap! compare-ids without-id id)
+                                         (store-compares! slug @compare-ids))
                                        (when (not= (str id) (str runner-id))
                                          (rfe/push-state
                                           :uv2.routes/runner
@@ -374,13 +445,24 @@
         :compare-select
         (when (seq compare-runners)
           [runner-picker {:runners compare-runners
-                          :current-id @compare-id
+                          :selected-ids selected-ids
                           :placeholder "—"
-                          :allow-none? true
+                          :multi? true
+                          :max-selected max-compares
                           :variant :inline
-                          :on-select (fn [id]
-                                       (reset! compare-id id)
-                                       (store-compare! slug id))}])
+                          :on-toggle (fn [id]
+                                       (let [sid (str id)]
+                                         (swap! compare-ids
+                                                (fn [ids]
+                                                  (if (some #(= sid (str %)) ids)
+                                                    (without-id ids sid)
+                                                    (if (< (count ids) max-compares)
+                                                      (conj (vec ids) sid)
+                                                      ids))))
+                                         (store-compares! slug @compare-ids)))
+                          :on-clear (fn []
+                                      (reset! compare-ids [])
+                                      (store-compares! slug []))}])
         :chart (when-let [data (:chart page)]
                  (pace-chart data (:name page) @chart-mode))
         :chart-mode @chart-mode

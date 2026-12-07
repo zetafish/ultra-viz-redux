@@ -43,17 +43,19 @@
     (is (= picker (nth controls 3)))))
 
 (deftest compare-legend-test
-  (let [page (assoc page :chart {:compare {:name "Bert"}})
+  (let [legend [{:name "Anna de Vries" :color "var(--link)"}
+                {:name "Bert" :color "var(--chart-compare-1)"}]
         hiccup (view/runner-view {:race-href "#/race/a"
                                   :page page
                                   :state {:loading? false}
+                                  :legend legend
                                   :chart [:div "chart"]})
         section (nth hiccup 2)
-        legend (nth section 3)]
+        legend-node (nth section 3)]
     (is (= [:div "chart"] (last section)))
-    (is (= "chart-legend" (get-in legend [1 :class])))
+    (is (= "chart-legend" (get-in legend-node [1 :class])))
     (is (= ["Anna de Vries" "Bert"]
-           (mapv (fn [item] (last (nth item 3))) (drop 2 legend))))))
+           (mapv (fn [item] (last (nth item 3))) (drop 2 legend-node))))))
 
 (deftest stats-test
   (let [hiccup (render {})

@@ -58,12 +58,12 @@ time rather than as a worsening of pace.
 
 ## R4.3. Runner comparison (✅ DONE)
 
-Next to the runner picker is a `Compare with` picker, empty by default. It
-lists the other runners in the race and can be cleared with `No comparison`.
-Selecting one draws that runner's series on the pace chart in both views, in a
-second color with a legend naming both runners, on axes that cover both. The
-hover shows one row per runner with the lap number, name, lap time, and pace.
-The choice is remembered per race across reloads.
+Next to the runner picker is a multi-select `Compare with` picker, empty by
+default, listing the other runners in the race and capped at five. It can be
+cleared with `Clear all`. Selecting runners draws their series on the pace chart
+in both views, in distinct colors with a legend naming every runner, on axes
+that cover them. The hover shows one row per runner with the lap number, name,
+lap time, and pace. The selection is remembered per race across reloads.
 
 ## R5. Admin onboards races (✅ DONE)
 
