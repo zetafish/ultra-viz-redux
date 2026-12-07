@@ -13,15 +13,20 @@ Every BYU lap starts on the hour, so lap durations cluster just under 60 minutes
 and the timed-race strip, which sizes bars by lap duration on a shared
 multi-hour axis, makes every lap look the same width. For BYU:
 
-- **Pace view.** The axis becomes one fixed cell per lap; each cell is one hour.
-  A bar fills the cell by the lap time used, so 43:49 fills about 73% and a
-  60:00 lap fills the whole cell. Slowing down shows as bars creeping toward the
-  full hour, and a runner who stops leaves empty cells after their last lap.
-  Cells are labeled every six laps, and colors reuse the existing own-median or
-  absolute lap-pace buckets. The tooltip names the lap, lap time, pace per km,
-  and the time left before the next hour start.
+- **Button label.** The `Pace` button is labeled `Yards`; the view id stays
+  `:pace` so the renderer and stored mode are shared with timed races.
+- **Pace view.** The axis becomes one fixed-width cell per lap; each cell is one
+  hour. Every lap cell is the same width regardless of lap time, so the strip
+  reads as an hourly barcode. Color carries the comparison, using the existing
+  own-median or field-median lap-pace buckets; a runner who stops leaves empty
+  cells after their last lap. Cells are labeled every six laps. The tooltip
+  names the lap, lap time, pace per km, and the time left before the next hour
+  start.
 - **Ranking view.** The empty `Rest (m)` column is dropped and a `To spare`
-  column shows `60:00 - last lap` for the last completed lap.
+  column shows `60:00 - last lap` for the last completed lap. Runners on the
+  same lap share a position (standard competition ranking, so the next distinct
+  lap count skips ahead), because in a backyard ultra surviving the same number
+  of hours is the same result.
 
 Timed races keep the current shared-clock strip and `Rest (m)` column.
 

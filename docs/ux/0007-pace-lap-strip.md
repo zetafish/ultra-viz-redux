@@ -21,32 +21,33 @@ strip keeps the remaining width; a longer name truncates with an ellipsis and
 keeps the full text in a tooltip. Bars are colored by lap pace (duration divided by that lap's
 distance) on a six-step ramp: lighter is faster, darker is slower.
 
-The ramp can be bucketed two ways, selected by a `[Own median] [Absolute]`
+The ramp can be bucketed two ways, selected by an `[Own median] [Field median]`
 switch shown in Pace mode:
 
 - `Own median` (default) compares each lap against the runner's median lap pace
-  across all laps so far. Buckets are up to +2% (treating the median as a small
-  tolerance band), then +2-10%, +10-25%, +25-50%, +50-100%, and over 2x the
-  median. The first bucket label says +2% so no range is unaccounted for.
-- `Absolute` uses fixed pace bands.
+  across all laps so far.
+- `Field median` compares each lap against the field's median pace for that same
+  lap number (lap 1 against the field's lap 1, and so on).
 
-| Absolute lap pace | Fill |
-|-------------------|------|
-| under 5:30 | `#cddcf0` |
-| 5:30 to 6:00 | `#9fc0e2` |
-| 6:00 to 7:00 | `#6f9fd0` |
-| 7:00 to 9:00 | `#4a7fb8` |
-| 9:00 to 11:30 | `#2a5d9c` |
-| over 11:30 | `#143d75` |
+Both use the same ratio bands, faster than the reference first:
+
+| Lap pace vs the reference | Fill |
+|---------------------------|------|
+| over 10% faster | `#cddcf0` |
+| 0–10% faster | `#9fc0e2` |
+| 0–10% slower | `#6f9fd0` |
+| +10–25% | `#4a7fb8` |
+| +25–50% | `#2a5d9c` |
+| over 1.5× | `#143d75` |
 
 Each bar has a tooltip with the lap number and time, so color is never the only
 cue.
 
 Laps without a recorded distance show an em dash instead of a strip.
-
-The selected mode is stored in `localStorage` under `uv2.race.view-mode`, and
-the selected bucket under `uv2.race.bucket-mode`, so both survive reloads and
-navigation and apply to every race.
+The selected mode is stored in
+`localStorage` under `uv2.race.view-mode`, and the selected bucket under
+`uv2.race.bucket-mode`, so both survive reloads and navigation and apply to
+every race. A stored legacy value `absolute` is read as `field-median`.
 
 ## Evidence
 
@@ -71,8 +72,8 @@ brightest, so slowdowns stay the most prominent end in both themes.
 
 - Easier: read race progress against one clock, spot fast and slow laps, and
   compare pacing shape across runners; own-median colors show relative
-  slowdowns on hilly or long races where absolute pace bands mislead. The view
-  and bucket choice persist across visits.
+  slowdowns, and field-median colors show where a runner sits against the
+  field. The view and bucket choice persist across visits.
 - Harder: each theme needs its own ramp, kept in the design tokens.
 - Accessibility: bars carry text tooltips; the Ranking view remains the
   data-table alternative.

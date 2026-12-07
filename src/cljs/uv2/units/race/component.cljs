@@ -9,7 +9,7 @@
 (def ^:private mode-key "uv2.race.view-mode")
 (def ^:private modes #{:ranking :pace})
 (def ^:private bucket-key "uv2.race.bucket-mode")
-(def ^:private bucket-modes #{:own-median :absolute})
+(def ^:private bucket-modes #{:own-median :field-median})
 
 (defn- stored-mode []
   (try
@@ -25,7 +25,10 @@
 (defn- stored-bucket-mode []
   (try
     (let [bucket (keyword (js/localStorage.getItem bucket-key))]
-      (if (contains? bucket-modes bucket) bucket :own-median))
+      (cond
+        (contains? bucket-modes bucket) bucket
+        (= :absolute bucket) :field-median
+        :else :own-median))
     (catch :default _ :own-median)))
 
 (defn- store-bucket-mode! [bucket]

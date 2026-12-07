@@ -15,6 +15,7 @@
             [uv2.app.races :as races]
             [uv2.app.standings :as standings]
             [uv2.model.event :as event]
+            [uv2.model.format :as fmt]
             [uv2.ports.snapshot-store :as snapshots]
             [uv2.ports.source :as source]
             [uv2.schema :as schema]))
@@ -29,7 +30,9 @@
   (standings/standings-from-snapshot
    (snapshots/get-snapshot snapshot-store
                            (:race/id race)
-                           (:race/epoch race))))
+                           (:race/epoch race))
+   {:shared-positions?
+    (fmt/shared-positions? (get-in race [:race/rules :rules/format]))}))
 
 (defn- race-standings [race-store snapshot-store
                        {{:keys [event-id]} :path-params}]

@@ -93,3 +93,10 @@
   (is (= [:h1 "Runner not found"]
          (nth (render {:page nil :state {:error "HTTP 404"}}) 1)))
   (is (nil? (nth (render {:page nil :state {:loading? true}}) 2))))
+
+(deftest byu-chart-test
+  (let [hiccup (render {:page (assoc page :format :byu)
+                        :chart [:div "chart"]})
+        switch (nth (nth hiccup 2) 2)
+        buttons (drop 2 switch)]
+    (is (= ["Yards" "Projection"] (mapv last buttons)))))

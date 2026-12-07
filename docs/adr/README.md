@@ -43,6 +43,7 @@ interaction model, i18n).
 | 0020 | Source identity includes list and contest          | backend       | accepted |
 | 0021 | Theming and design tokens                         | frontend      | accepted |
 | 0022 | Server-side race prefill                          | cross-cutting | accepted |
+| 0023 | Format-specific views, buttons, and ranking       | cross-cutting | accepted |
 
 ## Template
 

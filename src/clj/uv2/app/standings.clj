@@ -45,19 +45,42 @@
       (contains? runner :runner/rest-m)
       (assoc :standing/rest-m (:runner/rest-m runner)))))
 
-(defn derive-standings [snapshot]
-  (let [runners (into {} (map (juxt :runner/id identity) (:runners snapshot)))
-        lap-stats (lap-stats-by-runner (:passings snapshot))]
-    (->> (latest-passings (:passings snapshot))
-         (keep (fn [[runner-id p]]
-                 (when-let [r (get runners runner-id)]
-                   (standing r p (get lap-stats runner-id)))))
-         (sort-by (juxt (comp - :standing/laps) :standing/time-seconds))
-         (map-indexed (fn [i row] (assoc row :standing/position (inc i))))
-         vec)))
+(defn- rank-rows [rows shared?]
+  (if-not shared?
+    (mapv (fn [i row] (assoc row :standing/position (inc i)))
+          (range) rows)
+    (loop [rows rows
+           i 0
+           prev-laps ::none
+           prev-position 1
+           acc []]
+      (if-let [row (first rows)]
+        (let [laps (:standing/laps row)
+              position (if (and (not= ::none prev-laps) (= laps prev-laps))
+                         prev-position
+                         (inc i))]
+          (recur (rest rows) (inc i) laps position
+                 (conj acc (assoc row :standing/position position))))
+        acc))))
 
-(defn standings-from-snapshot [snapshot]
-  (if snapshot (derive-standings snapshot) []))
+(defn derive-standings
+  ([snapshot] (derive-standings snapshot nil))
+  ([snapshot {:keys [shared-positions?]}]
+   (let [runners (into {} (map (juxt :runner/id identity) (:runners snapshot)))
+         lap-stats (lap-stats-by-runner (:passings snapshot))
+         rows (->> (latest-passings (:passings snapshot))
+                   (keep (fn [[runner-id p]]
+                           (when-let [r (get runners runner-id)]
+                             (standing r p (get lap-stats runner-id)))))
+                   (sort-by (juxt (comp - :standing/laps)
+                                  :standing/time-seconds))
+                   vec)]
+     (rank-rows rows shared-positions?))))
+
+(defn standings-from-snapshot
+  ([snapshot] (standings-from-snapshot snapshot nil))
+  ([snapshot opts]
+   (if snapshot (derive-standings snapshot opts) [])))
 
 (defn find-standing [standings runner-id]
   (first (filter #(= runner-id (:runner/id %)) standings)))

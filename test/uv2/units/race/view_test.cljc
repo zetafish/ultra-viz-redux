@@ -88,7 +88,10 @@
     (is (= [true false] (mapv #(get-in % [1 :aria-pressed]) buttons)))
     (is (= [false true]
            (mapv #(get-in % [1 :aria-pressed])
-                 (drop 2 (nth (render {:mode :pace}) 3)))))))
+                 (drop 2 (nth (render {:mode :pace}) 3)))))
+    (is (= ["Ranking" "Yards"]
+           (mapv last (drop 2 (nth (render {:event (assoc data :format :byu)})
+                                   3)))))))
 
 (deftest pace-table-test
   (let [table (last (render {:mode :pace}))
@@ -111,7 +114,7 @@
     (is (= :div (first strip)))
     (is (= ["300 1 0" "320 1 0" "280 1 0"]
            (mapv #(get-in % [1 :style :flex]) bars)))
-    (is (= ["var(--lap-pace-1)" "var(--lap-pace-2)" "var(--lap-pace-1)"]
+    (is (= ["var(--lap-pace-2)" "var(--lap-pace-3)" "var(--lap-pace-2)"]
            (mapv #(get-in % [1 :style :background]) bars)))
     (is (= "Anna de Vries · Lap 1 · 5:00 · 5:00/km"
            (get-in (first bars) [1 :data-tip])))))
@@ -137,15 +140,15 @@
         row (second (nth tbody 1))
         strip (nth (nth (nth row 3) 2) 2)
         bars (drop 2 strip)]
-    (is (= ["var(--lap-pace-1)" "var(--lap-pace-1)" "var(--lap-pace-3)" "var(--lap-pace-5)"]
+    (is (= ["var(--lap-pace-1)" "var(--lap-pace-1)" "var(--lap-pace-4)" "var(--lap-pace-6)"]
            (mapv #(get-in % [1 :style :background]) bars)))))
 
-(deftest absolute-color-buckets-test
-  (let [tbody (nth (last (render {:mode :pace :bucket-mode :absolute})) 3)
+(deftest field-median-color-buckets-test
+  (let [tbody (nth (last (render {:mode :pace :bucket-mode :field-median})) 3)
         row (second (nth tbody 1))
         strip (nth (nth (nth row 3) 2) 2)
         bars (drop 2 strip)]
-    (is (= ["var(--lap-pace-2)" "var(--lap-pace-3)" "var(--lap-pace-5)" "var(--lap-pace-6)"]
+    (is (= ["var(--lap-pace-3)" "var(--lap-pace-3)" "var(--lap-pace-5)" "var(--lap-pace-2)"]
            (mapv #(get-in % [1 :style :background]) bars)))))
 
 (deftest bucket-switch-test
@@ -155,11 +158,11 @@
     (is (= :div (first switch)))
     (is (= "Lap color by" (last (nth switch 2))))
     (is (= "Lap color buckets" (get-in switch [3 1 :aria-label])))
-    (is (= ["Own median" "Absolute"] (mapv last buttons)))
+    (is (= ["Own median" "Field median"] (mapv last buttons)))
     (is (= [true false] (mapv #(get-in % [1 :aria-pressed]) buttons)))
     (is (= [false true]
            (mapv #(get-in % [1 :aria-pressed])
-                 (drop 2 (nth (nth (render {:mode :pace :bucket-mode :absolute}) 4) 3)))))
+                 (drop 2 (nth (nth (render {:mode :pace :bucket-mode :field-median}) 4) 3)))))
     (is (not= "Lap color buckets"
               (get-in (nth (render {:mode :ranking}) 3) [1 :aria-label])))))
 
@@ -168,15 +171,16 @@
         items (drop 2 legend)]
     (is (= :div (first legend)))
     (is (= "Lap color legend" (get-in legend [1 :aria-label])))
-    (is (= ["up to +2%" "+2-10%" "+10-25%" "+25-50%" "+50-100%" "over 2x"]
+    (is (= ["over 10% faster" "0–10% faster" "0–10% slower"
+            "+10–25%" "+25–50%" "over 1.5×"]
            (mapv #(get-in % [3 2]) items)))
     (is (= ["var(--lap-pace-1)" "var(--lap-pace-2)" "var(--lap-pace-3)"
             "var(--lap-pace-4)" "var(--lap-pace-5)" "var(--lap-pace-6)"]
            (mapv #(get-in % [2 1 :style :background]) items))))
-  (let [legend (nth (render {:mode :pace :bucket-mode :absolute}) 5)
+  (let [legend (nth (render {:mode :pace :bucket-mode :field-median}) 5)
         items (drop 2 legend)]
-    (is (= ["under 5:30" "5:30-6:00" "6:00-7:00" "7:00-9:00"
-            "9:00-11:30" "over 11:30"]
+    (is (= ["over 10% faster" "0–10% faster" "0–10% slower"
+            "+10–25%" "+25–50%" "over 1.5×"]
            (mapv #(get-in % [3 2]) items)))))
 
 (deftest standings-states-test
@@ -245,14 +249,16 @@
         tbody (nth table 3)
         head-row (nth thead 1)
         row (first (nth tbody 1))
-        lap1 (nth row 3)
-        lap3 (nth row 5)
-        bar1 (nth lap1 2)
-        bar3 (nth lap3 2)]
-    (is (= "Lap 1" (get-in (first (nth head-row 3)) [1 :aria-label])))
-    (is (= 6 (count row)))
+        strip (nth (nth row 3) 2)
+        bars (drop 2 strip)
+        bar1 (first bars)
+        bar3 (nth bars 2)]
+    (is (= ["1"] (mapv last (nth (nth (nth head-row 3) 2) 2))))
+    (is (= 4 (count row)))
+    (is (= 3 (count bars)))
     (is (= "Anna de Vries · Lap 1 · 43:49 · 6:32/km · 16:11 to spare"
            (get-in bar1 [1 :data-tip])))
-    (is (= "100.0%" (get-in bar3 [2 1 :style :width])))
-    (is (= "var(--border)" (get-in bar1 [1 :style :background])))
-    (is (= "var(--lap-pace-1)" (get-in bar1 [2 1 :style :background])))))
+    (is (= ["1 1 0" "1 1 0" "1 1 0"]
+           (mapv #(get-in % [1 :style :flex]) bars)))
+    (is (= "var(--lap-pace-4)" (get-in bar3 [1 :style :background])))
+    (is (= "var(--lap-pace-2)" (get-in bar1 [1 :style :background])))))

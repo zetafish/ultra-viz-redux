@@ -512,6 +512,33 @@
     (is (= "Second" (:runner/name runner)))
     (is (= 2 (:standing/position runner)))))
 
+(deftest byu-standings-share-positions
+  (let [races (race-store/memory)
+        snapshots (snapshot-store/memory)
+        handler (http/make-handler {:race-store races
+                                    :snapshot-store snapshots})]
+    (post-race handler (dto {:race/slug "byu-2024"
+                             :race/name "BYU"
+                             :race/rules {:rules/format "byu"}}))
+    (snapshots/put-snapshot!
+     snapshots 1 1
+     {:runners [{:runner/id "a" :runner/name "A"}
+                {:runner/id "b" :runner/name "B"}
+                {:runner/id "c" :runner/name "C"}]
+      :passings [{:passing/point-id "loop" :passing/runner-id "a"
+                  :passing/n 3 :passing/elapsed-s 3300
+                  :passing/laps-s 1000 :passing/km 20.1}
+                 {:passing/point-id "loop" :passing/runner-id "b"
+                  :passing/n 3 :passing/elapsed-s 3400
+                  :passing/laps-s 1000 :passing/km 20.1}
+                 {:passing/point-id "loop" :passing/runner-id "c"
+                  :passing/n 2 :passing/elapsed-s 2500
+                  :passing/laps-s 1000 :passing/km 13.4}]})
+    (let [body (body (handler {:request-method :get
+                               :uri "/api/races/byu-2024/standings"}))]
+      (is (= ["a" "b" "c"] (mapv :runner/id body)))
+      (is (= [1 1 3] (mapv :standing/position body))))))
+
 (deftest standings-without-snapshot-empty
   (let [handler (test-handler)]
     (post-race handler (dto {}))

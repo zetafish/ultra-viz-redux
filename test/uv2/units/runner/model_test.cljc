@@ -30,6 +30,7 @@
           :flag "/flags/nl.svg"
           :race "Race A"
           :date "DATE"
+          :format :timed
           :stats [{:label "Position" :value "1"}
                   {:label "Laps" :value "24"}
                   {:label "Distance" :value "160.9 km"}
@@ -43,6 +44,7 @@
           :flag "/flags/nl.svg"
           :race "Test 24h"
           :date "DATE"
+          :format :timed
           :stats [{:label "Position" :value "1"}
                   {:label "Laps" :value "24"}
                   {:label "Distance" :value "160.9 km"}
@@ -50,6 +52,11 @@
                   {:label "Avg pace" :value "4:29"}
                   {:label "Last lap" :value "12:38"}]}
          (model/page-data races [] "test-2027" runner (constantly "DATE")))))
+
+(deftest byu-format-test
+  (let [race (assoc (first races) :race/rules {:rules/format "byu"})]
+    (is (= :byu (:format (model/page-data [race] [] "test-2027" runner
+                                          (constantly "DATE")))))))
 
 (deftest pace-chart-test
   (let [runner (assoc runner

@@ -1,9 +1,11 @@
 (ns uv2.test-runner
   (:require [clojure.test :as t]
             [uv2.admin-test]
+            [uv2.app.standings-test]
             [uv2.app-test]
             [uv2.model.country-test]
             [uv2.model.event-test]
+            [uv2.model.format-test]
             [uv2.model.time-test]
             [uv2.source-roots-test]
             [uv2.units.admin.model-test]
@@ -17,9 +19,11 @@
 
 (def ^:private test-namespaces
   '[uv2.admin-test
+    uv2.app.standings-test
     uv2.app-test
     uv2.model.country-test
     uv2.model.event-test
+    uv2.model.format-test
     uv2.model.time-test
     uv2.source-roots-test
     uv2.units.admin.model-test

@@ -202,7 +202,11 @@
            e (event/find-event events slug)
            name (or (:race/name race) (:event/name e))
            code (or (:race/country race) (:event/country e))
-           start (or (:race/started-at race) (:event/start e))]
+           start (or (:race/started-at race) (:event/start e))
+           format (or (some-> (get-in race [:race/rules :rules/format])
+                              clojure.core/name
+                              keyword)
+                      :timed)]
        (when name
          (let [chart (with-compares (pace-chart runner) compare-runners
                        (race-seconds race))]
@@ -210,5 +214,6 @@
                     :flag (country/flag-src code)
                     :race name
                     :date (->date start)
+                    :format format
                     :stats (stats runner)}
              chart (assoc :chart chart))))))))

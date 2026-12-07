@@ -8,6 +8,7 @@
             [re-frame.core :as rf]
             [reitit.frontend.easy :as rfe]
             [uv2.interop.format :as format]
+            [uv2.model.format :as fmt]
             [uv2.model.time :as time]
             [uv2.units.runner.model :as model]
             [uv2.units.runner.view :as view]))
@@ -471,6 +472,8 @@
           compare-rows (keep (fn [id] (standing-row rows id)) selected-ids)
           page (model/page-data races events slug runner format/date
                                 compare-rows)
+          active-mode (fmt/resolve-view (fmt/runner-views (:format page))
+                                        @chart-mode)
           compares (:compares (:chart page))
           legend (when (seq compares)
                    (into [{:name (:name page) :color "var(--link)"}]
@@ -520,8 +523,8 @@
                                       (reset! compare-ids [])
                                       (store-compares! slug []))}])
         :chart (when-let [data (:chart page)]
-                 (pace-chart data (:name page) @chart-mode))
-        :chart-mode @chart-mode
+                 (pace-chart data (:name page) active-mode))
+        :chart-mode active-mode
         :on-chart-mode (fn [mode]
                          (reset! chart-mode mode)
                          (store-chart-mode! mode))

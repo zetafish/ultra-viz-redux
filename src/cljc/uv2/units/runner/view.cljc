@@ -1,5 +1,6 @@
 (ns uv2.units.runner.view
-  (:require [uv2.view.flag :as flag]))
+  (:require [uv2.model.format :as fmt]
+            [uv2.view.flag :as flag]))
 
 (defn- header [{:keys [name race date] flag-src :flag}
                runner-select compare-select race-href]
@@ -42,10 +43,6 @@
    (for [item items]
      (with-meta (stat item) {:key (:label item)}))])
 
-(def ^:private chart-modes
-  [[:pace "Pace"]
-   [:projection "Projection"]])
-
 (defn- chart-button [value label mode on-mode]
   (let [active? (= value mode)]
     [:button {:type "button"
@@ -60,15 +57,15 @@
                       :color (if active? "var(--on-primary)" "var(--link)")}}
      label]))
 
-(defn- chart-switch [mode on-mode]
+(defn- chart-switch [views mode on-mode]
   (into [:div {:role "group"
                :aria-label "Chart"
                :style {:display "inline-flex"
                        :gap "0.35rem"
                        :margin-bottom "0.5rem"}}]
-        (for [[value label] chart-modes]
-          ^{:key value}
-          (chart-button value label mode on-mode))))
+        (for [{:keys [id label]} views]
+          ^{:key id}
+          (chart-button id label mode on-mode))))
 
 (defn- series-legend [legend]
   (into [:div {:class "chart-legend" :aria-label "Chart series"}]
@@ -82,16 +79,18 @@
 
 (defn runner-view [{:keys [race-href page state chart chart-mode on-chart-mode
                            runner-select compare-select legend]}]
-  [:<>
-   (cond
-     page (header page runner-select compare-select race-href)
-     (:error state) [:h1 "Runner not found"]
-     :else [:p "Loading runner..."])
-   (when (and page chart)
-     [:section {:style {:margin-top "1.5rem"}}
-      (chart-switch (or chart-mode :pace) on-chart-mode)
-      (when (seq legend)
-        (series-legend legend))
-      chart])
-   (when page
-     (stats (:stats page)))])
+  (let [views (fmt/runner-views (:format page))
+        mode (fmt/resolve-view views (or chart-mode :pace))]
+    [:<>
+     (cond
+       page (header page runner-select compare-select race-href)
+       (:error state) [:h1 "Runner not found"]
+       :else [:p "Loading runner..."])
+     (when (and page chart)
+       [:section {:style {:margin-top "1.5rem"}}
+        (chart-switch views mode on-chart-mode)
+        (when (seq legend)
+          (series-legend legend))
+        chart])
+     (when page
+       (stats (:stats page)))]))
