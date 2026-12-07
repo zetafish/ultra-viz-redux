@@ -135,8 +135,13 @@
               :error (:race/started-at errors) :on-change on-change})
       (field {:field :race/tz :label "Timezone" :value (:race/tz form)
               :error (:race/tz errors) :on-change on-change})
-      (field {:field :rules/duration-h :label "Duration (hours)"
-              :type "number" :step 1
+      (select-field {:field :rules/format :label "Format"
+                     :value (:rules/format form)
+                     :options [["timed" "Timed (fixed duration)"]
+                               ["byu" "Backyard ultra (last one standing)"]]
+                     :on-change on-change})
+      (field {:field :rules/duration-h :label "Duration (hours, optional)"
+              :type "number" :step 1 :placeholder "24"
               :value (:rules/duration-h form)
               :error (:rules/duration-h errors) :on-change on-change})
       (field {:field :race/country :label "Country code (optional)"
@@ -164,8 +169,9 @@
       [:p {:style {:grid-column "1 / -1" :margin 0
                    :color "var(--muted)" :font-size "0.85rem"}}
        "Start is interpreted in the timezone above; an explicit offset such as "
-       [:code "+02:00"] " is also accepted. For timed races the finish time is "
-       "calculated from the start plus the duration."]
+       [:code "+02:00"] " is also accepted. For a timed race, set the duration "
+       "and the finish time is calculated from the start plus it. A backyard "
+       "ultra is last-one-standing and leaves the duration blank."]
       [:div {:style {:display "flex"
                      :align-items "center"
                      :gap "0.75rem"}}

@@ -340,6 +340,13 @@ Auto-fillable without guessing: event id, page, source type, list id, contest,
 name, date, rules (format and duration from the selected contest), country,
 city. Ask the admin to confirm the slug, start time, and timezone.
 
+A duration is only derivable when the contest label states hours (e.g.
+`24hrs`). Backyard ultras have no fixed duration (a 6.704 km loop until one
+runner remains), so they are detected from the event/contest name and import as
+`byu` with no duration; the race finishes from the source's `EventOver`.
+Contest `0` means "general", so its label may be missing from `contests` even
+though a list uses it.
+
 Not derivable:
 
 - Start time of day. `config.Time` is seconds since race start at generation,

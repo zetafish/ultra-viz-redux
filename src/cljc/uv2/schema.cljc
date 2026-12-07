@@ -58,7 +58,9 @@
   [:multi {:dispatch :rules/format}
    [:timed [:map
             [:rules/format [:= :timed]]
-            [:rules/duration-h pos-int?]]]
+            [:rules/duration-h {:optional true} pos-int?]]]
+   [:byu [:map
+          [:rules/format [:= :byu]]]]
    [:distance [:map
                [:rules/format [:= :distance]]
                [:rules/limit pos-int?]]]])

@@ -129,13 +129,17 @@
   "Turns the onboarding form into the request body. Values are strings or nil,
   matching what the backend coerces."
   [form]
-  (let [[start inline-tz] (split-start (:race/started-at form))]
+  (let [[start inline-tz] (split-start (:race/started-at form))
+        format (keyword (or (text (:rules/format form)) "timed"))
+        duration (->long (:rules/duration-h form))
+        rules (cond-> {:rules/format format}
+                (and (= :timed format) duration)
+                (assoc :rules/duration-h duration))]
     (cond-> {:race/slug (text (:race/slug form))
              :race/name (text (:race/name form))
              :race/started-at start
              :race/tz (or inline-tz (text (:race/tz form)))
-             :race/rules {:rules/format (keyword (or (text (:rules/format form)) "timed"))
-                          :rules/duration-h (->long (:rules/duration-h form))}
+             :race/rules rules
              :race/source (source-form->dto form)}
       (text (:race/finished-at form)) (assoc :race/finished-at (text (:race/finished-at form)))
       (text (:race/country form)) (assoc :race/country (text (:race/country form)))
@@ -170,7 +174,6 @@
                   [:race/name "Name is required"]
                   [:race/started-at "Start is required"]
                   [:race/tz "Timezone is required"]
-                  [:rules/duration-h "Duration is required"]
                   [:source/event-id "Source event id is required"]
                   [:source/page "Source page is required"]]
         missing (for [[field message] required
@@ -284,6 +287,9 @@
                             (str/lower-case (str label)))]
     (parse-long n)))
 
+(defn- backyard? [s]
+  (boolean (re-find #"(?i)backyard|\bbyu\b" (str s))))
+
 (defn- hours-label [h]
   (when (pos-int? h)
     (str h " " (if (= 1 h) "hour" "hours"))))
@@ -357,7 +363,10 @@
         country-code (some-> (get-in ld ["location" "address" "addressCountry"])
                              country/alpha3)
         city (get-in ld ["location" "address" "addressLocality"])
-        duration (or (duration-hours label) (duration-hours event-name))
+        byu? (or (backyard? label) (backyard? event-name))
+        duration (when-not byu?
+                   (or (duration-hours label) (duration-hours event-name)))
+        rules-format (if byu? "byu" "timed")
         name (race-name event-name year duration)
         base-slug (some-> event-name slugify not-empty)
         dated-slug (cond
@@ -371,7 +380,6 @@
                  true (conj :race/slug)
                  (nil? explicit-start) (conj :race/started-at)
                  true (conj :race/tz)
-                 (nil? duration) (conj :rules/duration-h)
                  (nil? list) (conj :source/list)
                  (str/blank? (str contest)) (conj :source/contest))
         form (cond-> {:source/type "event/raceresult"
@@ -379,7 +387,7 @@
                       :source/page (:page parsed)
                       :source/list (or (:list parsed) (get list "ID") "")
                       :source/contest (or contest "")
-                      :rules/format "timed"
+                      :rules/format rules-format
                       :rules/duration-h (or (some-> duration str) "")}
                name (assoc :race/name name)
                slug (assoc :race/slug slug)

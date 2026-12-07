@@ -110,6 +110,10 @@
                         :source/contest "1"}}
          (model/form->dto filled-form))))
 
+(deftest form->dto-byu-drops-duration
+  (let [dto (model/form->dto (assoc filled-form :rules/format "byu"))]
+    (is (= {:rules/format :byu} (:race/rules dto)))))
+
 (deftest form->dto-drops-empty-optionals
   (let [dto (model/form->dto (-> filled-form
                                  (dissoc :race/country :race/city :race/finished-at)))]
@@ -144,7 +148,8 @@
   (is (= "Source event id must be a number"
          (:source/event-id (model/form-errors (assoc filled-form :source/event-id "abc")))))
   (is (= "Duration must be a whole number"
-         (:rules/duration-h (model/form-errors (assoc filled-form :rules/duration-h "x"))))))
+         (:rules/duration-h (model/form-errors (assoc filled-form :rules/duration-h "x")))))
+  (is (= {} (model/form-errors (assoc filled-form :rules/duration-h "")))))
 
 (deftest initial-form-is-invalid
   (is (not (model/valid? (model/initial-form)))))
@@ -282,8 +287,10 @@
                            "START: 20-04-2024 @10:00")
                  ld)]
     (is (= "2024-04-20T10:00" (get-in derived [:form :race/started-at])))
+    (is (= "byu" (get-in derived [:form :rules/format])))
+    (is (= "" (get-in derived [:form :rules/duration-h])))
     (is (not (some #{:race/started-at} (:review derived))))
-    (is (some #{:rules/duration-h} (:review derived)))))
+    (is (not (some #{:rules/duration-h} (:review derived))))))
 
 (deftest form->dto-inline-zone-test
   (let [dto (model/form->dto (assoc filled-form

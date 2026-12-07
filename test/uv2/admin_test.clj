@@ -126,6 +126,27 @@
     (is (= 201 (:status resp)))
     (is (= "2027-05-09T10:00:00Z" (:race/finished-at (body resp))))))
 
+(deftest onboard-timed-without-duration
+  (let [handler (test-handler)
+        resp (post-race handler (dissoc (dto {:race/rules {:rules/format "timed"
+                                                           :rules/duration-h nil}})
+                                        :race/finished-at))
+        race (body resp)]
+    (is (= 201 (:status resp)))
+    (is (= "timed" (get-in race [:race/rules :rules/format])))
+    (is (not (contains? (:race/rules race) :rules/duration-h)))
+    (is (not (contains? race :race/finished-at)))))
+
+(deftest onboard-byu-without-duration
+  (let [handler (test-handler)
+        resp (post-race handler (dissoc (dto {:race/rules {:rules/format "byu"}})
+                                        :race/finished-at))
+        race (body resp)]
+    (is (= 201 (:status resp)))
+    (is (= "byu" (get-in race [:race/rules :rules/format])))
+    (is (not (contains? (:race/rules race) :rules/duration-h)))
+    (is (not (contains? race :race/finished-at)))))
+
 (deftest onboard-from-ui-form
   (let [handler (test-handler)
         form (assoc (admin-model/initial-form)

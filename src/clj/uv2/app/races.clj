@@ -67,7 +67,7 @@
     (-> dto
         (update :race/started-at ->date tz)
         (update :race/finished-at ->date tz)
-        (update :race/rules coerce-rules)
+        (update :race/rules #(some-> % coerce-rules without-nils))
         (update :race/source coerce-source)
         without-nils)))
 
