@@ -28,3 +28,9 @@
   (let [rows (standings/derive-standings (snapshot) {:shared-positions? true})]
     (is (= ["a" "b" "c"] (mapv :runner/id rows)))
     (is (= [1 1 3] (mapv :standing/position rows)))))
+
+(deftest lap-arrays-test
+  (let [a (standings/find-standing (standings/derive-standings (snapshot)) "a")]
+    (is (= [1300 2300 3300] (:standing/lap-elapsed-s a)))
+    (is (= (:standing/km a) (peek (:standing/lap-km a))))
+    (is (= [1000 1000 1000] (:standing/lap-seconds a)))))

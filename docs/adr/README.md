@@ -44,6 +44,7 @@ interaction model, i18n).
 | 0021 | Theming and design tokens                         | frontend      | accepted |
 | 0022 | Server-side race prefill                          | cross-cutting | accepted |
 | 0023 | Format-specific views, buttons, and ranking       | cross-cutting | accepted |
+| 0024 | Client time travel folds lap arrays              | cross-cutting | proposed |
 
 ## Template
 

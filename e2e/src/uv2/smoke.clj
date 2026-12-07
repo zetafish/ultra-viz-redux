@@ -56,6 +56,13 @@
         (when-not (contains? lap-fills fill)
           (h/fail (str "Unexpected lap fill: " (pr-str fill))))))))
 
+(defn- time-travel-scenario [url]
+  (h/with-page [pg url]
+    (h/assert-text pg "[aria-label='Time travel'] span[aria-live]"
+                   "Pinned at 1:00:00")
+    (h/click-button! pg "Live")
+    (h/assert-text pg "[aria-label='Time travel'] span[aria-live]" "Live")))
+
 (defn- theme-scenario [url]
   (h/with-page [pg url]
     (h/click-button! pg "Night theme")
@@ -80,6 +87,8 @@
     (doseq [[label path scenario] [["home" home-path home-scenario]
                                    ["race" race-path race-scenario]
                                    ["pace" race-path pace-scenario]
+                                   ["time-travel" (str race-path "?t=3600")
+                                    time-travel-scenario]
                                    ["theme" home-path theme-scenario]]
             :let [url (str base-url path)]]
       (println "Visiting" label url)

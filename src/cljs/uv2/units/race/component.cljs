@@ -3,6 +3,8 @@
             [re-frame.core :as rf]
             [reitit.frontend.easy :as rfe]
             [uv2.interop.format :as format]
+            [uv2.model.format :as fmt]
+            [uv2.model.standings :as standings-model]
             [uv2.units.race.model :as model]
             [uv2.units.race.view :as view]))
 
@@ -40,23 +42,44 @@
   (assoc row :href (rfe/href :uv2.routes/runner
                              {:event-id slug :runner-id (:id row)})))
 
-(defn page [slug]
+(defn page [slug t]
   (r/with-let [mode (r/atom (stored-mode))
-               bucket-mode (r/atom (stored-bucket-mode))]
+               bucket-mode (r/atom (stored-bucket-mode))
+               pending (r/atom ::none)
+               frame (r/atom nil)]
     (let [races @(rf/subscribe [:uv2.core/races])
           events @(rf/subscribe [:uv2.core/events])
           loading? (or @(rf/subscribe [:uv2.core/races-loading?])
                        @(rf/subscribe [:uv2.core/loading?]))
-          standings @(rf/subscribe [:uv2.core/standings slug])]
+          event (model/page-data races events slug format/date)
+          standings @(rf/subscribe [:uv2.core/standings slug])
+          raw (:data standings)
+          race-max (model/race-max event raw)
+          t (when (some? t) (max 0 (min t race-max)))
+          folded (if (some? t)
+                   (standings-model/standings-at
+                    raw t {:shared-positions? (fmt/shared-positions? (:format event))})
+                   raw)
+          full-laps (apply max 0 (map #(count (:standing/lap-seconds %)) raw))
+          pin! (fn [value]
+                 (reset! pending value)
+                 (when-not @frame
+                   (reset! frame
+                           (js/requestAnimationFrame
+                            (fn []
+                              (reset! frame nil)
+                              (let [v @pending]
+                                (when-not (= ::none v)
+                                  (rf/dispatch [:uv2.core/pin-time slug v]))))))))]
       (view/race-view
        {:home-href (rfe/href :uv2.routes/home)
-        :event (model/page-data races events slug format/date)
+        :event event
         :loading? loading?
         :standings (if standings
                      {:loading? (:loading? standings)
                       :error (:error standings)
                       :rows (mapv (partial with-href slug)
-                                  (model/table-rows (:data standings)))}
+                                  (model/table-rows folded))}
                      {:loading? true})
         :mode @mode
         :on-mode (fn [m]
@@ -65,4 +88,8 @@
         :bucket-mode @bucket-mode
         :on-bucket-mode (fn [b]
                           (reset! bucket-mode b)
-                          (store-bucket-mode! b))}))))
+                          (store-bucket-mode! b))
+        :t t
+        :race-max race-max
+        :full-laps full-laps
+        :on-t pin!}))))

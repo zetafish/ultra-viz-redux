@@ -71,7 +71,7 @@
         headers (mapv last (nth (nth thead 1) 1))
         row (first (nth tbody 1))]
     (is (= :table (first table)))
-    (is (= ["Pos" "Name" "Laps" "Dist (km)" "Rest (m)" "Time" "Avg pace" "Last lap"]
+    (is (= ["Pos" "Name" "Laps" "Distance (km)" "Rest (m)" "Time" "Avg pace" "Last lap"]
            headers))
     (is (= "Anna de Vries" (last (nth (nth row 2) 2))))
     (is (= "#/race/a/runner/r1" (get-in row [2 2 1 :href])))
@@ -331,3 +331,33 @@
     (is (= "var(--margin-4)" (get-in (first extras) [2 1 :style :background]))))
   (let [legend (nth (render {:event byu-data :mode :pace}) 5)]
     (is (empty? (drop 11 legend)))))
+
+(deftest timeline-control-test
+  (let [pinned (atom ::unset)
+        hiccup (render {:race-max 86400 :t 2400 :on-t #(reset! pinned %)})
+        control (nth hiccup 3)
+        input (nth control 3)
+        readout (nth control 4)
+        live (nth control 5)]
+    (is (= "Time travel" (get-in control [1 :aria-label])))
+    (is (= "range" (get-in input [1 :type])))
+    (is (= 0 (get-in input [1 :min])))
+    (is (= 86400 (get-in input [1 :max])))
+    (is (= 2400 (get-in input [1 :value])))
+    (is (= "Pinned at 0:40:00" (get-in input [1 :aria-valuetext])))
+    (is (= "Pinned at 0:40:00" (last readout)))
+    (is (not (get-in live [1 :disabled])))
+    ((get-in live [1 :on-click]))
+    (is (nil? @pinned))))
+
+(deftest shared-position-row-keys-test
+  (let [rows [{:id "a" :position 1 :name "A" :laps 3 :km "20.112"
+               :lap-seconds [1000 1000 1000] :lap-paces [149 149 149]}
+              {:id "b" :position 1 :name "B" :laps 3 :km "20.112"
+               :lap-seconds [1000 1000 1000] :lap-paces [149 149 149]}]
+        hiccup (render {:event byu-data
+                        :standings {:loading? false :rows rows}
+                        :mode :pace})
+        tbody (nth (last hiccup) 3)
+        row-keys (mapv (comp :key meta) (nth tbody 1))]
+    (is (= ["a" "b"] row-keys))))

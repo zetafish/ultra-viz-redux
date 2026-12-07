@@ -120,3 +120,15 @@ data. Editing returns the race to `onboarded` and bumps its epoch.
 An admin can permanently delete a race from the admin page. Deletion removes
 the race row and all of its stored snapshots. The button asks for confirmation
 and only enables the delete action once the admin types the race's slug exactly.
+
+## R10. Time travel on the race page (🚧 WIP)
+
+A viewer can move a time control on the race page to see the race as it stood at
+any earlier moment. As the control moves, the leaderboard and the Laps view
+update immediately to that moment, without reloading the page or losing the
+current mode. The pinned moment is shown as text.
+
+While the viewer is looking at an earlier moment, incoming live data does not
+change what is shown. Leaving time travel returns to the live race, showing
+everything that happened in the meantime. A finished race can be reviewed the
+same way.

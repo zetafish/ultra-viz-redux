@@ -14,17 +14,19 @@
 
 (defn- race-header [race ->date]
   (let [code (:race/country race)
-        source (:race/source race)]
-    {:name (:race/name race)
-     :date (->date (:race/started-at race))
-     :flag (country/flag-src code)
-     :place (str (:race/city race) ", " (country/country-name code))
-     :format (race-format race)
-     :results-url (when (and source
-                             (contains? raceresult-types (:source/type source))
-                             (:source/event-id source))
-                    (str "https://my.raceresult.com/"
-                         (:source/event-id source) "/results"))}))
+        source (:race/source race)
+        duration-h (get-in race [:race/rules :rules/duration-h])]
+    (cond-> {:name (:race/name race)
+             :date (->date (:race/started-at race))
+             :flag (country/flag-src code)
+             :place (str (:race/city race) ", " (country/country-name code))
+             :format (race-format race)
+             :results-url (when (and source
+                                     (contains? raceresult-types (:source/type source))
+                                     (:source/event-id source))
+                            (str "https://my.raceresult.com/"
+                                 (:source/event-id source) "/results"))}
+      duration-h (assoc :duration-h duration-h))))
 
 (defn- event-header [e ->date]
   (let [code (:event/country e)]
@@ -55,6 +57,17 @@
 (defn- km-text [km]
   (let [t (km-thousandths km)]
     (str (quot t 1000) "." (pad3 (mod t 1000)))))
+
+(defn race-max
+  "Latest elapsed second the time cursor can reach. A timed race uses its
+  declared duration; other formats use the latest lap or elapsed time seen."
+  [header rows]
+  (let [laps (keep #(peek (:standing/lap-elapsed-s %)) rows)
+        times (keep :standing/time-seconds rows)
+        observed (apply max 0 (concat laps times))]
+    (if-let [duration-h (:duration-h header)]
+      (max observed (* 3600 duration-h))
+      observed)))
 
 (defn table-rows [standings]
   (mapv (fn [r]

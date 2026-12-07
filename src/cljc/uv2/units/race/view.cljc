@@ -228,9 +228,9 @@
                      :font-size "0.95rem"}}
      (table-head (if byu? byu-ranking-columns ranking-columns))
      [:tbody
-      (for [{:keys [position name href laps km rest-m time avg-pace last-lap
+      (for [{:keys [id position name href laps km rest-m time avg-pace last-lap
                     last-lap-seconds]} rows]
-        ^{:key position}
+        ^{:key (or id position)}
         [:tr
          [:td {:style num-cell} position]
          (name-cell href name)
@@ -246,9 +246,8 @@
               (time/minutes-seconds s)
               "—")])])]]))
 
-(defn- pace-table [rows bucket-mode]
-  (let [axis (axis-max-seconds rows)
-        field (field-lap-medians rows)]
+(defn- pace-table [rows bucket-mode axis]
+  (let [field (field-lap-medians rows)]
     [:table {:style {:width "100%"
                      :border-collapse "collapse"
                      :table-layout "fixed"
@@ -256,8 +255,8 @@
                      :font-size "0.95rem"}}
      (timeline-head axis)
      [:tbody
-      (for [{:keys [position name href laps km lap-seconds lap-paces]} rows]
-        ^{:key position}
+      (for [{:keys [id position name href laps km lap-seconds lap-paces]} rows]
+        ^{:key (or id position)}
         [:tr
          [:td {:style num-cell} position]
          (name-cell href name {:truncate? true})
@@ -348,10 +347,11 @@
                                :height "1.35rem"}}]
                 (if filler (concat bars [filler]) bars))
           [:span {:style {:color "var(--faint)"}} "—"])]]
-      {:key position})))
+      {:key (or (:id row) position)})))
 
-(defn- byu-pace-table [rows bucket-mode]
-  (let [max-laps (apply max 0 (map (comp count :lap-seconds) rows))
+(defn- byu-pace-table [rows bucket-mode full-laps]
+  (let [observed (apply max 0 (map (comp count :lap-seconds) rows))
+        max-laps (max observed (or full-laps 0))
         field (field-lap-medians rows)]
     [:table {:style {:width "100%"
                      :border-collapse "collapse"
@@ -363,7 +363,8 @@
       (for [row rows]
         (byu-pace-row row max-laps bucket-mode field))]]))
 
-(defn- standings-table [{:keys [loading? error rows]} mode bucket-mode format]
+(defn- standings-table [{:keys [loading? error rows]} mode bucket-mode format
+                        axis-max full-laps]
   (cond
     error
     [:p {:style {:color "var(--danger)"}} (str "Failed to load standings: " error)]
@@ -376,8 +377,8 @@
 
     (= :pace mode)
     (if (= :hourly (fmt/race-pace format))
-      (byu-pace-table rows bucket-mode)
-      (pace-table rows bucket-mode))
+      (byu-pace-table rows bucket-mode full-laps)
+      (pace-table rows bucket-mode (or axis-max (axis-max-seconds rows))))
 
     :else
     (ranking-table rows (fmt/race-ranking format))))
@@ -476,28 +477,88 @@
            ^{:key value}
            (mode-button value label bucket-mode on-bucket-mode)))])
 
+(defn- timeline-control [race-max t on-t]
+  (let [value (or t race-max)
+        pin! (fn [v] (when on-t (on-t v)))]
+    [:div {:role "group"
+           :aria-label "Time travel"
+           :style {:display "flex"
+                   :align-items "center"
+                   :gap "0.75rem"
+                   :margin-top "1rem"
+                   :font-size "0.9rem"}}
+     [:label {:for "race-time"} "Time"]
+     [:input {:id "race-time"
+              :type "range"
+              :min 0
+              :max (max 1 race-max)
+              :step 1
+              :value value
+              :aria-valuetext (if t (str "Pinned at " (time/hms t)) "Live")
+              :style {:flex "1 1 auto"}
+              :on-change (fn [e]
+                           (let [v (.. e -target -valueAsNumber)]
+                             (when-not #?(:clj (Double/isNaN v)
+                                          :cljs (js/isNaN v))
+                               (pin! v))))
+              :on-key-down
+              (fn [e]
+                (let [k (.-key e)
+                      shift? (.-shiftKey e)
+                      base (or t race-max)
+                      delta (case k
+                              "ArrowLeft" (if shift? -3600 -60)
+                              "ArrowRight" (if shift? 3600 60)
+                              nil)
+                      target (cond
+                               (= k "Home") 0
+                               (= k "End") nil
+                               delta (max 0 (min race-max (+ base delta)))
+                               :else ::none)]
+                  (when (not= ::none target)
+                    (.preventDefault e)
+                    (pin! target))))}]
+     [:span {:aria-live "polite"
+             :style {:min-width "9rem"
+                     :font-variant-numeric "tabular-nums"}}
+      (if t (str "Pinned at " (time/hms t)) "Live")]
+     [:button {:type "button"
+               :disabled (nil? t)
+               :on-click (when on-t #(on-t nil))}
+      "Live"]]))
+
 (defn race-view [{:keys [home-href event loading? standings mode on-mode
-                         bucket-mode on-bucket-mode]}]
+                         bucket-mode on-bucket-mode t race-max full-laps on-t]}]
   (let [format (:format event)
         views (fmt/race-views format)
         mode (fmt/resolve-view views (or mode :ranking))
         pace? (= :pace mode)
         bucket-mode (if (and (not= :byu format) (= :margin bucket-mode))
                       :own-median
-                      (or bucket-mode :own-median))]
-    [:<>
-     [:a {:href home-href
-          :style {:color "var(--link)" :text-decoration "none"}}
-      "← All events"]
-     (cond
-       event (header event)
-       loading? [:p "Loading event..."]
-       :else [:h1 "Event not found"])
-     (when event
-       (mode-switch views mode on-mode))
-     (when (and event pace?)
-       (bucket-switch format bucket-mode on-bucket-mode))
-     (when (and event pace?)
-       (bucket-legend bucket-mode format))
-     (when event
-       (standings-table standings mode bucket-mode format))]))
+                      (or bucket-mode :own-median))
+        axis-max (when (and (number? race-max) (pos? race-max))
+                   (axis-max-seconds [{:time-seconds race-max}]))
+        children (cond-> [[:a {:href home-href
+                               :style {:color "var(--link)"
+                                       :text-decoration "none"}}
+                          "← All events"]
+                         (cond
+                           event (header event)
+                           loading? [:p "Loading event..."]
+                           :else [:h1 "Event not found"])]
+                   (and event (some? race-max))
+                   (conj (timeline-control race-max t on-t))
+
+                   event
+                   (conj (mode-switch views mode on-mode))
+
+                   (and event pace?)
+                   (conj (bucket-switch format bucket-mode on-bucket-mode))
+
+                   (and event pace?)
+                   (conj (bucket-legend bucket-mode format))
+
+                   event
+                   (conj (standings-table standings mode bucket-mode format
+                                          axis-max full-laps)))]
+    (into [:<>] children)))

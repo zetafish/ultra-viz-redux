@@ -210,6 +210,26 @@
     "error" (str "Activation failed: " (:message result))
     (str "Outcome: " (:outcome result))))
 
+(defn- parse-t
+  "Reads the pinned time cursor from a query string like \"?t=3600\"."
+  [query]
+  (try
+    (let [raw (.get (js/URLSearchParams. query) "t")]
+      (when raw
+        (let [n (js/parseInt raw 10)]
+          (when-not (js/isNaN n) n))))
+    (catch :default _ nil)))
+
+(defn- query-t
+  "Reads the pinned time cursor from the URL. The router uses fragment history,
+  so the query can live in the hash rather than `location.search`."
+  []
+  (or (parse-t js/window.location.search)
+      (let [hash js/window.location.hash
+            i (.indexOf hash "?")]
+        (when (>= i 0)
+          (parse-t (subs hash i))))))
+
 (defn- on-navigate [match]
   (rf/dispatch [::navigated match])
   (let [name (get-in match [:data :name])
@@ -243,7 +263,20 @@
     (assoc db :route
            (when match
              {:name (get-in match [:data :name])
-              :params (:path-params match)}))))
+              :params (:path-params match)
+              :t (when (= :uv2.routes/race (get-in match [:data :name]))
+                   (query-t))}))))
+
+(rf/reg-fx ::pin-url
+  (fn [[slug t]]
+    (let [path (str "#/race/" (js/encodeURIComponent slug)
+                    (if (some? t) (str "?t=" t) ""))]
+      (.replaceState js/window.history #js {} "" path))))
+
+(rf/reg-event-fx ::pin-time
+  (fn [{:keys [db]} [_ slug t]]
+    {:db (assoc-in db [:route :t] t)
+     ::pin-url [slug t]}))
 
 (rf/reg-event-fx ::load-events
   (fn [_ _]
@@ -546,7 +579,8 @@
                     :margin "0 auto"}}
      [top-bar]
      (case (:name route)
-       :uv2.routes/race [race/page (get-in route [:params :event-id])]
+       :uv2.routes/race [race/page (get-in route [:params :event-id])
+                         (get-in route [:t])]
        :uv2.routes/runner [runner/page (get-in route [:params :event-id])
                            (get-in route [:params :runner-id])]
        :uv2.routes/admin-races [admin/page]

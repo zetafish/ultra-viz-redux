@@ -136,3 +136,20 @@
                     :standing/avg-pace-s-per-km 269
                     :standing/last-lap-seconds 758}]))
           [:km :rest-m]))))
+
+(deftest race-max-test
+  (let [rows [{:standing/lap-elapsed-s [1300 2400]
+               :standing/time-seconds 2400}
+              {:standing/lap-elapsed-s [1400]
+               :standing/time-seconds 1400}]]
+    (is (= 2400 (model/race-max {:format :timed} rows)))
+    (is (= 86400 (model/race-max {:format :timed :duration-h 24} rows)))
+    (is (= 2400 (model/race-max {:format :byu} rows)))))
+
+(deftest duration-h-test
+  (is (= 24 (:duration-h (model/page-data
+                          [(assoc (first races)
+                                  :race/rules {:rules/format :timed
+                                               :rules/duration-h 24})]
+                          [] "test-2027" identity))))
+  (is (nil? (:duration-h (model/page-data races [] "test-2027" identity)))))

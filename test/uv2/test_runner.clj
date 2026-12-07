@@ -6,6 +6,7 @@
             [uv2.model.country-test]
             [uv2.model.event-test]
             [uv2.model.format-test]
+            [uv2.model.standings-test]
             [uv2.model.time-test]
             [uv2.source-roots-test]
             [uv2.units.admin.model-test]
@@ -24,6 +25,7 @@
     uv2.model.country-test
     uv2.model.event-test
     uv2.model.format-test
+    uv2.model.standings-test
     uv2.model.time-test
     uv2.source-roots-test
     uv2.units.admin.model-test
