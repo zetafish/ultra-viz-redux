@@ -144,7 +144,24 @@
                :standing/time-seconds 1400}]]
     (is (= 2400 (model/race-max {:format :timed} rows)))
     (is (= 86400 (model/race-max {:format :timed :duration-h 24} rows)))
-    (is (= 2400 (model/race-max {:format :byu} rows)))))
+    (is (= 86400 (model/race-max {:format :byu} rows)))))
+
+(deftest race-max-byu-league-test
+  (let [at-laps (fn [laps] [{:standing/lap-seconds (vec (repeat laps 3000))}])]
+    (is (= 0 (model/race-max {:format :byu} [])))
+    (is (= 86400 (model/race-max {:format :byu} (at-laps 5))))
+    (is (= 86400 (model/race-max {:format :byu} (at-laps 24))))
+    (is (= 172800 (model/race-max {:format :byu} (at-laps 25))))
+    (is (= 172800 (model/race-max {:format :byu} (at-laps 48))))
+    (is (= 259200 (model/race-max {:format :byu} (at-laps 49))))))
+
+(deftest byu-league-hours-test
+  (is (= 24 (model/byu-league-hours 0)))
+  (is (= 24 (model/byu-league-hours 12)))
+  (is (= 24 (model/byu-league-hours 24)))
+  (is (= 48 (model/byu-league-hours 25)))
+  (is (= 72 (model/byu-league-hours 49)))
+  (is (= 96 (model/byu-league-hours 73))))
 
 (deftest duration-h-test
   (is (= 24 (:duration-h (model/page-data

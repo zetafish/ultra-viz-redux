@@ -17,8 +17,14 @@ multi-hour axis, makes every lap look the same width. For BYU:
   page) share the view id `:pace`, so the renderer and stored mode are shared
   with timed races.
 - **Pace view.** The axis becomes one fixed-width cell per lap; each cell is one
-  hour. Every lap cell is the same width regardless of lap time, so the strip
-  reads as an hourly barcode. As in the timed pace view, each row also shows the
+  hour. A backyard ultra is open ended, so the strip spans a league of laps that
+  snaps up as the race runs: 24, 48, then 72 and every 24 after. Under the
+  time cursor the league follows the simulated moment, so traveling back shows a
+  smaller window. Cells keep a readable width early instead of stretching across
+  the whole strip, and a runner crossing a league boundary is a one-time axis
+  rescale. Every lap cell is
+  the same width regardless of lap time, so the strip reads as an hourly
+  barcode. As in the timed pace view, each row also shows the
   runner's `Laps` and `Distance (km)` totals before the strip. Color carries the
   comparison, using the existing
   own-median or field-median lap-pace buckets; a runner who stops leaves blank

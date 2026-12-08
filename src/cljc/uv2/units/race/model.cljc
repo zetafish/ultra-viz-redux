@@ -58,16 +58,36 @@
   (let [t (km-thousandths km)]
     (str (quot t 1000) "." (pad3 (mod t 1000)))))
 
+(def byu-hour-leagues
+  "The hour leagues a backyard ultra timeline snaps up to: 24, 48, then 72 and
+  every 24 after. Laps are hours."
+  (vec (range 24 100000 24)))
+
+(defn byu-league-hours
+  "Smallest league hour at or above observed-hours, with a minimum of 24."
+  [observed-hours]
+  (or (first (drop-while #(< % observed-hours) byu-hour-leagues))
+      observed-hours))
+
 (defn race-max
   "Latest elapsed second the time cursor can reach. A timed race uses its
-  declared duration; other formats use the latest lap or elapsed time seen."
+  declared duration. A backyard ultra starts every yard on the hour, so its
+  elapsed time is its lap count in hours: the maximum snaps up to an hour league
+  (12, 24, 48, then 72 and every 24) to simulate the whole window. Other formats
+  use the latest lap or elapsed time seen."
   [header rows]
   (let [laps (keep #(peek (:standing/lap-elapsed-s %)) rows)
         times (keep :standing/time-seconds rows)
-        observed (apply max 0 (concat laps times))]
-    (if-let [duration-h (:duration-h header)]
-      (max observed (* 3600 duration-h))
-      observed)))
+        observed (apply max 0 (concat laps times))
+        byu-laps (apply max 0
+                        (map #(max (count (:standing/lap-seconds %))
+                                   (count (:standing/lap-elapsed-s %)))
+                             rows))]
+    (cond
+      (:duration-h header) (max observed (* 3600 (:duration-h header)))
+      (= :byu (:format header))
+      (if (pos? byu-laps) (* 3600 (byu-league-hours byu-laps)) 0)
+      :else observed)))
 
 (defn table-rows [standings]
   (mapv (fn [r]

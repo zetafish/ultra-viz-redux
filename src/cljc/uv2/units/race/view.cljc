@@ -1,6 +1,7 @@
 (ns uv2.units.race.view
   (:require [uv2.model.format :as fmt]
             [uv2.model.time :as time]
+            [uv2.units.race.model :as model]
             [uv2.view.flag :as flag]))
 
 (defn- header [{:keys [name date place results-url] flag-src :flag}]
@@ -265,6 +266,9 @@
          [:td {:style cell}
           (lap-bars name lap-seconds lap-paces axis bucket-mode field)]])]]))
 
+(defn- byu-axis-laps [observed]
+  (model/byu-league-hours observed))
+
 (defn- byu-timeline-head [max-laps]
   [:thead
    [:tr
@@ -351,7 +355,7 @@
 
 (defn- byu-pace-table [rows bucket-mode full-laps]
   (let [observed (apply max 0 (map (comp count :lap-seconds) rows))
-        max-laps (max observed (or full-laps 0))
+        max-laps (byu-axis-laps (max observed (or full-laps 0)))
         field (field-lap-medians rows)]
     [:table {:style {:width "100%"
                      :border-collapse "collapse"

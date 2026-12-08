@@ -60,7 +60,7 @@
                    (standings-model/standings-at
                     raw t {:shared-positions? (fmt/shared-positions? (:format event))})
                    raw)
-          full-laps (apply max 0 (map #(count (:standing/lap-seconds %)) raw))
+          full-laps (apply max 0 (map #(count (:standing/lap-seconds %)) folded))
           pin! (fn [value]
                  (reset! pending value)
                  (when-not @frame

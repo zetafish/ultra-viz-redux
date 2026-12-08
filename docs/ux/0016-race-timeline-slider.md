@@ -14,7 +14,9 @@ The race page gets the first implementation of the shared time cursor (UX
 
 - **Range.** The slider spans `0` to the race's current maximum, where a timed
   race uses `duration-h * 3600` and every other format uses the largest lap
-  elapsed time. For a finished race the maximum is fixed.
+  elapsed time. A backyard ultra is open ended, so its maximum snaps up to an
+  hour league (24, 48, then 72 and every 24) to simulate the whole window
+  before any runner has covered it. For a finished race the maximum is fixed.
 - **Live.** With no cursor the page shows the server's current rows. Dragging
   the slider pins the page to that moment; a `Live` button returns to now.
 - **Readout.** The pinned moment is shown as text (`Pinned at 14:32:05`) beside
@@ -26,10 +28,12 @@ The race page gets the first implementation of the shared time cursor (UX
   (one yard for a backyard ultra); Home jumps to the start; End returns to
   `Live`.
 - **Drag.** Pointer drag updates the cursor at most once per animation frame.
-- **Laps view.** The time axis stays fixed to the race maximum so it does not
-  rescale while scrubbing. Lap bars after the cursor are hidden, and medians,
-  margins, and slowing marks are computed on the laps up to the cursor, so the
-  strip reads as of that moment.
+- **Laps view.** For timed races the time axis stays fixed to the race maximum so
+  it does not rescale while scrubbing. A backyard ultra is simulated instead: the
+  strip spans the hour league (24, 48, then 72 and every 24) that covers the
+  cursor, so scrubbing back to hour 7 shows a twenty-four-hour window. Lap bars after
+  the cursor are hidden, and medians, margins, and slowing marks are computed on
+  the laps up to the cursor, so the strip reads as of that moment.
 - **Runners with no lap yet.** A runner with no completed lap at the cursor is
   not listed.
 

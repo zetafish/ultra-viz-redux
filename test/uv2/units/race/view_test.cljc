@@ -252,10 +252,13 @@
         head-row (nth thead 1)
         row (first (nth tbody 1))
         strip (nth (nth row 5) 2)
-        bars (drop 2 strip)
+        bars (->> (drop 2 strip)
+                  (filter #(= "lap-bar byu-lap-bar" (get-in % [1 :class])))
+                  vec)
         bar1 (first bars)
         bar3 (nth bars 2)]
-    (is (= ["1"] (mapv last (nth (nth (nth head-row 5) 2) 2))))
+    (is (= ["1" "6" "12" "18" "24"]
+           (mapv last (nth (nth (nth head-row 5) 2) 2))))
     (is (= ["Laps" "Distance (km)"] (mapv #(last (nth head-row %)) [3 4])))
     (is (= 6 (count row)))
     (is (= [3 "20.112"] (mapv #(last (nth row %)) [3 4])))
@@ -267,6 +270,27 @@
     (is (= "var(--lap-pace-4)" (get-in bar3 [1 :style :background-color])))
     (is (= "var(--lap-pace-2)" (get-in bar1 [1 :style :background-color])))))
 
+(deftest byu-axis-snaps-to-leagues-test
+  (let [render-row (fn [n]
+                     (let [row {:id "r" :position 1 :name "Solo" :laps n :km "0"
+                                :lap-seconds (vec (repeat n 3000))
+                                :lap-paces (vec (repeat n 450))}
+                           hiccup (render {:event byu-data
+                                           :standings {:loading? false :rows [row]}
+                                           :mode :pace})
+                           table (last hiccup)
+                           head-row (nth (nth table 2) 1)
+                           tbody (nth table 3)
+                           strip (get-in (first (nth tbody 1)) [5 2])]
+                       {:labels (mapv last (nth (nth (nth head-row 5) 2) 2))
+                        :filler (get-in (last (drop 2 strip)) [1 :style :flex-grow])}))]
+    (is (= ["1" "6" "12" "18" "24"] (:labels (render-row 5))))
+    (is (= 19 (:filler (render-row 5))))
+    (is (= ["1" "6" "12" "18" "24"] (:labels (render-row 13))))
+    (is (= 11 (:filler (render-row 13))))
+    (is (= ["1" "6" "12" "18" "24"] (:labels (render-row 24))))
+    (is (nil? (:filler (render-row 24))))))
+
 (deftest byu-stopped-runner-test
   (let [rows (nth (nth (last (render {:event byu-data
                                       :standings byu-standings
@@ -275,7 +299,7 @@
         cells (drop 2 (get-in marco [5 2]))]
     (is (= 2 (count (filter #(get-in % [1 :class]) cells))))
     (is (nil? (get-in (last cells) [1 :class])))
-    (is (= 1 (get-in (last cells) [1 :style :flex-grow])))))
+    (is (= 22 (get-in (last cells) [1 :style :flex-grow])))))
 
 (deftest byu-slowing-test
   (let [rows [{:position 1 :name "Quick" :lap-seconds (vec (repeat 6 3000))
@@ -298,7 +322,7 @@
         [_ field-bars] (render-bars :field-median)]
     (is (= "Fading" (get-in row [2 2])))
     (is (nil? (dark? (nth bars 5))))
-    (is (every? dark? (drop 6 bars)))
+    (is (every? dark? (drop 6 (filter #(get-in % [1 :class]) bars))))
     (is (not-any? dark? own-bars))
     (is (not-any? dark? field-bars))))
 
@@ -309,7 +333,8 @@
                         :standings {:loading? false :rows rows}
                         :mode :pace :bucket-mode :margin})
         row (first (nth (nth (last hiccup) 3) 1))
-        bars (drop 2 (get-in row [5 2]))]
+        bars (->> (drop 2 (get-in row [5 2]))
+                  (filter #(= "lap-bar byu-lap-bar" (get-in % [1 :class]))))]
     (is (= ["var(--margin-8)" "var(--margin-7)" "var(--margin-6)"]
            (mapv #(get-in % [1 :style :background-color]) bars))))
   (let [switch (nth (render {:event byu-data :mode :pace}) 4)
