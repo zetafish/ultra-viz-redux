@@ -152,20 +152,26 @@
               :error (:race/city errors) :on-change on-change})
       (select-field {:field :source/type :label "Source"
                      :value (:source/type form)
-                     :options [["event/raceresult" "raceresult"]]
+                     :options [["event/raceresult" "raceresult"]
+                               ["event/corredors" "corredors.cat"]]
                      :on-change on-change})
       (field {:field :source/event-id :label "Source event id"
               :value (:source/event-id form) :placeholder "999999"
               :error (:source/event-id errors) :on-change on-change})
       (field {:field :source/page :label "Source page"
               :value (:source/page form)
+              :placeholder (if (= "event/corredors" (:source/type form))
+                             "01"
+                             "results")
               :error (:source/page errors) :on-change on-change})
-      (field {:field :source/list :label "Source list (optional)"
-              :value (:source/list form) :placeholder "5E0213"
-              :error (:source/list errors) :on-change on-change})
-      (field {:field :source/contest :label "Contest (optional)"
-              :value (:source/contest form) :placeholder "1"
-              :error (:source/contest errors) :on-change on-change})
+      (when (= "event/raceresult" (:source/type form))
+        (field {:field :source/list :label "Source list (optional)"
+                :value (:source/list form) :placeholder "5E0213"
+                :error (:source/list errors) :on-change on-change}))
+      (when (= "event/raceresult" (:source/type form))
+        (field {:field :source/contest :label "Contest (optional)"
+                :value (:source/contest form) :placeholder "1"
+                :error (:source/contest errors) :on-change on-change}))
       [:p {:style {:grid-column "1 / -1" :margin 0
                    :color "var(--muted)" :font-size "0.85rem"}}
        "Start is interpreted in the timezone above; an explicit offset such as "

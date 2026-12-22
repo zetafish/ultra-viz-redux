@@ -6,8 +6,6 @@
 (defn find-race [races slug]
   (some (fn [race] (when (= slug (:race/slug race)) race)) races))
 
-(def ^:private raceresult-types #{:event/raceresult "event/raceresult"})
-
 (defn- race-format [race]
   (or (some-> (get-in race [:race/rules :rules/format]) name keyword)
       :timed))
@@ -21,11 +19,7 @@
              :flag (country/flag-src code)
              :place (str (:race/city race) ", " (country/country-name code))
              :format (race-format race)
-             :results-url (when (and source
-                                     (contains? raceresult-types (:source/type source))
-                                     (:source/event-id source))
-                            (str "https://my.raceresult.com/"
-                                 (:source/event-id source) "/results"))}
+             :results-url (event/results-url {:event/source source})}
       duration-h (assoc :duration-h duration-h))))
 
 (defn- event-header [e ->date]

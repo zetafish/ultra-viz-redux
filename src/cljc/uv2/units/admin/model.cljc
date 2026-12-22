@@ -53,15 +53,23 @@
     (str/join " · " parts)))
 
 (def ^:private raceresult-types #{:event/raceresult "event/raceresult"})
+(def ^:private corredors-types #{:event/corredors "event/corredors"})
 
 (defn- source-url [{:source/keys [type event-id page list contest]}]
-  (when (and (contains? raceresult-types type)
-             (not (str/blank? (str event-id))))
+  (cond
+    (and (contains? raceresult-types type)
+         (not (str/blank? (str event-id))))
     (str "https://my.raceresult.com/"
          event-id "/" (if (str/blank? (str page)) "results" page)
          (when (and (not (str/blank? (str contest)))
                     (not (str/blank? (str list))))
-           (str "#" contest "_" list)))))
+           (str "#" contest "_" list)))
+
+    (and (contains? corredors-types type)
+         (not (str/blank? (str event-id))))
+    (str "https://activitats.corredors.cat/24hores/live/?compe="
+         event-id "&race=" (if (str/blank? (str page)) "01" page)
+         "&lang=en_US")))
 
 (defn page-data [races ->date now-ms]
   {:rows (mapv (fn [race]

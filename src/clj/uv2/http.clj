@@ -6,6 +6,7 @@
             [ring.middleware.content-type :refer [wrap-content-type]]
             [ring.middleware.resource :refer [wrap-resource]]
             [ring.util.response :as response]
+            [uv2.adapters.source.corredors :as corredors]
             [uv2.adapters.source.raceresult :as raceresult]
             [uv2.adapters.standings.fake :as fixtures]
             [uv2.adapters.store.race :as race-store]

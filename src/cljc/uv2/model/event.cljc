@@ -9,8 +9,14 @@
   (some (fn [e] (when (= slug (id-slug (:event/id e))) e)) events))
 
 (def ^:private raceresult-types #{:event/raceresult "event/raceresult"})
+(def ^:private corredors-types #{:event/corredors "event/corredors"})
 
 (defn results-url [{:event/keys [source]}]
-  (when (and source (contains? raceresult-types (:source/type source)))
-    (when-let [id (:source/event-id source)]
-      (str "https://my.raceresult.com/" id "/results"))))
+  (when-let [id (:source/event-id source)]
+    (cond
+      (contains? raceresult-types (:source/type source))
+      (str "https://my.raceresult.com/" id "/results")
+
+      (contains? corredors-types (:source/type source))
+      (str "https://activitats.corredors.cat/24hores/live/?compe=" id
+           "&race=" (or (:source/page source) "01") "&lang=en_US"))))

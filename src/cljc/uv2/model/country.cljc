@@ -2,10 +2,15 @@
   (:require [clojure.string :as str]))
 
 (def ^:private country->iso2
-  {"NED" "NL" "BEL" "BE" "GER" "DE" "DEU" "DE" "FRA" "FR" "GBR" "GB"
-   "USA" "US" "CAN" "CA" "ITA" "IT" "ESP" "ES" "SUI" "CH" "AUT" "AT"
-   "POL" "PL" "CZE" "CZ" "SVK" "SK" "HUN" "HU" "SWE" "SE" "NOR" "NO"
-   "DEN" "DK" "FIN" "FI" "IRL" "IE" "POR" "PT" "JPN" "JP" "AUS" "AU"})
+  {"NED" "NL" "NLD" "NL" "BEL" "BE" "GER" "DE" "DEU" "DE" "FRA" "FR"
+   "GBR" "GB" "USA" "US" "CAN" "CA" "ITA" "IT" "ESP" "ES" "SUI" "CH"
+   "CHE" "CH" "AUT" "AT" "POL" "PL" "CZE" "CZ" "SVK" "SK" "HUN" "HU"
+   "SWE" "SE" "NOR" "NO" "DEN" "DK" "DNK" "DK" "FIN" "FI" "IRL" "IE"
+   "POR" "PT" "PRT" "PT" "JPN" "JP" "AUS" "AU" "ARG" "AR" "UKR" "UA"
+   "BGR" "BG" "BRA" "BR" "TUR" "TR" "MEX" "MX" "CHN" "CN" "KOR" "KR"
+   "IND" "IN" "RSA" "ZA" "RUS" "RU" "GRC" "GR" "ROU" "RO" "SVN" "SI"
+   "HRV" "HR" "SRB" "RS" "ISL" "IS" "EST" "EE" "LVA" "LV" "LTU" "LT"
+   "NZL" "NZ" "ISR" "IL" "COL" "CO" "CHL" "CL" "PER" "PE" "URY" "UY"})
 
 (def ^:private iso2->alpha3
   {"NL" "NED" "BE" "BEL" "DE" "GER" "FR" "FRA" "GB" "GBR" "US" "USA"
