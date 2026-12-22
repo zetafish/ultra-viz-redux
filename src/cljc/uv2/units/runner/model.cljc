@@ -59,7 +59,7 @@
 (def ^:private distance-steps
   [1 2 5 10 20 25 50 100 200 250 500 1000 2000 5000])
 
-(defn- projected-axis [minimum maximum]
+(defn- km-axis-bounds [minimum maximum]
   (let [span (max 1.0 (- maximum minimum))
         target (/ span 6.0)
         step (or (some (fn [step]
@@ -96,14 +96,25 @@
                      (conj runs {:slow? run-slow
                                  :points (subvec points (dec start) k)})))))))))
 
+(defn- lap-times [runner seconds]
+  (let [elapsed (:standing/lap-elapsed-s runner)]
+    (if (= (count elapsed) (count seconds))
+      (vec elapsed)
+      (vec (rest (reductions + 0 seconds))))))
+
+(defn- lap-cumulative-distances [runner seconds paces]
+  (let [lap-km (:standing/lap-km runner)]
+    (if (= (count lap-km) (count seconds))
+      (mapv double lap-km)
+      (cumulative-distances (lap-distances seconds paces)))))
+
 (defn- pace-chart [runner]
   (when-let [seconds (seq (:standing/lap-seconds runner))]
     (let [seconds (vec seconds)
           paces (effective-paces seconds (:standing/lap-paces runner))
-          times (vec (rest (reductions + 0 seconds)))
+          times (lap-times runner seconds)
           interval (chunky-interval (peek times))
-          distances (lap-distances seconds paces)
-          cum-distances (cumulative-distances distances)
+          cum-distances (lap-cumulative-distances runner seconds paces)
           distance-points (mapv vector times cum-distances)
           points (mapv vector times paces)
           cap (* rest-factor (median paces))
@@ -151,29 +162,41 @@
                               {:points points
                                :runs (line-runs points (:slow-indices c))}))
                           charts)
+          distances (mapv (fn [c]
+                            (let [points (:distance-points c)]
+                              {:points points
+                               :runs (line-runs points (:slow-indices c))}))
+                          charts)
           points (apply concat (map :points projected))
           [projected-min projected-max projected-interval]
-          (projected-axis (reduce min (map second points))
-                          (reduce max (map second points)))]
+          (km-axis-bounds (reduce min (map second points))
+                          (reduce max (map second points)))
+          [distance-min distance-max distance-interval]
+          (km-axis-bounds 0 (reduce max (map second (mapcat :points distances))))]
       (cond-> (-> chart
-                  (dissoc :distance-points)
                   (assoc :x-axis-max (* interval 12)
                          :x-interval interval
                          :pace-min (apply min (map :pace-min charts))
                          :pace-max (apply max (map :pace-max charts))
                          :race-seconds race-seconds
+                         :distance-runs (:runs (first distances))
+                         :distance-min distance-min
+                         :distance-max distance-max
+                         :distance-interval distance-interval
                          :projected-points (:points (first projected))
                          :projected-runs (:runs (first projected))
                          :projected-min projected-min
                          :projected-max projected-max
                          :projected-interval projected-interval))
         (seq others)
-        (assoc :compares (mapv (fn [{:keys [runner chart]} projected]
+        (assoc :compares (mapv (fn [{:keys [runner chart]} projected distance]
                                  {:name (:runner/name runner)
                                   :points (:points chart)
+                                  :distance-points (:points distance)
+                                  :distance-runs (:runs distance)
                                   :projected-points (:points projected)
                                   :projected-runs (:runs projected)})
-                               others (rest projected)))))))
+                               others (rest projected) (rest distances)))))))
 
 (defn- race-seconds [race]
   (let [rules (:race/rules race)

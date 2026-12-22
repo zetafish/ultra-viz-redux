@@ -74,6 +74,12 @@
             :pace-over []
             :fastest [900 280]
             :race-seconds 900
+            :distance-points [[300 1.0] [620 2.0] [900 3.0]]
+            :distance-runs [{:slow? false
+                             :points [[300 1.0] [620 2.0] [900 3.0]]}]
+            :distance-min 0.0
+            :distance-max 3.0
+            :distance-interval 1
             :projected-points [[300 3.0] [620 2.903] [900 3.0]]
             :projected-runs [{:slow? false
                               :points [[300 3.0] [620 2.903] [900 3.0]]}]
@@ -82,6 +88,20 @@
             :projected-interval 1}
            (:chart page))))
   (is (nil? (:chart (model/page-data [] events "a" runner (constantly "DATE"))))))
+
+(deftest distance-chart-uses-recorded-laps-test
+  (let [runner (assoc runner
+                      :standing/lap-seconds [98 101]
+                      :standing/lap-paces [245 253]
+                      :standing/lap-elapsed-s [98 205]
+                      :standing/lap-km [0.4 0.81])
+        chart (:chart (model/page-data [] events "a" runner
+                                       (constantly "DATE")))]
+    (is (= [[98 0.4] [205 0.81]] (:distance-points chart)))
+    (is (= [{:slow? false :points [[98 0.4] [205 0.81]]}]
+           (:distance-runs chart)))
+    (is (= [0.0 1.0 1] ((juxt :distance-min :distance-max
+                             :distance-interval) chart)))))
 
 (deftest pace-chart-clamps-rest-laps-test
   (let [runner (assoc runner
@@ -114,6 +134,9 @@
                                        (constantly "DATE") [other]))]
     (is (= [{:name "Bert"
              :points [[400 360] [800 340]]
+             :distance-points [[400 1.111] [800 2.288]]
+             :distance-runs [{:slow? false
+                              :points [[400 1.111] [800 2.288]]}]
              :projected-points [[400 2.5] [800 2.574]]
              :projected-runs [{:slow? false
                                :points [[400 2.5] [800 2.574]]}]}]

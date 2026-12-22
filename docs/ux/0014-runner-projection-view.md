@@ -7,8 +7,8 @@
 
 ## Decision
 
-The runner chart switch has two views: `[Pace] [Projection]`. `Projection` replaces
-the former `Cum Pace` view.
+The runner chart switch offers `[Pace] [Projection] [Distance]`; see 0019 for
+`Distance`. `Projection` replaces the former `Cum Pace` view.
 
 `Projection` plots the distance the runner would finish with if the cumulative
 pace at each lap held until the end of the race. For a 24-hour race the
@@ -29,8 +29,9 @@ shaded gray, so a stop reads as stopped time rather than as a real change in
 pace. The hover shows one row per runner in the compact
 `Lap 15 · Name · 4:21 /km · 331 km projected` form.
 
-The mode uses the persisted chart-mode key. Stored `cum-pace` or `distance`
-values open `Projection`, so existing readers keep the same curve.
+The mode uses the persisted chart-mode key. Stored `cum-pace` values open
+`Projection`, so existing readers keep the same curve; `distance` now opens the
+Distance view (0019).
 
 ## Evidence
 

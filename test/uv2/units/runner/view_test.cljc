@@ -79,12 +79,16 @@
         buttons (drop 2 switch)]
     (is (= chart (last section)))
     (is (= "Chart" (get-in switch [1 :aria-label])))
-    (is (= ["Pace" "Projection"] (mapv last buttons)))
-    (is (= [true false] (mapv #(get-in % [1 :aria-pressed]) buttons)))
-    (is (= [false true]
+    (is (= ["Pace" "Projection" "Distance"] (mapv last buttons)))
+    (is (= [true false false] (mapv #(get-in % [1 :aria-pressed]) buttons)))
+    (is (= [false true false]
            (mapv #(get-in % [1 :aria-pressed])
                  (drop 2 (nth (nth (render {:chart chart
                                             :chart-mode :projection}) 2) 2)))))
+    (is (= [false false true]
+           (mapv #(get-in % [1 :aria-pressed])
+                 (drop 2 (nth (nth (render {:chart chart
+                                            :chart-mode :distance}) 2) 2)))))
     (is (= (last (render {})) (last hiccup)))))
 
 (deftest states-test

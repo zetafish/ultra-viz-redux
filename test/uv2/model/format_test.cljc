@@ -5,7 +5,7 @@
 (deftest default-views-test
   (doseq [format [:timed :distance "timed" nil :unknown]]
     (is (= ["Ranking" "Laps"] (mapv :label (fmt/race-views format))))
-    (is (= ["Pace" "Projection"] (mapv :label (fmt/runner-views format))))
+    (is (= ["Pace" "Projection" "Distance"] (mapv :label (fmt/runner-views format))))
     (is (= :default (fmt/race-ranking format)))
     (is (= :timeline (fmt/race-pace format)))
     (is (false? (fmt/shared-positions? format)))))

@@ -11,7 +11,8 @@
   {:race/views [{:id :ranking :label "Ranking"}
                 {:id :pace :label "Laps"}]
    :runner/views [{:id :pace :label "Pace"}
-                  {:id :projection :label "Projection"}]
+                  {:id :projection :label "Projection"}
+                  {:id :distance :label "Distance"}]
    :race/ranking :default
    :race/pace :timeline
    :race/shared-positions? false})

@@ -8,7 +8,7 @@
 ## Decision
 
 The runner detail page shows a chart under the header, above the stat tiles.
-A `[Pace] [Projection]` switch selects the series, plotted on the ECharts canvas:
+A `[Pace] [Projection] [Distance]` switch selects the series, plotted on the ECharts canvas:
 
 - x-axis: elapsed race time at each completed lap, starting at 0 and ending at
   the runner's total lap time, with 12 evenly spaced labels and the origin label
@@ -25,7 +25,8 @@ A `[Pace] [Projection]` switch selects the series, plotted on the ECharts canvas
   from the previous lap's elapsed time to the slow lap's elapsed time, in both
   views;
 - `Pace` plots each lap's pace; `Projection` plots the projected finish from the
-  cumulative pace, with slow-lap segments dotted, and is described in 0014;
+  cumulative pace, with slow-lap segments dotted, as described in 0014;
+  `Distance` plots cumulative distance over time, as described in 0019;
 - an open circle at the runner's fastest lap, filled with the page background so
   the line does not show through it;
 - line and axes use the theme tokens so day and night both read correctly, and

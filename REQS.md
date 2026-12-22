@@ -38,7 +38,7 @@ remain for the direct-URL fixture pages.
 Clicking a runner in the standings table navigates to a runner detail page.
 The header shows the event context and a runner picker that switches to another
 runner in the same race, filterable by name or bib, without leaving the page.
-Below it is a chart whose views are defined in R4.1 and R4.3, followed by
+Below it is a chart whose views are defined in R4.1, R4.3, and R4.4, followed by
 current stats: position, laps, distance, time, avg pace, and last lap. For
 onboarded races the stats come from the stored snapshot; the catalog fixtures
 remain for fixture pages.
@@ -67,6 +67,14 @@ lap has a visible point. The primary runner and every compared runner draw on
 shared axes, and the hover shows the lap number, name, cumulative pace, and
 projected distance. Pauses remain shaded gray. This view replaces the former
 `Cum Pace` view.
+
+## R4.4. Runner distance view (✅ DONE)
+
+The chart's `Distance` view plots the runner's cumulative distance over
+elapsed time, using recorded lap elapsed times and cumulative lap distances
+when present. Compared runners share zero-based kilometre axes. Slow-lap
+segments are dotted, pauses remain shaded gray, and the hover shows the lap
+number, name, and cumulative distance in kilometres.
 
 ## R5. Admin onboards races (✅ DONE)
 
