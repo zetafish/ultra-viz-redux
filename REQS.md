@@ -22,7 +22,7 @@ The home page shows the races onboarded into the system, newest first.
 ## R2. Race page for onboarded races (✅ DONE)
 
 Clicking a race on the home page opens its race page by slug. The header shows
-the race name, date, flag + city, country, and the raceresult results link. It
+the race name, date, flag + city, country, and the source results link. It
 is followed by the standings table (R3). The stub catalog fixtures remain
 reachable by direct URL.
 
@@ -86,14 +86,18 @@ fetch:
 - snapshot exists and the race is not finished: leave it `paused` (polling is
   R7).
 
-Activation is idempotent. The page lists each race with two status columns:
+Activation is idempotent. The page lists each race with its race status, an
+`Active` switch, and its internal state:
 
 - Race status: `not started`, `started`, or `finished`, derived from the race's
   start and finish times against the current time.
-- Activation status: `deactivated` (`onboarded`, `paused`, or `error`) or
-  `activated` (`fetching`, `polling`, or `archived`). The internal
-  `:race/activation-state` keeps its finer values; per-action outcome text
-  reports paused and error separately.
+- Active switch: on for `fetching`, `polling`, and `archived`; off otherwise.
+  Activating or stopping flips it immediately while the action is in flight and
+  reverts to the stored state if the action fails. It is disabled while the
+  action is loading or the state is `fetching` or `archived`.
+- State: the internal `:race/activation-state` value (`onboarded`, `fetching`,
+  `polling`, `paused`, `archived`, or `error`). Per-action outcome text reports
+  paused and error separately.
 
 The page reports the outcome of each action. Activation can be stopped, and a
 mis-activated race can be reset to `onboarded` and activated again. Starting
