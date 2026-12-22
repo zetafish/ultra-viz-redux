@@ -264,6 +264,35 @@
     (is (= "archived" (:outcome body)))
     (is (= "archived" (get-in body [:race :race/activation-state])))))
 
+(deftest concurrent-activation-is-rejected
+  (let [started (promise)
+        release (promise)
+        calls (atom 0)
+        make-source (fn [_]
+                      (reify source/Source
+                        (fetch [_ _]
+                          (swap! calls inc)
+                          (deliver started true)
+                          @release
+                          "raw")
+                        (parse [_ _]
+                          {:runners [] :passings [] :event-over false})))
+        {:keys [handler]}
+        (activation-handler make-source)
+        _ (post-race handler (future-dto))
+        first-run (future (post-action handler 1 "activate"))]
+    (is (= true (deref started 2000 false)))
+    (let [race (first (body (handler {:request-method :get
+                                      :uri "/api/admin/races"})))
+          second-run (body (post-action handler 1 "activate"))]
+      (is (= "fetching" (:race/activation-state race)))
+      (is (= "already-activating" (:outcome second-run)))
+      (is (= "fetching" (get-in second-run [:race :race/activation-state]))))
+    (deliver release true)
+    (let [first-result (body (deref first-run 2000 nil))]
+      (is (= "fetched" (:outcome first-result)))
+      (is (= 1 @calls)))))
+
 (deftest activate-is-idempotent
   (let [calls (atom 0)
         {:keys [handler]}

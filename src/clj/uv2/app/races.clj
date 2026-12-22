@@ -7,7 +7,9 @@
             [uv2.schema :as schema])
   (:import (java.time Instant LocalDate LocalDateTime OffsetDateTime
                       ZoneId ZoneOffset)
-           (java.util Date)))
+           (java.util Date)
+           (java.util.concurrent ConcurrentHashMap)
+           (java.util.concurrent.locks ReentrantLock)))
 
 (defn- zone-id [tz]
   (when tz
@@ -117,39 +119,57 @@
 (defn- result [outcome race & {:as extra}]
   (merge {:outcome outcome :race race} extra))
 
+(def ^:private activation-locks (ConcurrentHashMap.))
+
+(defn- activation-lock [race-id]
+  (let [id (long race-id)]
+    (or (.get activation-locks id)
+        (let [lock (ReentrantLock.)]
+          (or (.putIfAbsent activation-locks id lock) lock)))))
+
 (defn activate!
   "Fetches the race's full source once and stores the fold. A finished race is
-  archived; a live race is left paused until the poller exists."
+  archived; a live race is left paused until the poller exists. A second
+  activation while one is in flight is rejected instead of fetching again."
   ([race-store snapshot-store race-id now]
    (activate! race-store snapshot-store source/create race-id now))
   ([race-store snapshot-store make-source race-id now]
    (let [race (require-race race-store race-id)
-         epoch (:race/epoch race)]
-     (cond
-       (snapshots/get-snapshot snapshot-store race-id epoch)
-       (if (finished? race now)
-         (result :already-finished race)
-         (result :already-fetched
-                 (store/set-activation-state! race-store race-id :paused)))
-
-       :else
+         lock (activation-lock race-id)]
+     (if-not (.tryLock lock)
+       (result :already-activating (require-race race-store race-id))
        (try
-         (let [src (make-source (source-config race))
-               raw (source/fetch src nil)
-               snapshot (source/parse src raw)
-               over? (or (:event-over snapshot) (finished? race now))
-               fold (dissoc snapshot :event-over)
-               final (if over? :archived :paused)]
-           (snapshots/put-snapshot! snapshot-store race-id epoch fold)
-           (store/set-activation-state! race-store race-id final)
-           (result (if over? :archived :fetched)
-                   (store/mark-fetched! race-store race-id)
-                   :runners (count (:runners fold))
-                   :passings (count (:passings fold))))
-         (catch Exception e
-           (result :error
-                   (store/mark-error! race-store race-id (ex-message e))
-                   :message (ex-message e))))))))
+         (let [race (require-race race-store race-id)
+               epoch (:race/epoch race)]
+           (cond
+             (snapshots/get-snapshot snapshot-store race-id epoch)
+             (if (finished? race now)
+               (result :already-finished race)
+               (result :already-fetched
+                       (store/set-activation-state! race-store race-id :paused)))
+
+             :else
+             (do
+               (store/set-activation-state! race-store race-id :fetching)
+               (try
+                 (let [src (make-source (source-config race))
+                       raw (source/fetch src nil)
+                       snapshot (source/parse src raw)
+                       over? (or (:event-over snapshot) (finished? race now))
+                       fold (dissoc snapshot :event-over)
+                       final (if over? :archived :paused)]
+                   (snapshots/put-snapshot! snapshot-store race-id epoch fold)
+                   (store/set-activation-state! race-store race-id final)
+                   (result (if over? :archived :fetched)
+                           (store/mark-fetched! race-store race-id)
+                           :runners (count (:runners fold))
+                           :passings (count (:passings fold))))
+                 (catch Exception e
+                   (result :error
+                           (store/mark-error! race-store race-id (ex-message e))
+                           :message (ex-message e)))))))
+         (finally
+           (.unlock lock)))))))
 
 (defn stop! [race-store race-id]
   (let [race (require-race race-store race-id)]
