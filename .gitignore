@@ -7,3 +7,5 @@ node_modules/
 resources/public/js/
 .DS_Store
 *.swp
+**/.obsidian/workspace.json
+**/.obsidian/workspace-mobile.json
