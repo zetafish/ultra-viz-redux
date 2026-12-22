@@ -71,12 +71,16 @@ lap_distance_f, lap_pace_f, total_time_f, total_distance_f, total_pace_f
 
 ## Rate limit (important)
 
-The site allows roughly **10 requests per 60 seconds per IP** across the API
-before returning HTTP 429 with an HTML body
-(`Content-Type: text/html; charset=iso-8859-1`, `Server: HTTPd`). Probes at
-0.5s spacing failed on the 11th request; waiting ~60s cleared the limit. A
-completed-race fetch is therefore ~121 classification + lap calls and takes
-about 12 minutes if done for the whole field with a throttled queue.
+Requests without a `Referer` header are capped at roughly **10 requests per
+60 seconds per IP**: at ~0.3–0.5s spacing the 11th call returned HTTP 429 with
+an HTML body (`Content-Type: text/html; charset=iso-8859-1`,
+`Server: HTTPd`), and waiting ~60s cleared it.
+
+Requests carrying any `Referer` header were not limited: bursts of 40+ calls
+returned 200, and 12-call bursts with the live page root, the site root, and
+even `https://example.com/` all returned 200. The value does not appear to
+matter; the header's presence does. The adapter sends the live page's
+`Referer`, so activation is not throttled on the client side.
 
 ## Adapter normalization
 

@@ -14,11 +14,8 @@
 (def ^:private request-timeout-ms 30000)
 (def ^:private lap-concurrency 1)
 (def ^:private max-attempts 3)
+(def ^:private retry-delay-ms 61000)
 (def ^:private point-id "loop")
-(def ^:private requests-per-window 10)
-(def ^:private window-ms 61000)
-(def ^:private request-times (atom []))
-(def ^:private limiter-lock (Object.))
 
 (def ^:private headers
   {"User-Agent" user-agent
@@ -35,31 +32,22 @@
        (map (fn [[k v]] (str (name k) "=" (encode v))))
        (str/join "&")))
 
-(defn- acquire-slot!
-  "Blocks until a corredors API call fits the site's rolling per-IP request
-  budget. The budget is shared by every CorredorsSource instance."
-  []
-  (locking limiter-lock
-    (loop []
-      (let [now (System/currentTimeMillis)
-            cutoff (- now window-ms)
-            recent (->> @request-times (filter #(> % cutoff)) vec)]
-        (if (>= (count recent) requests-per-window)
-          (let [sleep (- (+ (first recent) window-ms)
-                         (System/currentTimeMillis))]
-            (when (pos? sleep)
-              (Thread/sleep sleep))
-            (recur))
-          (reset! request-times (conj recent now)))))))
+(defn- base-url [cfg]
+  (str/replace (or (:base cfg) default-base) #"/$" ""))
+
+(defn- referer-url [cfg]
+  (str (base-url cfg)
+       "/?race=" (encode (or (:page cfg) ""))
+       "&compe=" (encode (or (:event-id cfg) ""))))
 
 (defn- http-post
   "POSTs form params and returns the body, throwing on transport or HTTP
-  errors. Waits for the site's request budget before each attempt."
-  [url params]
+  errors. The Referer matches the live page; requests without it are capped at
+  about ten per minute."
+  [url referer params]
   (loop [attempt 1]
-    (acquire-slot!)
     (let [{:keys [status body error]}
-          @(http/post url {:headers headers
+          @(http/post url {:headers (assoc headers "Referer" referer)
                            :body (form-body params)
                            :timeout request-timeout-ms})]
       (cond
@@ -69,7 +57,7 @@
 
         (and (= 429 status) (< attempt max-attempts))
         (do
-          (Thread/sleep window-ms)
+          (Thread/sleep retry-delay-ms)
           (recur (inc attempt)))
 
         (>= status 400)
@@ -77,9 +65,6 @@
                         {:url url :status status :body body}))
 
         :else body))))
-
-(defn- base-url [cfg]
-  (str/replace (or (:base cfg) default-base) #"/$" ""))
 
 (defn- params [cfg extra]
   (merge {:compe_id (or (:event-id cfg)
@@ -92,12 +77,14 @@
 
 (defn- fetch-classification [cfg]
   (let [body (http-post (str (base-url cfg) "/api/api.get_classif.php")
+                        (referer-url cfg)
                         (params cfg {:gender "" :user ""}))
         v (json/read-value body mapper)]
     (if (sequential? v) (vec v) [])))
 
 (defn- fetch-laps [cfg bib]
   (let [body (http-post (str (base-url cfg) "/api/api.get_results_bib.php")
+                        (referer-url cfg)
                         (params cfg {:bib bib :type "laps"}))
         v (json/read-value body mapper)]
     (cond
@@ -155,9 +142,8 @@
   "Current corredors.cat state for the event in cfg, as a JSON string, or nil
   when the classification is unchanged since the previous fetch.
 
-  The site allows about ten API calls per minute per IP, so lap payloads for
-  unchanged runners are reused from the previous fetch and only runners whose
-  classification row changed are refetched.
+  Lap payloads for unchanged runners are reused from the previous fetch and
+  only runners whose classification row changed are refetched.
 
   cfg keys: :event-id (compe_id), :page (race_id), optional :base."
   [cfg previous]
