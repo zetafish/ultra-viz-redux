@@ -54,6 +54,8 @@
 
 (def ^:private hour-seconds 3600)
 
+(def ^:private sparse-strip-limit 120)
+
 (defn- spare [lap-seconds]
   (when lap-seconds
     (max 0 (- hour-seconds lap-seconds))))
@@ -188,15 +190,16 @@
 (defn- lap-bars [name lap-seconds lap-paces axis bucket-mode field]
   (if (seq lap-seconds)
     (let [total (reduce + 0 lap-seconds)
+          sparse? (<= (count lap-seconds) sparse-strip-limit)
           paces (mapv (fn [i seconds] (nth lap-paces i seconds))
                       (range (count lap-seconds))
                       lap-seconds)
           own (median paces)]
       [:div {:style {:height "1.35rem" :width "100%" :position "relative"}}
-       (into [:div {:style {:display "flex"
-                            :gap "1px"
-                            :height "100%"
-                            :width (str (* 100.0 (/ total axis)) "%")}}]
+       (into [:div {:style (cond-> {:display "flex"
+                                    :height "100%"
+                                    :width (str (* 100.0 (/ total axis)) "%")}
+                             sparse? (assoc :gap "1px"))}]
              (map-indexed
               (fn [i seconds]
                 ^{:key i}
@@ -208,9 +211,9 @@
                          :data-tip (str name " · Lap " (inc i) " · "
                                         (time/pace seconds) " · "
                                         (time/pace pace) "/km")
-                         :style {:flex (str seconds " 1 0")
-                                 :min-width "1px"
-                                 :background (relative-lap-color pace reference)}}]))
+                         :style (cond-> {:flex (str seconds " 1 0")
+                                         :background (relative-lap-color pace reference)}
+                                  sparse? (assoc :min-width "1px"))}]))
               lap-seconds))])
     [:span {:style {:color "var(--faint)"}} "—"]))
 

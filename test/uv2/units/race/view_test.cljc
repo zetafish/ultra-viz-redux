@@ -121,6 +121,27 @@
     (is (= "Anna de Vries · Lap 1 · 5:00 · 5:00/km"
            (get-in (first bars) [1 :data-tip])))))
 
+(deftest dense-lap-strip-test
+  (let [standings {:loading? false
+                   :error nil
+                   :rows [{:id "d1"
+                           :position 1
+                           :name "Dense"
+                           :laps 121
+                           :km "48.400"
+                           :time-seconds 7260
+                           :lap-seconds (vec (repeat 121 60))
+                           :lap-paces (vec (repeat 121 60))}]}
+        table (last (render {:mode :pace :standings standings}))
+        tbody (nth table 3)
+        row (first (nth tbody 1))
+        strip (nth (nth (nth row 5) 2) 2)
+        flex strip
+        bars (drop 2 flex)]
+    (is (nil? (get-in flex [1 :style :gap])))
+    (is (= 121 (count bars)))
+    (is (every? #(nil? (get-in % [1 :style :min-width])) bars))))
+
 (deftest lap-tooltip-hours-test
   (let [standings {:loading? false
                    :error nil
