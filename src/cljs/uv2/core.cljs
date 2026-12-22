@@ -202,6 +202,7 @@
     "archived" "Fetched a finished race and archived it."
     "already-finished" "Race is already finished."
     "already-fetched" "Data already present. Poller not started yet."
+    "already-activating" "Activation already in progress."
     "stopped" "Stopped. Data kept."
     "noop" (or (:message result) "Nothing to do.")
     "reset" "Reset to onboarded. Epoch bumped."

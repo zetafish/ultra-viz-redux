@@ -48,6 +48,7 @@ component library, accessibility baseline, interaction model, i18n.
 | 0014 | Runner projection view                  | visual      | accepted |
 | 0015 | Backyard ultra pace view and ranking    | visual      | accepted |
 | 0016 | Race timeline slider                    | interaction | proposed |
+| 0018 | Activation switch in admin race list    | interaction | proposed |
 
 ## Template
 

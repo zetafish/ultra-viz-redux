@@ -7,7 +7,7 @@
    :text-align "left"})
 
 (def ^:private columns
-  ["" "Name" "Date" "Location" "Race status" "Activation status" "State"
+  ["" "Name" "Date" "Location" "Race status" "Active" "State"
    "Actions"])
 
 (def ^:private action-button-style
@@ -261,8 +261,59 @@
                                    "default")}}
         (if submitting? "Deleting..." "Delete")]]]]))
 
-(defn- races-table [rows {:keys [on-activate on-stop on-reset on-edit
-                                 on-delete]}]
+(defn- activation-switch [{:keys [id name checked? disabled? title on-toggle]}]
+  [:label (cond-> {:style {:display "inline-flex"
+                           :align-items "center"
+                           :gap "0.4rem"
+                           :cursor (if disabled? "default" "pointer")}}
+             title (assoc :title title))
+   [:span {:style {:position "relative"
+                   :display "inline-block"
+                   :width "2rem"
+                   :height "1.1rem"}}
+    [:input (cond-> {:type "checkbox"
+                     :role "switch"
+                     :aria-label (str "Activation for " name)
+                     :aria-checked (if checked? "true" "false")
+                     :checked checked?
+                     :on-change (when (and on-toggle (not disabled?))
+                                  (fn [_] (on-toggle id (not checked?))))
+                     :style {:position "absolute"
+                             :inset 0
+                             :width "100%"
+                             :height "100%"
+                             :margin 0
+                             :opacity 0
+                             :cursor (if disabled? "default" "pointer")}}
+                disabled? (assoc :disabled true))]
+    [:span {:aria-hidden "true"
+            :style {:position "absolute"
+                    :inset 0
+                    :border-radius "999px"
+                    :background (if checked? "var(--link)" "var(--border-strong)")
+                    :transition "background 120ms"}}]
+    [:span {:aria-hidden "true"
+            :style {:position "absolute"
+                    :top "0.15rem"
+                    :left (if checked? "1.05rem" "0.15rem")
+                    :width "0.8rem"
+                    :height "0.8rem"
+                    :border-radius "50%"
+                    :background "var(--surface)"
+                    :transition "left 120ms"}}]]
+   [:span {:aria-hidden "true"
+           :style {:font-size "0.8rem" :color "var(--muted)"}}
+    (if checked? "On" "Off")]])
+
+(defn- activation-title [state loading?]
+  (cond
+    (= state "fetching") "Activation in progress."
+    (= state "archived") "Finished race is archived."
+    loading? "Working..."
+    :else nil))
+
+(defn- races-table [rows {:keys [on-toggle on-reset on-edit
+                                 on-delete action]}]
   [:table {:style {:width "100%"
                    :border-collapse "collapse"
                    :margin-top "1.5rem"
@@ -277,30 +328,38 @@
    [:tbody
     (for [{:keys [id name date city source source-url race-status
                   activation-status state] flag-src :flag} rows]
-      ^{:key id}
-      [:tr
-       [:td {:style cell} (source-link source source-url)]
-       [:td {:style cell} name]
-       [:td {:style cell} date]
-       [:td {:style cell} (flag/icon flag-src) " " city]
-       [:td {:style cell} race-status]
-       [:td {:style cell} activation-status]
-       [:td {:style cell} state]
-       (let [editable? (#{"onboarded" "archived"} state)]
+      (let [checked? (boolean (= activation-status "activated"))
+            loading? (boolean (and (= :loading (:status action))
+                                   (= id (:id action))))
+            disabled? (boolean (or (#{"fetching" "archived"} state) loading?))]
+        ^{:key id}
+        [:tr
+         [:td {:style cell} (source-link source source-url)]
+         [:td {:style cell} name]
+         [:td {:style cell} date]
+         [:td {:style cell} (flag/icon flag-src) " " city]
+         [:td {:style cell} race-status]
          [:td {:style cell}
-          (action-button "Edit" (when on-edit #(on-edit id))
-                         {:disabled (not editable?)
-                          :title (when-not editable?
-                                   "Reset this race before editing it.")})
-          (action-button "Activate" (when on-activate #(on-activate id)) {})
-          (action-button "Stop" (when on-stop #(on-stop id)) {})
-          (action-button "Reset" (when on-reset #(on-reset id)) {})
-          [:button {:type "button"
-                    :on-click (when on-delete #(on-delete id))
-                    :style (assoc action-button-style
-                                  :color "var(--danger)"
-                                  :border-color "var(--danger)")}
-           "Delete"]])])]])
+          (activation-switch {:id id
+                              :name name
+                              :checked? checked?
+                              :disabled? disabled?
+                              :title (activation-title state loading?)
+                              :on-toggle on-toggle})]
+         [:td {:style cell} state]
+         (let [editable? (#{"onboarded" "archived"} state)]
+           [:td {:style cell}
+            (action-button "Edit" (when on-edit #(on-edit id))
+                           {:disabled (not editable?)
+                            :title (when-not editable?
+                                     "Reset this race before editing it.")})
+            (action-button "Reset" (when on-reset #(on-reset id)) {})
+            [:button {:type "button"
+                      :on-click (when on-delete #(on-delete id))
+                      :style (assoc action-button-style
+                                    :color "var(--danger)"
+                                    :border-color "var(--danger)")}
+             "Delete"]])]))]])
 
 (defn admin-view [{:keys [rows loading? error action edit delete
                           on-delete-change on-delete-confirm on-delete-cancel]

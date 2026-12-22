@@ -21,6 +21,12 @@
 (defn- by-tag [hiccup tag]
   (first (by-tags hiccup tag)))
 
+(defn- switch-label [cell]
+  (last (last (last cell))))
+
+(defn- switch-title [cell]
+  (get-in cell [2 1 :title]))
+
 (defn- form-by-label [hiccup label]
   (first (filter #(and (vector? %)
                        (= :form (first %))
@@ -75,13 +81,17 @@
         hiccup (view/admin-view {:rows [row] :loading? false :error nil})
         table (last (last hiccup))
         tr (first (second (nth table 3)))
-        cells (rest tr)]
+        cells (rest tr)
+        switch (by-tag (nth cells 5) :input)]
     (is (= :table (first table)))
     (is (= "r1" (:key (meta tr))))
-    (is (= ["Race" "DATE" "Sittard" "started" "deactivated" "onboarded"]
-           (mapv last (take 6 (rest cells)))))
+    (is (= "Race" (last (nth cells 1))))
+    (is (= "Off" (switch-label (nth cells 5))))
+    (is (= "onboarded" (last (nth cells 6))))
     (is (= "/flags/nl.svg" (get-in (nth cells 3) [2 1 :src])))
-    (is (= ["Edit" "Activate" "Stop" "Reset" "Delete"]
+    (is (= "switch" (:role (get switch 1))))
+    (is (= false (:checked (get switch 1))))
+    (is (= ["Edit" "Reset" "Delete"]
            (mapv last (by-tags (first (filter #(seq (by-tags % :button)) cells))
                                :button))))))
 
@@ -190,3 +200,52 @@
     (is (some #(= "Updating..." (last %)) buttons))
     (is (some #(= "Cancel" (last %)) buttons))
     (is (nil? (get-in (first (by-tags form :input)) [1 :disabled])))))
+
+
+(deftest activation-switch-test
+  (let [row {:id "r1" :name "Race" :date "DATE" :flag nil :city "Sittard"
+             :source "s" :source-url nil :race-status "started"
+             :activation-status "activated" :state "fetching"}
+        hiccup (view/admin-view {:rows [row] :loading? false :error nil})
+        table (last (last hiccup))
+        tr (first (second (nth table 3)))
+        cells (rest tr)
+        switch (by-tag (nth cells 5) :input)]
+    (is (= "On" (switch-label (nth cells 5))))
+    (is (= "true" (:aria-checked (get switch 1))))
+    (is (true? (:disabled (get switch 1))))
+    (is (nil? (:on-change (get switch 1))))
+    (is (= "Activation in progress." (switch-title (nth cells 5))))))
+
+(deftest activation-switch-toggles-test
+  (let [toggles (atom [])
+        row {:id 7 :name "Race" :date "DATE" :flag nil :city "Sittard"
+             :source "s" :source-url nil :race-status "started"
+             :activation-status "deactivated" :state "onboarded"}
+        hiccup (view/admin-view {:rows [row] :loading? false :error nil
+                                 :on-toggle (fn [id active?]
+                                              (swap! toggles conj [id active?]))})
+        table (last (last hiccup))
+        tr (first (second (nth table 3)))
+        cells (rest tr)
+        switch (by-tag (nth cells 5) :input)
+        on-change (get-in switch [1 :on-change])]
+    (is (= "Off" (switch-label (nth cells 5))))
+    (is (= false (:checked (get switch 1))))
+    (is (nil? (:disabled (get switch 1))))
+    (on-change nil)
+    (is (= [[7 true]] @toggles))))
+
+(deftest activation-switch-disabled-for-archived-test
+  (let [row {:id 7 :name "Race" :date "DATE" :flag nil :city "Sittard"
+             :source "s" :source-url nil :race-status "finished"
+             :activation-status "activated" :state "archived"}
+        hiccup (view/admin-view {:rows [row] :loading? false :error nil})
+        table (last (last hiccup))
+        tr (first (second (nth table 3)))
+        cells (rest tr)
+        cell (nth cells 5)
+        switch (by-tag cell :input)]
+    (is (= "On" (switch-label cell)))
+    (is (true? (:disabled (get switch 1))))
+    (is (= "Finished race is archived." (switch-title cell)))))

@@ -18,11 +18,8 @@
   (.preventDefault e)
   (rf/dispatch [:uv2.core/admin-import-url]))
 
-(defn- on-activate [id]
-  (rf/dispatch [:uv2.core/admin-action id "activate"]))
-
-(defn- on-stop [id]
-  (rf/dispatch [:uv2.core/admin-action id "stop"]))
+(defn- on-toggle [id active?]
+  (rf/dispatch [:uv2.core/admin-action id (if active? "activate" "stop")]))
 
 (defn- on-reset [id]
   (rf/dispatch [:uv2.core/admin-action id "reset"]))
@@ -85,8 +82,7 @@
             :on-submit form-submit
             :on-url-change on-url-change
             :on-import on-import
-            :on-activate on-activate
-            :on-stop on-stop
+            :on-toggle on-toggle
             :on-reset on-reset
             :on-edit on-edit
             :delete delete
