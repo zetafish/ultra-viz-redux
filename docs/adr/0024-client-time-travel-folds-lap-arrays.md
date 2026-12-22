@@ -1,6 +1,6 @@
 # 0024. Client time travel folds lap arrays
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-07
 - Scope: cross-cutting
 - Related ADRs: 0009 (live state contract), 0017 (snapshot storage and fetch),
