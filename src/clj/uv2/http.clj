@@ -86,7 +86,7 @@
         (response/response (onboarding/prefill fetch-metadata (:url body)))
         (catch clojure.lang.ExceptionInfo e
           (if (= :invalid-url (:type (ex-data e)))
-            (response/bad-request {:error "invalid raceresult URL"})
+            (response/bad-request {:error "invalid source URL"})
             (-> (response/response {:error "could not fetch race details"})
                 (response/status 502))))
         (catch Exception _
@@ -178,10 +178,15 @@
 (defn- not-found [_]
   (response/not-found {:error "not found"}))
 
+(defn- default-prefill-metadata [parsed]
+  (if (= :corredors (:source parsed))
+    (corredors/fetch-prefill-metadata parsed)
+    (raceresult/fetch-prefill-metadata parsed)))
+
 (defn make-handler [{:keys [race-store snapshot-store make-source fetch-metadata]
                      :or {snapshot-store (snapshot-store/memory)
                           make-source source/create
-                          fetch-metadata raceresult/fetch-prefill-metadata}}]
+                          fetch-metadata default-prefill-metadata}}]
   (-> (ring/ring-handler
        (ring/router
         [["/api/health" {:get health}]

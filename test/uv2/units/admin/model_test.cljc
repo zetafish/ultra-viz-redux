@@ -236,6 +236,24 @@
   (is (nil? (model/parse-publish-url "not a url")))
   (is (nil? (model/parse-publish-url "https://example.com/foo"))))
 
+(deftest parse-corredors-url-test
+  (is (= {:source :corredors
+          :host "activitats.corredors.cat"
+          :path "/24hores/live/2024.php"}
+         (model/parse-corredors-url
+          "https://activitats.corredors.cat/24hores/live/2024.php?lang=en_US")))
+  (is (= {:source :corredors
+          :host "activitats.corredors.cat"
+          :path "/24hores/live/"
+          :event-id 20261212
+          :page "01"}
+         (model/parse-corredors-url
+          "https://activitats.corredors.cat/24hores/live/?compe=20261212&race=01&lang=en_US")))
+  (is (nil? (model/parse-corredors-url
+             "https://example.com/24hores/live/2024.php")))
+  (is (nil? (model/parse-corredors-url
+             "https://activitats.corredors.cat/other"))))
+
 (def ^:private sample-config
   {"eventname" "24hrs Sittard"
    "contests" {"1" "24hrs" "2" "12hrs"}
@@ -291,6 +309,45 @@
     (is (= "" (get-in derived [:form :rules/duration-h])))
     (is (not (some #{:race/started-at} (:review derived))))
     (is (not (some #{:rules/duration-h} (:review derived))))))
+
+(def ^:private corredors-metadata
+  {:compe-id 20241214
+   :default-race "01"
+   :races {"01" "24h"
+           "02" "12h"
+           "03" "6h"
+           "P_01_PAS2" "24h Split 6h"}})
+
+(deftest derive-corredors-form-test
+  (let [derived (model/derive-corredors-form
+                 (model/parse-corredors-url
+                  "https://activitats.corredors.cat/24hores/live/2024.php?lang=en_US")
+                 corredors-metadata)]
+    (is (= {:source/type "event/corredors"
+            :source/event-id "20241214"
+            :source/page "01"
+            :source/list ""
+            :source/contest ""
+            :rules/format "timed"
+            :rules/duration-h "24"
+            :race/name "24 Hores de Barcelona 2024: 24 hours"
+            :race/slug "24-hores-de-barcelona-2024-timed-24"
+            :race/started-at "2024-12-14T12:00"
+            :race/country "ESP"
+            :race/city "Barcelona"
+            :race/tz "Europe/Madrid"}
+           (:form derived)))
+    (is (= [:race/slug :race/started-at :race/tz] (:review derived)))
+    (is (= "Imported 24 Hores de Barcelona 2024: 24 hours. Confirm slug, start time, timezone."
+           (:message derived))))
+  (let [derived (model/derive-corredors-form
+                 (model/parse-corredors-url
+                  "https://activitats.corredors.cat/24hores/live/2024.php?race=02&lang=en_US")
+                 corredors-metadata)]
+    (is (= "02" (get-in derived [:form :source/page])))
+    (is (= "12" (get-in derived [:form :rules/duration-h])))
+    (is (= "24-hores-de-barcelona-2024-timed-12"
+           (get-in derived [:form :race/slug])))))
 
 (deftest form->dto-inline-zone-test
   (let [dto (model/form->dto (assoc filled-form

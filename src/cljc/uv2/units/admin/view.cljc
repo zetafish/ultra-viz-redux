@@ -77,15 +77,15 @@
 (defn- import-form [{:keys [import-url import on-url-change on-import]}]
   (let [loading? (= :loading (:status import))]
     [:form {:on-submit on-import
-            :aria-label "Import from raceresult"
+            :aria-label "Import from a results URL"
             :style {:margin "0 0 1rem"}}
      [:label {:for "import-url" :style {:font-size "0.85rem" :color "var(--label)"}}
-      "Import from a raceresult URL"]
+      "Import from a results URL"]
      [:div {:style {:display "flex" :gap "0.5rem" :margin-top "0.25rem"}}
       [:input {:id "import-url"
                :type "url"
                :value (or import-url "")
-               :placeholder "https://my.raceresult.com/336870/results#1_5E0213"
+               :placeholder "https://my.raceresult.com/336870/results or https://activitats.corredors.cat/24hores/live/2024.php"
                :on-change on-url-change
                :style (assoc input-style :flex 1)}]
       [:button {:type "submit"

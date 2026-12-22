@@ -49,6 +49,17 @@
     (is (= 10 (:passing/laps-s last70)))
     (is (= 161.629 (:passing/km last70)))))
 
+(deftest parse-prefill-metadata-test
+  (let [html (str "<script>d.compe_id = \"20241214\";</script>"
+                  "<select id=\"form_race\">"
+                  "<option value='01' selected>24h</option>"
+                  "<option value='02'>12h</option>"
+                  "</select>")]
+    (is (= {:compe-id 20241214
+            :default-race "01"
+            :races {"01" "24h" "02" "12h"}}
+           (corredors/parse-prefill-metadata html)))))
+
 (deftest standings-from-corredors
   (let [[leader second-runner] (standings/derive-standings (parse-fixture))]
     (is (= "70" (:runner/id leader)))

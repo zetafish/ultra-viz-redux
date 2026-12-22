@@ -8,13 +8,21 @@
         (str/ends-with? host ".raceresult.com"))))
 
 (defn prefill
-  "Derives the onboarding form from a published raceresult URL.
-  fetch-metadata is a function taking the parsed URL and returning
-  {:config <string-keyed config map> :ld <JSON-LD map>}."
+  "Derives the onboarding form from a published results URL.
+  fetch-metadata takes a parsed URL and returns the source metadata:
+  raceresult {:config ... :ld ...}; corredors.cat {:compe-id ... :races ...
+  :default-race ...}."
   [fetch-metadata url]
-  (let [parsed (admin/parse-publish-url url)]
-    (if (and parsed (raceresult-host? (:host parsed)))
-      (let [{:keys [config ld]} (fetch-metadata parsed)]
-        (admin/derive-form parsed config ld))
-      (throw (ex-info "invalid raceresult URL"
+  (let [rr (admin/parse-publish-url url)
+        cr (admin/parse-corredors-url url)]
+    (cond
+      (and rr (raceresult-host? (:host rr)))
+      (let [{:keys [config ld]} (fetch-metadata rr)]
+        (admin/derive-form rr config ld))
+
+      cr
+      (admin/derive-corredors-form cr (fetch-metadata cr))
+
+      :else
+      (throw (ex-info "invalid source URL"
                       {:type :invalid-url :url url})))))

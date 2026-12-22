@@ -284,6 +284,43 @@
          :contest contest
          :list list-id}))))
 
+(def ^:private corredors-url-re
+  #"(?i)^(?:https?://)?([^/]+)(/24hores/live/[^?#]*)(?:\?([^#]*))?")
+
+(defn- query-map [query]
+  (when query
+    (into {}
+          (keep (fn [pair]
+                  (let [[k v] (str/split pair #"=" 2)]
+                    (when-not (str/blank? k)
+                      [(keyword (str/lower-case k)) v])))
+                (str/split query #"&")))))
+
+(defn parse-corredors-url
+  "Parses a corredors.cat live-results URL like
+  https://activitats.corredors.cat/24hores/live/2024.php?lang=en_US or
+  https://activitats.corredors.cat/24hores/live/?compe=20261212&race=01.
+  Returns {:source :corredors :host ... :path ...}, with optional :event-id
+  from ?compe= and :page from ?race=; nil when the URL is not supported."
+  [s]
+  (when-let [s (some-> s str str/trim not-empty)]
+    (let [base (first (str/split s #"#" 2))
+          [_ host path query] (re-find corredors-url-re base)]
+      (when (and host path
+                 (= (str/lower-case host) "activitats.corredors.cat")
+                 (re-matches #"(?i)^/24hores/live/(?:[A-Za-z0-9._-]+\.php)?$"
+                             path))
+        (let [params (query-map query)
+              compe (some-> (:compe params) str str/trim not-empty)
+              event-id (when (and compe (re-matches #"\d+" compe))
+                         (parse-long compe))
+              race (some-> (:race params) str str/trim not-empty)]
+          (cond-> {:source :corredors
+                   :host "activitats.corredors.cat"
+                   :path path}
+            event-id (assoc :event-id event-id)
+            race (assoc :page race)))))))
+
 (defn- slugify [s]
   (-> (str s)
       str/lower-case
@@ -301,6 +338,18 @@
 (defn- hours-label [h]
   (when (pos-int? h)
     (str h " " (if (= 1 h) "hour" "hours"))))
+
+(defn- compe-date [compe-id]
+  (let [s (some-> compe-id str)]
+    (when (re-matches #"\d{8}" s)
+      (str (subs s 0 4) "-" (subs s 4 6) "-" (subs s 6 8)))))
+
+(defn- label-duration [label]
+  (or (duration-hours label)
+      (when-let [[_ n] (re-find #"(?i)^\s*(\d+)\s*h\b" (str label))]
+        (parse-long n))
+      (when-let [[_ n] (re-find #"(?i)^\s*equips\s+(\d+)" (str label))]
+        (parse-long n))))
 
 (defn- race-name
   "Builds the display name used in the race overview, e.g.
@@ -342,6 +391,7 @@
    :race/started-at "start time"
    :race/tz "timezone"
    :rules/duration-h "duration"
+   :source/page "source page"
    :source/list "list"
    :source/contest "contest"})
 
@@ -351,6 +401,52 @@
     (or (some #(when (= (:list parsed) (get % "ID")) %) lists)
         (some #(when (and contest (= contest (get % "Contest"))) %) lists)
         (first lists))))
+
+(def ^:private corredors-event-name "24 Hores de Barcelona")
+
+(defn derive-corredors-form
+  "Builds form updates from a parsed corredors.cat URL and page metadata
+  {:compe-id <int> :default-race <id> :races <id -> label>}."
+  [parsed metadata]
+  (let [compe-id (or (:event-id parsed) (:compe-id metadata))
+        date (compe-date compe-id)
+        year (some-> date (subs 0 4))
+        page (or (:page parsed) (:default-race metadata) "01")
+        base-page (if (str/starts-with? page "P_") (subs page 2 4) page)
+        label (or (get (:races metadata) page)
+                  (get (:races metadata) base-page))
+        duration (label-duration label)
+        event-name corredors-event-name
+        name (race-name event-name year duration)
+        base-slug (slugify event-name)
+        dated-slug (cond
+                     (nil? base-slug) nil
+                     (or (nil? year) (str/ends-with? base-slug year)) base-slug
+                     :else (str base-slug "-" year))
+        slug (when dated-slug
+               (str dated-slug (when duration (str "-timed-" duration))))
+        start (some-> date (str "T12:00"))
+        review (cond-> [:race/slug :race/started-at :race/tz]
+                 (nil? duration) (conj :rules/duration-h)
+                 (nil? label) (conj :source/page))
+        form (cond-> {:source/type "event/corredors"
+                      :source/event-id (some-> compe-id str)
+                      :source/page page
+                      :source/list ""
+                      :source/contest ""
+                      :rules/format "timed"
+                      :rules/duration-h (or (some-> duration str) "")
+                      :race/country "ESP"
+                      :race/city "Barcelona"
+                      :race/tz (get country-tz "ESP")}
+               name (assoc :race/name name)
+               slug (assoc :race/slug slug)
+               start (assoc :race/started-at start))
+        message (if (seq review)
+                  (str "Imported " (or name "event") ". Confirm "
+                       (str/join ", " (map review-labels review)) ".")
+                  (str "Imported " (or name "event") "."))]
+    {:form form :review review :message message}))
 
 (defn derive-form
   "Builds form updates from a parsed publish URL, the config JSON (string

@@ -62,7 +62,7 @@
                                  :form {} :form-errors {}
                                  :import-url "https://my.raceresult.com/1/results"
                                  :import {:status :error :message "boom"}})
-        form (form-by-label hiccup "Import from raceresult")
+        form (form-by-label hiccup "Import from a results URL")
         input (by-tag form :input)
         message (by-tag form :p)]
     (is (= "https://my.raceresult.com/1/results" (get-in input [1 :value])))

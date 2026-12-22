@@ -9,7 +9,8 @@
            (java.time Instant LocalDate Period)))
 
 (def ^:private user-agent "ultra-viz")
-(def ^:private default-base "https://activitats.corredors.cat/24hores/live")
+(def ^:private default-host "activitats.corredors.cat")
+(def ^:private default-base (str "https://" default-host "/24hores/live"))
 (def ^:private mapper json/keyword-keys-object-mapper)
 (def ^:private request-timeout-ms 30000)
 (def ^:private lap-concurrency 1)
@@ -91,6 +92,62 @@
       (sequential? v) (vec v)
       (sequential? (:data v)) (vec (:data v))
       :else [])))
+
+(defn- http-get [url]
+  (let [{:keys [status body error]}
+        @(http/get url {:headers {"User-Agent" user-agent
+                                  "Accept" "text/html"
+                                  "Accept-Encoding" "identity"
+                                  "Referer" (str "https://" default-host
+                                                 "/24hores/live/")}
+                        :timeout request-timeout-ms})]
+    (cond
+      error
+      (throw (ex-info (str "corredors request failed: " url)
+                      {:url url :error error}))
+
+      (>= status 400)
+      (throw (ex-info (str "corredors request failed: " url " (" status ")")
+                      {:url url :status status :body body}))
+
+      :else body)))
+
+(defn parse-prefill-metadata
+  "Extracts the event id and race options from a corredors.cat results page."
+  [html]
+  (let [compe-id (when html
+                   (some-> (re-find #"(?i)compe_id\s*=\s*[\"'](\d+)[\"']" html)
+                           second
+                           parse-long))
+        race-block (when html
+                     (second (re-find #"(?is)<select[^>]*id=[\"']form_race[\"'][^>]*>(.*?)</select>" html)))
+        options (->> (re-seq #"(?is)<option([^>]*)>(.*?)</option>" (or race-block ""))
+                     (keep (fn [[_ attrs label]]
+                             (let [value (some-> (re-find #"(?i)value=[\"']([^\"']*)[\"']" attrs)
+                                                 second)]
+                               (when-not (str/blank? value)
+                                 {:id value
+                                  :label (str/trim (str/replace label #"<[^>]+>" ""))
+                                  :selected? (boolean (re-find #"(?i)\bselected\b" attrs))}))))
+                     vec)
+        default-race (or (some #(when (:selected? %) (:id %)) options)
+                         (some-> options first :id))]
+    {:compe-id compe-id
+     :default-race default-race
+     :races (into {} (keep (fn [{:keys [id label]}]
+                             (when-not (str/blank? id)
+                               [id label])))
+                  options)}))
+
+(defn fetch-prefill-metadata
+  "Fetches a corredors.cat results page and returns its parsed prefill
+  metadata."
+  [{:keys [path]}]
+  (let [metadata (parse-prefill-metadata
+                  (http-get (str "https://" default-host path)))]
+    (when-not (:compe-id metadata)
+      (throw (ex-info "corredors page has no event id" {:path path})))
+    metadata))
 
 (defn- map-bounded [f n coll]
   (let [pool (java.util.concurrent.Executors/newFixedThreadPool (int n))]

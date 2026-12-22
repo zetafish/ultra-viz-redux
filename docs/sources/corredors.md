@@ -82,6 +82,20 @@ even `https://example.com/` all returned 200. The value does not appear to
 matter; the header's presence does. The adapter sends the live page's
 `Referer`, so activation is not throttled on the client side.
 
+## Prefill
+
+Accepted URL forms include:
+
+- `https://activitats.corredors.cat/24hores/live/2024.php?lang=en_US`
+- `https://activitats.corredors.cat/24hores/live/?compe=20261212&race=01&lang=en_US`
+
+The server fetches the page, reads `compe_id` from the inline JavaScript and
+the race options from `#form_race`. `compe_id` is `YYYYMMDD`; prefill uses that
+date at 12:00 local time (flagged for review), the selected race (default `01`,
+`24h`, or the explicit `?race=`), and the event identity
+`24 Hores de Barcelona` in Barcelona, Spain (`ESP`, `Europe/Madrid`). Explicit
+`?compe=` overrides the page's `compe_id`.
+
 ## Adapter normalization
 
 Adapter: `uv2.adapters.source.corredors` (source type `:event/corredors`).

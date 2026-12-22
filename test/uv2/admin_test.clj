@@ -590,12 +590,38 @@
     (is (= "5E0213" (get-in body [:form :source/list])))
     (is (= ["race/slug" "race/started-at" "race/tz"] (:review body)))))
 
+(deftest prefill-corredors-derives-form
+  (let [parsed (atom nil)
+        handler (prefill-handler (fn [p]
+                                   (reset! parsed p)
+                                   {:compe-id 20241214
+                                    :default-race "01"
+                                    :races {"01" "24h" "02" "12h"}}))
+        resp (post-prefill handler
+                           {:url "https://activitats.corredors.cat/24hores/live/2024.php?lang=en_US"})
+        body (body resp)]
+    (is (= 200 (:status resp)))
+    (is (= :corredors (:source @parsed)))
+    (is (= "/24hores/live/2024.php" (:path @parsed)))
+    (is (= "event/corredors" (get-in body [:form :source/type])))
+    (is (= "20241214" (get-in body [:form :source/event-id])))
+    (is (= "01" (get-in body [:form :source/page])))
+    (is (= "24 Hores de Barcelona 2024: 24 hours"
+           (get-in body [:form :race/name])))
+    (is (= "24-hores-de-barcelona-2024-timed-24"
+           (get-in body [:form :race/slug])))
+    (is (= ["race/slug" "race/started-at" "race/tz"] (:review body)))))
+
 (deftest prefill-rejects-invalid-url
   (let [handler (prefill-handler (fn [_] (throw (ex-info "should not fetch" {}))))]
     (is (= 400 (:status (post-prefill handler {:url "not a url"}))))
     (is (= 400 (:status (post-prefill handler {}))))
     (is (= 400 (:status (post-prefill handler
-                                      {:url "https://evil.test/123/results"}))))))
+                                      {:url "https://evil.test/123/results"}))))
+    (is (= 400 (:status (post-prefill handler
+                                      {:url "https://activitats.corredors.cat/other"}))))
+    (is (= 400 (:status (post-prefill handler
+                                      {:url "https://evil.test/24hores/live/2024.php"}))))))
 
 (deftest prefill-fetch-failure-is-bad-gateway
   (let [handler (prefill-handler (fn [_] (throw (ex-info "boom" {}))))
