@@ -15,8 +15,9 @@ rows show a check and `aria-selected`, and `Clear all` removes the whole
 selection. Up to five runners can be compared at once; at the cap the remaining
 options are dimmed and disabled.
 
-Each selected runner draws its series on every chart view (`Pace` and
-`Projection`), on a shared axis whose bounds cover every series. The
+Each selected runner draws its series on every chart view (`Pace`, `Projection`,
+`Distance`, and `Gap`; see 0020 for the gap view), on a shared axis whose bounds
+cover every series. The
 comparisons take the `--chart-compare-1` through `--chart-compare-5` tokens,
 distinct from the primary `--link` line, and a legend names every series with
 its color swatch. The fastest-lap marker and pause bands stay with the primary

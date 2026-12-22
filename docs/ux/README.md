@@ -51,6 +51,7 @@ component library, accessibility baseline, interaction model, i18n.
 | 0017 | Home race filters                       | interaction | proposed |
 | 0018 | Activation switch in admin race list    | interaction | proposed |
 | 0019 | Runner distance view                    | visual      | accepted |
+| 0020 | Runner gap view                         | visual      | accepted |
 
 ## Template
 

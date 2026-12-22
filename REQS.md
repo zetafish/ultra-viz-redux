@@ -38,7 +38,8 @@ remain for the direct-URL fixture pages.
 Clicking a runner in the standings table navigates to a runner detail page.
 The header shows the event context and a runner picker that switches to another
 runner in the same race, filterable by name or bib, without leaving the page.
-Below it is a chart whose views are defined in R4.1, R4.3, and R4.4, followed by
+Below it is a chart whose views are defined in R4.1, R4.3, R4.4, and R4.5,
+followed by
 current stats: position, laps, distance, time, avg pace, and last lap. For
 onboarded races the stats come from the stored snapshot; the catalog fixtures
 remain for fixture pages.
@@ -75,6 +76,17 @@ elapsed time, using recorded lap elapsed times and cumulative lap distances
 when present. Compared runners share zero-based kilometre axes. Slow-lap
 segments are dotted, pauses remain shaded gray, and the hover shows the lap
 number, name, and cumulative distance in kilometres.
+
+## R4.5. Runner gap view (✅ DONE)
+
+The chart's `Gap` view plots the signed distance difference between the primary
+runner and each runner selected in `Compare with` over elapsed time, sampled at
+the merged lap timestamps of both runners so each runner's own lap cadence and
+stops shape the line. Positive means the primary runner is ahead. Gap
+lines use the compared runners' colors; the primary runner is also drawn at
+zero in its own color. Axes are signed kilometre axes including zero, and the
+hover shows the lap number, runner, and signed gap. With no runner selected,
+the view explains how to populate it.
 
 ## R5. Admin onboards races (✅ DONE)
 

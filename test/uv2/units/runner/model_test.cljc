@@ -80,6 +80,10 @@
             :distance-min 0.0
             :distance-max 3.0
             :distance-interval 1
+            :gap-times [300 620 900]
+            :gap-min 0.0
+            :gap-max 1.0
+            :gap-interval 1
             :projected-points [[300 3.0] [620 2.903] [900 3.0]]
             :projected-runs [{:slow? false
                               :points [[300 3.0] [620 2.903] [900 3.0]]}]
@@ -137,6 +141,8 @@
              :distance-points [[400 1.111] [800 2.288]]
              :distance-runs [{:slow? false
                               :points [[400 1.111] [800 2.288]]}]
+             :gap-points [[300 0.167] [400 0.202] [620 0.242] [800 0.355]
+                          [900 0.712]]
              :projected-points [[400 2.5] [800 2.574]]
              :projected-runs [{:slow? false
                                :points [[400 2.5] [800 2.574]]}]}]
@@ -152,6 +158,26 @@
            (select-keys chart [:x-interval :x-axis-max :pace-min :pace-max
                                :race-seconds :projected-min :projected-max
                                :projected-interval])))))
+
+(deftest pace-chart-gap-test
+  (let [primary (assoc runner
+                       :standing/lap-seconds [300 320 280]
+                       :standing/lap-paces [300 320 280])
+        others [{:runner/id "bert"
+                 :runner/name "Bert"
+                 :standing/lap-seconds [400 400]
+                 :standing/lap-paces [360 340]}
+                {:runner/id "cora"
+                 :runner/name "Cora"
+                 :standing/lap-seconds [200 200]
+                 :standing/lap-paces [200 200]}]
+        chart (:chart (model/page-data [] events "a" primary
+                                       (constantly "DATE") others))]
+    (is (= [[200 -0.333] [300 -0.5] [400 -0.687] [620 0.0] [900 1.0]]
+           (:gap-points (second (:compares chart)))))
+    (is (= [200 300 400 620 800 900] (:gap-times chart)))
+    (is (= [-1.0 1.0 1]
+           ((juxt :gap-min :gap-max :gap-interval) chart)))))
 
 (deftest pace-chart-compare-without-laps-test
   (let [primary (assoc runner

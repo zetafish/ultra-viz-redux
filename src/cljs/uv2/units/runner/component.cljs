@@ -18,6 +18,7 @@
                   components/TooltipComponent
                   components/MarkPointComponent
                   components/MarkAreaComponent
+                  components/MarkLineComponent
                   components/AriaComponent
                   renderers/CanvasRenderer])
 
@@ -85,6 +86,21 @@
         (.push arr series)))
     arr))
 
+(defn- gap-line [name id points color]
+  (let [series (line-series name id points color)]
+    (aset series "showSymbol" false)
+    series))
+
+(defn- gap-series [name zero-points compares line]
+  (let [arr #js []]
+    (.push arr (gap-line name "gap-primary" zero-points line))
+    (doseq [[i c] (map-indexed vector compares)]
+      (.push arr (gap-line (:name c)
+                           (str "gap-" i)
+                           (:gap-points c)
+                           (css-var (compare-token i)))))
+    arr))
+
 (defn- pause-area [pauses]
   (when (seq pauses)
     #js {:silent true
@@ -101,6 +117,11 @@
                                 [(js/Math.abs (- t elapsed)) i])
                               points))))
 
+(defn- gap-text [v]
+  (let [v (double v)
+        sign (cond (pos? v) "+" (neg? v) "-" :else "")]
+    (str sign (.toFixed (js/Math.abs v) 1) " km")))
+
 (defn- tooltip-row [mode race-seconds {:keys [name points]} elapsed]
   (let [idx (nearest-index points elapsed)
         [lap-elapsed value] (nth points idx)
@@ -114,6 +135,9 @@
       :distance
       (str "<b>Lap " (inc idx) "</b> · " name " · "
            (.toFixed (double value) 1) " km")
+      :gap
+      (str "<b>Lap " (inc idx) "</b> · " name " · "
+           (gap-text value))
       (str "<b>Lap " (inc idx) "</b> · " name " · "
            (time/pace (- lap-elapsed prev-elapsed)) " · "
            (time/pace value) "/km"))))
@@ -132,8 +156,17 @@
            (.toFixed v 1))
          " km")))
 
+(defn- gap-axis [v]
+  (let [v (double v)
+        absolute (js/Math.abs v)
+        body (if (== absolute (js/Math.round absolute))
+               (.toFixed absolute 0)
+               (.toFixed absolute 1))]
+    (str (if (pos? v) "+" "") (if (neg? v) "-" "") body " km")))
+
 (defn- chart-option [{:keys [points distance-points distance-runs
                              distance-min distance-max distance-interval
+                             gap-times gap-min gap-max gap-interval
                              projected-points projected-runs
                              projected-min projected-max projected-interval
                              race-seconds pauses x-axis-max x-interval
@@ -141,6 +174,7 @@
                      name mode]
   (let [projection? (= :projection mode)
         distance? (= :distance mode)
+        gap? (= :gap mode)
         pace? (= :pace mode)
         y-min (if (= pace-min pace-max) (dec pace-min) pace-min)
         y-max (if (= pace-min pace-max) (inc pace-max) pace-max)
@@ -154,7 +188,7 @@
         compare-note (when (seq compares)
                        (str " compared with "
                             (str/join ", " (map :name compares))))
-        over-note (when (and (not projection?) (seq pace-over))
+        over-note (when (and pace? (seq pace-over))
                     (let [n (count pace-over)]
                       (str " " n (if (= 1 n) " lap is" " laps are")
                            " above the visible range at the top edge.")))
@@ -171,50 +205,67 @@
                         :projection projected-points
                         :distance distance-points
                         points))
-        infos (into [{:name name
-                      :points (info-points points distance-points
-                                           projected-points)}]
-                    (map (fn [c]
-                           {:name (:name c)
-                            :points (info-points (:points c)
-                                                 (:distance-points c)
-                                                 (:projected-points c))})
-                         compares))
+        zero-points (when gap?
+                      (mapv (fn [elapsed] [elapsed 0.0]) gap-times))
+        infos (if gap?
+                (into [{:name name :points zero-points}]
+                      (map (fn [c]
+                             {:name (:name c) :points (:gap-points c)})
+                           compares))
+                (into [{:name name
+                        :points (info-points points distance-points
+                                             projected-points)}]
+                      (map (fn [c]
+                             {:name (:name c)
+                              :points (info-points (:points c)
+                                                   (:distance-points c)
+                                                   (:projected-points c))})
+                           compares)))
         primary-series (cond
+                         gap?
+                         (gap-series name zero-points compares line)
                          projection?
                          (runs-series name "primary" projected-runs line 1)
                          distance?
                          (runs-series name "primary" distance-runs line nil)
                          :else
                          #js [(line-series name "primary-0" points line)])
-        compare-series (mapv (fn [i c]
-                               (let [color (css-var (compare-token i))]
-                                 (cond
-                                   projection?
-                                   (runs-series (:name c)
-                                                (str "compare-" i)
-                                                (:projected-runs c)
-                                                color 1)
-                                   distance?
-                                   (runs-series (:name c)
-                                                (str "compare-" i)
-                                                (:distance-runs c)
-                                                color nil)
-                                   :else
-                                   #js [(line-series (:name c)
-                                                     (str "compare-" i "-0")
-                                                     (:points c)
-                                                     color)])))
-                             (range) compares)
+        compare-series (when-not gap?
+                         (mapv (fn [i c]
+                                 (let [color (css-var (compare-token i))]
+                                   (cond
+                                     projection?
+                                     (runs-series (:name c)
+                                                  (str "compare-" i)
+                                                  (:projected-runs c)
+                                                  color 1)
+                                     distance?
+                                     (runs-series (:name c)
+                                                  (str "compare-" i)
+                                                  (:distance-runs c)
+                                                  color nil)
+                                     :else
+                                     #js [(line-series (:name c)
+                                                       (str "compare-" i "-0")
+                                                       (:points c)
+                                                       color)])))
+                               (range) compares))
         _over (when pace?
                 (aset (aget primary-series 0) "markPoint"
                       #js {:data (mark-data fastest pace-over y-max
                                             background muted line)}))
+        _zero (when (and gap? (pos? (alength primary-series)))
+                (aset (aget primary-series 0) "markLine"
+                      #js {:silent true
+                           :symbol "none"
+                           :lineStyle #js {:color border :type "solid"}
+                           :data #js [#js {:yAxis 0}]}))
         _pause (when (and pause (pos? (alength primary-series)))
                  (aset (aget primary-series 0) "markArea" pause))
-        _compare (doseq [arr compare-series
-                         s arr]
-                   (.push primary-series s))
+        _compare (when compare-series
+                   (doseq [arr compare-series
+                           s arr]
+                     (.push primary-series s)))
         series primary-series
         y-axis (cond
                  projection?
@@ -253,6 +304,15 @@
                       :axisLabel #js {:color muted
                                       :formatter km-axis}
                       :splitLine #js {:lineStyle #js {:color border}}}
+                 gap?
+                 #js {:type "value"
+                      :min gap-min
+                      :max gap-max
+                      :interval gap-interval
+                      :axisLine #js {:lineStyle #js {:color border}}
+                      :axisLabel #js {:color muted
+                                      :formatter gap-axis}
+                      :splitLine #js {:lineStyle #js {:color border}}}
                  :else
                  #js {:type "value"
                       :min y-min
@@ -276,6 +336,12 @@
                                         name compare-note
                                         ". Dotted segments mark slow laps."
                                         pause-note)
+                                   gap?
+                                   (str "Distance gap over elapsed time between "
+                                        name " and "
+                                        (str/join ", " (map :name compares))
+                                        ". Positive values mean " name
+                                        " is ahead." pause-note)
                                    :else
                                    (str "Lap pace over elapsed time for " name
                                         compare-note
@@ -325,6 +391,7 @@
            :aria-label (case mode
                          :projection "Projected distance at the cumulative pace over elapsed time"
                          :distance "Cumulative distance over elapsed time"
+                         :gap "Distance gap over elapsed time against compared runners"
                          "Lap pace over elapsed time")
            :style {:width "100%" :height "18rem"}}]
     (finally
@@ -332,7 +399,7 @@
       (when-let [i @inst] (.dispose i)))))
 
 (def ^:private chart-mode-key "uv2.runner.chart-mode")
-(def ^:private chart-modes #{:pace :projection :distance})
+(def ^:private chart-modes #{:pace :projection :distance :gap})
 
 (defn- stored-chart-mode []
   (try
@@ -522,13 +589,14 @@
           active-mode (fmt/resolve-view (fmt/runner-views (:format page))
                                         @chart-mode)
           compares (:compares (:chart page))
-          legend (when (seq compares)
-                   (into [{:name (:name page) :color "var(--link)"}]
-                         (map-indexed
+          compare-legend (map-indexed
                           (fn [i c]
                             {:name (:name c)
                              :color (str "var(" (compare-token i) ")")})
-                          compares)))]
+                          compares)
+          legend (when (seq compares)
+                   (into [{:name (:name page) :color "var(--link)"}]
+                         compare-legend))]
       (view/runner-view
        {:race-href (rfe/href :uv2.routes/race {:event-id slug})
         :page page
@@ -570,7 +638,10 @@
                                       (reset! compare-ids [])
                                       (store-compares! slug []))}])
         :chart (when-let [data (:chart page)]
-                 (pace-chart data (:name page) active-mode))
+                 (if (and (= :gap active-mode) (empty? (:compares data)))
+                   [:p {:style {:color "var(--muted)"}}
+                    "Select at least one runner in Compare with to see the gap."]
+                   (pace-chart data (:name page) active-mode)))
         :chart-mode active-mode
         :on-chart-mode (fn [mode]
                          (reset! chart-mode mode)

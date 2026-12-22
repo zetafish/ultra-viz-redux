@@ -146,6 +146,27 @@
           [elapsed (round-km (* race-seconds (/ distance elapsed)))])
         distance-points))
 
+(defn- distance-at [points elapsed]
+  (let [points (into [[0 0.0]] points)]
+    (loop [[[t0 d0] & more] points]
+      (if (empty? more)
+        d0
+        (let [[t1 d1] (first more)]
+          (if (<= elapsed t1)
+            (if (= t1 t0)
+              d1
+              (+ d0 (* (- d1 d0) (/ (- elapsed t0) (- t1 t0)))))
+            (recur more)))))))
+
+(defn- union-times [a b]
+  (vec (sort (distinct (concat (map first a) (map first b))))))
+
+(defn- gap-points [primary-points compare-points]
+  (mapv (fn [elapsed]
+          [elapsed (round-km (- (distance-at primary-points elapsed)
+                                (distance-at compare-points elapsed)))])
+        (union-times primary-points compare-points)))
+
 (defn- with-compares [chart compare-runners race-seconds]
   (when chart
     (let [others (vec (keep (fn [r]
@@ -172,7 +193,18 @@
           (km-axis-bounds (reduce min (map second points))
                           (reduce max (map second points)))
           [distance-min distance-max distance-interval]
-          (km-axis-bounds 0 (reduce max (map second (mapcat :points distances))))]
+          (km-axis-bounds 0 (reduce max (map second (mapcat :points distances))))
+          primary-distance (:distance-points chart)
+          gaps (mapv (fn [c] (gap-points primary-distance
+                                         (:distance-points c)))
+                     (rest charts))
+          gap-times (vec (sort (distinct (mapcat (fn [c]
+                                                   (map first (:distance-points c)))
+                                                 charts))))
+          gap-values (mapcat (fn [points] (map second points)) gaps)
+          [gap-min gap-max gap-interval]
+          (km-axis-bounds (reduce min 0 gap-values)
+                          (reduce max 0 gap-values))]
       (cond-> (-> chart
                   (assoc :x-axis-max (* interval 12)
                          :x-interval interval
@@ -183,20 +215,26 @@
                          :distance-min distance-min
                          :distance-max distance-max
                          :distance-interval distance-interval
+                         :gap-times gap-times
+                         :gap-min gap-min
+                         :gap-max gap-max
+                         :gap-interval gap-interval
                          :projected-points (:points (first projected))
                          :projected-runs (:runs (first projected))
                          :projected-min projected-min
                          :projected-max projected-max
                          :projected-interval projected-interval))
         (seq others)
-        (assoc :compares (mapv (fn [{:keys [runner chart]} projected distance]
+        (assoc :compares (mapv (fn [{:keys [runner chart]} projected distance
+                                    gap-points]
                                  {:name (:runner/name runner)
                                   :points (:points chart)
                                   :distance-points (:points distance)
                                   :distance-runs (:runs distance)
+                                  :gap-points gap-points
                                   :projected-points (:points projected)
                                   :projected-runs (:runs projected)})
-                               others (rest projected) (rest distances)))))))
+                               others (rest projected) (rest distances) gaps))))))
 
 (defn- race-seconds [race]
   (let [rules (:race/rules race)

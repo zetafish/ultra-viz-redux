@@ -12,7 +12,8 @@
                 {:id :pace :label "Laps"}]
    :runner/views [{:id :pace :label "Pace"}
                   {:id :projection :label "Projection"}
-                  {:id :distance :label "Distance"}]
+                  {:id :distance :label "Distance"}
+                  {:id :gap :label "Gap"}]
    :race/ranking :default
    :race/pace :timeline
    :race/shared-positions? false})

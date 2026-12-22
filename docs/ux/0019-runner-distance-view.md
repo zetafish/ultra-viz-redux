@@ -8,7 +8,8 @@
 
 ## Decision
 
-The runner chart switch adds a third view, `[Pace] [Projection] [Distance]`.
+The runner chart switch adds a third view; it now offers
+`[Pace] [Projection] [Distance] [Gap]` (see 0020 for `Gap`).
 `Distance` plots the runner's cumulative distance over elapsed race time, with
 one point per completed lap. The x-axis is the same elapsed-time axis as the
 other views. The y-axis starts at zero and uses round kilometre bounds, shared
