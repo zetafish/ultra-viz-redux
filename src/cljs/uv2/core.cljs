@@ -77,7 +77,8 @@
 
 (defn- load-admin-races! [_]
   (-> (js/fetch (str api-base "/api/admin/races")
-                #js {:headers #js {"Accept" "application/json"}})
+                #js {:headers #js {"Accept" "application/json"}
+                     :cache "no-store"})
       (.then (fn [resp]
                (if (.-ok resp)
                  (.json resp)
@@ -392,15 +393,33 @@
 
 (rf/reg-event-fx ::admin-action
   (fn [{:keys [db]} [_ id action]]
-    {:db (assoc db :admin-action {:id id :status :loading :message "Working..."})
-     ::fetch-admin-action [id action]}))
+    (if (= :loading (get-in db [:admin-action :status]))
+      {}
+      {:db (assoc db :admin-action
+                  {:id id
+                   :action action
+                   :active? (case action
+                              "activate" true
+                              "stop" false
+                              nil)
+                   :status :loading
+                   :message "Working..."})
+       ::fetch-admin-action [id action]})))
+
+(defn- upsert-race [races race]
+  (if race
+    (mapv (fn [r]
+            (if (= (:race/id r) (:race/id race)) race r))
+          (or races []))
+    races))
 
 (rf/reg-event-fx ::admin-action-succeeded
   (fn [{:keys [db]} [_ result]]
-    {:db (assoc db :admin-action {:id (:race/id result)
-                                  :status :ok
-                                  :message (outcome-message result)})
-     ::fetch-admin-races nil}))
+    {:db (-> db
+             (assoc :admin-action {:id (:race/id result)
+                                   :status :ok
+                                   :message (outcome-message result)})
+             (update :admin-races upsert-race (:race result)))}))
 
 (rf/reg-event-db ::admin-action-failed
   (fn [db [_ error]]

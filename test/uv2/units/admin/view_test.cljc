@@ -236,6 +236,33 @@
     (on-change nil)
     (is (= [[7 true]] @toggles))))
 
+(deftest activation-switch-optimistic-and-rollback-test
+  (let [row {:id 7 :name "Race" :date "DATE" :flag nil :city "Sittard"
+             :source "s" :source-url nil :race-status "started"
+             :activation-status "deactivated" :state "onboarded"}
+        cell (fn [action]
+               (let [hiccup (view/admin-view {:rows [row] :loading? false
+                                              :error nil :action action
+                                              :on-toggle (fn [_ _])})
+                     table (last (last hiccup))
+                     tr (first (second (nth table 3)))
+                     cells (rest tr)]
+                 (nth cells 5)))]
+    (let [c (cell {:id 7 :action "activate" :active? true
+                   :status :loading :message "Working..."})
+          switch (by-tag c :input)]
+      (is (= "On" (switch-label c)))
+      (is (= true (:checked (get switch 1))))
+      (is (true? (:disabled (get switch 1))))
+      (is (nil? (:on-change (get switch 1))))
+      (is (= "Working..." (switch-title c))))
+    (let [c (cell {:status :error :message "boom"})
+          switch (by-tag c :input)]
+      (is (= "Off" (switch-label c)))
+      (is (= false (:checked (get switch 1))))
+      (is (nil? (:disabled (get switch 1))))
+      (is (fn? (:on-change (get switch 1)))))))
+
 (deftest activation-switch-disabled-for-archived-test
   (let [row {:id 7 :name "Race" :date "DATE" :flag nil :city "Sittard"
              :source "s" :source-url nil :race-status "finished"

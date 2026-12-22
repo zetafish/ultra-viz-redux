@@ -328,10 +328,14 @@
    [:tbody
     (for [{:keys [id name date city source source-url race-status
                   activation-status state] flag-src :flag} rows]
-      (let [checked? (boolean (= activation-status "activated"))
-            loading? (boolean (and (= :loading (:status action))
-                                   (= id (:id action))))
-            disabled? (boolean (or (#{"fetching" "archived"} state) loading?))]
+      (let [action-loading? (boolean (= :loading (:status action)))
+            row-loading? (and action-loading? (= id (:id action)))
+            optimistic? (and row-loading? (some? (:active? action)))
+            checked? (if optimistic?
+                       (boolean (:active? action))
+                       (boolean (= activation-status "activated")))
+            disabled? (boolean (or (#{"fetching" "archived"} state)
+                                   action-loading?))]
         ^{:key id}
         [:tr
          [:td {:style cell} (source-link source source-url)]
@@ -344,7 +348,7 @@
                               :name name
                               :checked? checked?
                               :disabled? disabled?
-                              :title (activation-title state loading?)
+                              :title (activation-title state action-loading?)
                               :on-toggle on-toggle})]
          [:td {:style cell} state]
          (let [editable? (#{"onboarded" "archived"} state)]

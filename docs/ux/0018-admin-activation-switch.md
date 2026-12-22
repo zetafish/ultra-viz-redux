@@ -12,10 +12,12 @@ row in `/admin/races`, under an `Active` column.
 
 - The switch reflects the derived activation status: `on` for `fetching`,
   `polling`, and `archived`; `off` otherwise.
-- Flipping it on dispatches activate; flipping it off dispatches stop.
-- While an action for that row is loading, or the state is `fetching` or
-  `archived`, the switch is disabled. The helper text explains why:
-  "Activation in progress.", "Finished race is archived.", or "Working...".
+- Flipping it on dispatches activate; flipping it off dispatches stop. It moves
+  to the requested position immediately (optimistic) and reverts to the stored
+  state if the action fails.
+- While any action is loading, or the state is `fetching` or `archived`, the
+  switch is disabled. The helper text explains why: "Activation in progress.",
+  "Finished race is archived.", or "Working...".
 - The server rejects a second activation for a race that is already activating
   and reports "Activation already in progress." instead of starting a second
   fetch or poller.
