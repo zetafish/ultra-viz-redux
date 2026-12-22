@@ -14,6 +14,7 @@
             [uv2.units.runner.view :as view]))
 
 (echarts/use #js [charts/LineChart
+                  charts/ScatterChart
                   components/GridComponent
                   components/TooltipComponent
                   components/MarkPointComponent
@@ -91,14 +92,36 @@
     (aset series "showSymbol" false)
     series))
 
-(defn- gap-series [name zero-points compares line]
+(defn- gap-marker-series [name id points color]
+  #js {:id id
+       :name name
+       :type "scatter"
+       :symbol "circle"
+       :symbolSize 5
+       :itemStyle #js {:color color}
+       :data (clj->js points)})
+
+(defn- gap-series [name zero-points lap-times compares line]
   (let [arr #js []]
     (.push arr (gap-line name "gap-primary" zero-points line))
+    (.push arr (gap-marker-series name "gap-primary-markers"
+                                  (mapv (fn [elapsed] [elapsed 0.0]) lap-times)
+                                  line))
     (doseq [[i c] (map-indexed vector compares)]
-      (.push arr (gap-line (:name c)
-                           (str "gap-" i)
-                           (:gap-points c)
-                           (css-var (compare-token i)))))
+      (let [color (css-var (compare-token i))
+            gap-by-time (into {} (map (fn [[elapsed gap]] [elapsed gap]))
+                              (:gap-points c))
+            markers (mapv (fn [[elapsed _]]
+                            [elapsed (get gap-by-time elapsed)])
+                          (:distance-points c))]
+        (.push arr (gap-line (:name c)
+                             (str "gap-" i)
+                             (:gap-points c)
+                             color))
+        (.push arr (gap-marker-series (:name c)
+                                      (str "gap-" i "-markers")
+                                      markers
+                                      color))))
     arr))
 
 (defn- pause-area [pauses]
@@ -205,6 +228,7 @@
                         :projection projected-points
                         :distance distance-points
                         points))
+        primary-lap-times (when gap? (mapv first distance-points))
         zero-points (when gap?
                       (mapv (fn [elapsed] [elapsed 0.0]) gap-times))
         infos (if gap?
@@ -223,7 +247,8 @@
                            compares)))
         primary-series (cond
                          gap?
-                         (gap-series name zero-points compares line)
+                         (gap-series name zero-points primary-lap-times
+                                     compares line)
                          projection?
                          (runs-series name "primary" projected-runs line 1)
                          distance?

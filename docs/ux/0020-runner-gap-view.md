@@ -27,10 +27,13 @@ elapsed race time. The y-axis uses round kilometre bounds covering every gap
 line and zero, with signed labels (`+2 km`, `0 km`, `-2 km`). Primary pauses
 remain shaded gray.
 
-Gap lines omit point symbols because the merged lap timestamps make hundreds of
-markers at long races; the line and hover carry the values. The hover shows one
-row per runner: the primary runner at zero and each compared runner's signed
-gap, in the compact `Lap 15 · Bert · +1.2 km` form. When no runner is selected, the view shows
+Gap lines show point markers only at each runner's own lap completions: the
+primary runner's markers sit on its zero line, and each compared runner's
+markers sit on its gap line. The line itself still bends at the merged lap
+timestamps of both runners, but markers do not double up at the other runner's
+laps, so long races stay readable. The hover shows one row per runner: the
+primary runner at zero and each compared runner's signed gap, in the compact
+`Lap 15 · Bert · +1.2 km` form. When no runner is selected, the view shows
 `Select at least one runner in Compare with to see the gap.` instead of an empty
 axes box. The mode persists under `uv2.runner.chart-mode` as `gap`.
 

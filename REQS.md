@@ -84,9 +84,10 @@ runner and each runner selected in `Compare with` over elapsed time, sampled at
 the merged lap timestamps of both runners so each runner's own lap cadence and
 stops shape the line. Positive means the primary runner is ahead. Gap
 lines use the compared runners' colors; the primary runner is also drawn at
-zero in its own color. Axes are signed kilometre axes including zero, and the
-hover shows the lap number, runner, and signed gap. With no runner selected,
-the view explains how to populate it.
+zero in its own color. Point markers appear at each runner's own lap
+completions rather than at the merged timestamps. Axes are signed kilometre
+axes including zero, and the hover shows the lap number, runner, and signed
+gap. With no runner selected, the view explains how to populate it.
 
 ## R5. Admin onboards races (✅ DONE)
 
