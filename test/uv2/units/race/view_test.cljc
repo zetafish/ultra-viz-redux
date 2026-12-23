@@ -142,6 +142,30 @@
     (is (= 121 (count bars)))
     (is (every? #(nil? (get-in % [1 :style :min-width])) bars))))
 
+(deftest strip-width-gap-test
+  (let [standings {:loading? false
+                   :error nil
+                   :rows [{:id "d1"
+                           :position 1
+                           :name "Dense"
+                           :laps 121
+                           :km "48.400"
+                           :time-seconds 7260
+                           :lap-seconds (vec (repeat 121 60))
+                           :lap-paces (vec (repeat 121 60))}]}
+        flex-at (fn [width]
+                  (let [table (last (render {:mode :pace
+                                             :standings standings
+                                             :strip-width width}))
+                        row (first (nth (nth table 3) 1))]
+                    (nth (nth (nth row 5) 2) 2)))
+        wide (flex-at 600)
+        narrow (flex-at 400)]
+    (is (= "1px" (get-in wide [1 :style :gap])))
+    (is (= "1px" (get-in (first (drop 2 wide)) [1 :style :min-width])))
+    (is (nil? (get-in narrow [1 :style :gap])))
+    (is (nil? (get-in (first (drop 2 narrow)) [1 :style :min-width])))))
+
 (deftest lap-tooltip-hours-test
   (let [standings {:loading? false
                    :error nil

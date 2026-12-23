@@ -46,7 +46,24 @@
   (r/with-let [mode (r/atom (stored-mode))
                bucket-mode (r/atom (stored-bucket-mode))
                pending (r/atom ::none)
-               frame (r/atom nil)]
+               frame (r/atom nil)
+               strip-width (r/atom nil)
+               strip-ro (atom nil)
+               timeline-ref (fn [node]
+                              (when-let [o @strip-ro]
+                                (.disconnect o)
+                                (reset! strip-ro nil))
+                              (when node
+                                (reset! strip-width (.-clientWidth node))
+                                (when (exists? js/ResizeObserver)
+                                  (let [observer
+                                        (js/ResizeObserver.
+                                         (fn [entries]
+                                           (when-let [entry (aget entries 0)]
+                                             (reset! strip-width
+                                                     (.-width (.-contentRect entry))))))]
+                                    (.observe observer node)
+                                    (reset! strip-ro observer)))))]
     (let [races @(rf/subscribe [:uv2.core/races])
           events @(rf/subscribe [:uv2.core/events])
           loading? (or @(rf/subscribe [:uv2.core/races-loading?])
@@ -92,4 +109,8 @@
         :t t
         :race-max race-max
         :full-laps full-laps
-        :on-t pin!}))))
+        :strip-width @strip-width
+        :timeline-ref timeline-ref
+        :on-t pin!}))
+    (finally
+      (when-let [o @strip-ro] (.disconnect o)))))

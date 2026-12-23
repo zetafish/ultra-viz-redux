@@ -46,6 +46,10 @@ Both use the same ratio bands, faster than the reference first:
 Each bar has a tooltip with the lap number and time, so color is never the only
 cue.
 
+Bars keep a 1px gap and a 1px minimum width only when the strip's elapsed
+width gives every lap at least 2px; on narrower strips those are dropped so the
+proportional bars stay inside the row instead of overflowing.
+
 Laps without a recorded distance show an em dash instead of a strip.
 The selected mode is stored in
 `localStorage` under `uv2.race.view-mode`, and the selected bucket under

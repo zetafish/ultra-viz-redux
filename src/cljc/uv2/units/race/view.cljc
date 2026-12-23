@@ -54,7 +54,13 @@
 
 (def ^:private hour-seconds 3600)
 
-(def ^:private sparse-strip-limit 120)
+(defn- strip-gaps?
+  "Whether every lap fits as a 1px bar plus a 1px gap in the elapsed part
+  of the timeline. Falls back to dense bars until the width is measured."
+  [lap-count total axis strip-width]
+  (and (number? strip-width)
+       (pos? axis)
+       (>= (* strip-width (/ total axis)) (dec (* 2 lap-count)))))
 
 (defn- spare [lap-seconds]
   (when lap-seconds
@@ -159,7 +165,7 @@
                         :cljs (js/Math.ceil (/ max-s 7200))))]
     (* steps 7200)))
 
-(defn- timeline-head [axis]
+(defn- timeline-head [axis timeline-ref]
   [:thead
    [:tr
     [:th {:style (assoc cell :border-bottom "2px solid var(--border-strong)"
@@ -174,9 +180,10 @@
           :style {:padding 0
                   :border-bottom "2px solid var(--border-strong)"
                   :font-weight "normal"}}
-     [:div {:style {:position "relative"
-                    :height "1.5rem"
-                    :margin "0 0.6rem"}}
+     [:div (cond-> {:style {:position "relative"
+                            :height "1.5rem"
+                            :margin "0 0.6rem"}}
+             timeline-ref (assoc :ref timeline-ref))
       (for [t (range 0 axis 7200)]
         ^{:key t}
         [:span {:style {:position "absolute"
@@ -187,10 +194,11 @@
                         :font-variant-numeric "tabular-nums"}}
          (str (quot t 3600) "h")])]]]])
 
-(defn- lap-bars [name lap-seconds lap-paces axis bucket-mode field]
+(defn- lap-bars [name lap-seconds lap-paces axis bucket-mode field
+                 strip-width]
   (if (seq lap-seconds)
     (let [total (reduce + 0 lap-seconds)
-          sparse? (<= (count lap-seconds) sparse-strip-limit)
+          sparse? (strip-gaps? (count lap-seconds) total axis strip-width)
           paces (mapv (fn [i seconds] (nth lap-paces i seconds))
                       (range (count lap-seconds))
                       lap-seconds)
@@ -250,14 +258,14 @@
               (time/minutes-seconds s)
               "—")])])]]))
 
-(defn- pace-table [rows bucket-mode axis]
+(defn- pace-table [rows bucket-mode axis timeline-ref strip-width]
   (let [field (field-lap-medians rows)]
     [:table {:style {:width "100%"
                      :border-collapse "collapse"
                      :table-layout "fixed"
                      :margin-top "1.5rem"
                      :font-size "0.95rem"}}
-     (timeline-head axis)
+     (timeline-head axis timeline-ref)
      [:tbody
       (for [{:keys [id position name href laps km lap-seconds lap-paces]} rows]
         ^{:key (or id position)}
@@ -267,7 +275,8 @@
          [:td {:style num-cell} laps]
          [:td {:style num-cell} km]
          [:td {:style cell}
-          (lap-bars name lap-seconds lap-paces axis bucket-mode field)]])]]))
+          (lap-bars name lap-seconds lap-paces axis bucket-mode field
+                    strip-width)]])]]))
 
 (defn- byu-axis-laps [observed]
   (model/byu-league-hours observed))
@@ -371,7 +380,7 @@
         (byu-pace-row row max-laps bucket-mode field))]]))
 
 (defn- standings-table [{:keys [loading? error rows]} mode bucket-mode format
-                        axis-max full-laps]
+                        axis-max full-laps timeline-ref strip-width]
   (cond
     error
     [:p {:style {:color "var(--danger)"}} (str "Failed to load standings: " error)]
@@ -385,7 +394,8 @@
     (= :pace mode)
     (if (= :hourly (fmt/race-pace format))
       (byu-pace-table rows bucket-mode full-laps)
-      (pace-table rows bucket-mode (or axis-max (axis-max-seconds rows))))
+      (pace-table rows bucket-mode (or axis-max (axis-max-seconds rows))
+                  timeline-ref strip-width))
 
     :else
     (ranking-table rows (fmt/race-ranking format))))
@@ -535,7 +545,8 @@
       "Live"]]))
 
 (defn race-view [{:keys [home-href event loading? standings mode on-mode
-                         bucket-mode on-bucket-mode t race-max full-laps on-t]}]
+                         bucket-mode on-bucket-mode t race-max full-laps on-t
+                         strip-width timeline-ref]}]
   (let [format (:format event)
         views (fmt/race-views format)
         mode (fmt/resolve-view views (or mode :ranking))
@@ -567,5 +578,6 @@
 
                    event
                    (conj (standings-table standings mode bucket-mode format
-                                          axis-max full-laps)))]
+                                          axis-max full-laps timeline-ref
+                                          strip-width)))]
     (into [:<>] children)))
