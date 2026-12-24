@@ -1,18 +1,30 @@
 (ns uv2.units.home.view
-  (:require [uv2.view.flag :as flag]))
+  (:require [clojure.string :as str]
+            [uv2.view.flag :as flag]))
 
-(defn- race-row [{:keys [name city href date] flag-src :flag}]
-  [:li {:style {:display "flex"
-                :align-items "baseline"
-                :gap "0.75rem"
-                :padding "0.4rem 0"
-                :border-bottom "1px solid var(--border)"}}
-   [:a {:href href
-        :style {:font-weight 600 :color "var(--link)" :text-decoration "none"}}
-    name]
-   [:span {:style {:color "var(--muted)" :flex 1}}
-    (flag/icon flag-src) " " city]
-   [:span {:style {:color "var(--faint)" :font-variant-numeric "tabular-nums"}} date]])
+(def ^:private cell
+  {:padding "0.35rem 0.6rem"
+   :border-bottom "1px solid var(--border)"
+   :text-align "left"})
+
+(def ^:private head-cell
+  (assoc cell :border-bottom "2px solid var(--border-strong)"))
+
+(defn- race-row [{:keys [name city country-name href date format-label]
+                  flag-src :flag}]
+  (let [place (str/join " · " (remove str/blank? [country-name city]))]
+    [:tr
+     [:td {:style (assoc cell :white-space "nowrap"
+                         :color "var(--muted)"
+                         :font-variant-numeric "tabular-nums")} date]
+     [:td {:style cell}
+      [:a {:href href
+           :style {:font-weight 600 :color "var(--link)" :text-decoration "none"}}
+       name]]
+     [:td {:style (assoc cell :white-space "nowrap"
+                         :color "var(--muted)")} format-label]
+     [:td {:style (assoc cell :color "var(--muted)")}
+      (flag/icon flag-src) (when (seq place) (str " " place))]]))
 
 (defn- filter-button [active? label on-click]
   [:button {:type "button"
@@ -27,41 +39,26 @@
                     :color (if active? "var(--on-primary)" "var(--link)")}}
    label])
 
-(defn- filter-group [label options selected on-select]
-  [:div {:style {:display "inline-flex"
-                 :align-items "center"
-                 :gap "0.35rem"}}
-   [:span {:style {:color "var(--muted)" :font-size "0.85rem"}} label]
-   (into [:div {:style {:display "inline-flex" :gap "0.35rem"}}]
-         (for [{:keys [value label]} options]
-           ^{:key label}
-           (filter-button (= value selected) label #(on-select value))))])
+(defn- filter-bar [{:keys [filter types on-type]}]
+  (when (seq types)
+    (let [current {:format (:format filter) :length (:length filter)}
+          all? (and (nil? (:format filter)) (nil? (:length filter)))]
+      (into [:div {:role "group"
+                   :aria-label "Race filters"
+                   :style {:display "flex"
+                           :flex-wrap "wrap"
+                           :gap "0.35rem"
+                           :margin "1rem 0"}}]
+            (concat [(filter-button all? "All" #(on-type nil))]
+                    (for [{:keys [value label]} types]
+                      ^{:key label}
+                      (filter-button (= value current) label
+                                     #(on-type value))))))))
 
-(defn- filter-bar [{:keys [filter formats lengths on-format on-length]}]
-  (when (or (seq formats) (seq lengths))
-    [:div {:role "group"
-           :aria-label "Race filters"
-           :style {:display "flex"
-                   :flex-wrap "wrap"
-                   :gap "1.25rem"
-                   :margin "1rem 0"}}
-     (when (seq formats)
-       (filter-group "Type"
-                     (into [{:value nil :label "All"}] formats)
-                     (:format filter)
-                     on-format))
-     (when (seq lengths)
-       (filter-group "Length"
-                     (into [{:value nil :label "All"}] lengths)
-                     (:length filter)
-                     on-length))]))
-
-(defn home-view [{:keys [rows loading? error filter formats lengths
-                         on-format on-length]}]
+(defn home-view [{:keys [rows loading? error filter types on-type]}]
   [:<>
    [:h1 "UV2"]
-   (filter-bar {:filter filter :formats formats :lengths lengths
-                :on-format on-format :on-length on-length})
+   (filter-bar {:filter filter :types types :on-type on-type})
    (cond
      error [:p {:style {:color "var(--danger)"}} (str "Failed to load races: " error)]
      loading? [:p "Loading races..."]
@@ -69,6 +66,16 @@
      [:p "No races match these filters."]
      (empty? rows) [:p "No races."]
      :else
-     [:ul {:style {:list-style "none" :padding 0}}
-      (for [row rows]
-        (with-meta (race-row row) {:key (:key row)}))])])
+     [:table {:style {:width "100%"
+                      :border-collapse "collapse"
+                      :margin-top "1rem"
+                      :font-size "0.95rem"}}
+      [:thead
+       [:tr
+        [:th {:style head-cell} "Date"]
+        [:th {:style head-cell} "Name"]
+        [:th {:style head-cell} "Format"]
+        [:th {:style head-cell} "Location"]]]
+      (into [:tbody]
+            (for [row rows]
+              (with-meta (race-row row) {:key (:key row)})))])])

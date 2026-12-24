@@ -18,18 +18,22 @@
     (is (= [{:key "1"
              :name "A"
              :city "Sittard"
+             :country-name "Netherlands"
              :flag "/flags/nl.svg"
              :href "/race/test-2027"
              :date "DATE"
              :format :timed
+             :format-label "24h"
              :length 24}
             {:key "2"
              :name "B"
              :city nil
+             :country-name ""
              :flag nil
              :href "/race/byu-2027"
              :date "DATE"
              :format :byu
+             :format-label "byu"
              :length nil}]
            (:rows data)))))
 
@@ -42,17 +46,12 @@
    {:key "3" :format :timed :length 24}
    {:key "4" :format :byu :length nil}])
 
-(deftest format-options-test
-  (is (= [{:value :timed :label "Timed"}
-          {:value :byu :label "Backyard"}]
-         (model/format-options rows)))
-  (is (= [] (model/format-options []))))
-
-(deftest length-options-test
-  (is (= [{:value 6 :label "6h"} {:value 24 :label "24h"}]
-         (model/length-options rows :timed)))
-  (is (nil? (model/length-options rows :byu)))
-  (is (nil? (model/length-options rows nil))))
+(deftest type-options-test
+  (is (= [{:value {:format :byu :length nil} :label "byu"}
+          {:value {:format :timed :length 6} :label "6h"}
+          {:value {:format :timed :length 24} :label "24h"}]
+         (model/type-options rows)))
+  (is (= [] (model/type-options []))))
 
 (deftest filter-rows-test
   (is (= ["1" "2" "3" "4"]

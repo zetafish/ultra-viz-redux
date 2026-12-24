@@ -43,13 +43,12 @@
         :loading? loading?
         :error error
         :filter state
-        :formats (model/format-options (:rows data))
-        :lengths (model/length-options (:rows data) (:format state))
-        :on-format (fn [format]
-                     (let [next {:format format :length nil}]
-                       (reset! filters next)
-                       (store-filter! next)))
-        :on-length (fn [length]
-                     (let [next (assoc state :length length)]
-                       (reset! filters next)
-                       (store-filter! next)))}))))
+        :types (model/type-options (:rows data))
+        :on-type (fn [value]
+                   (let [next (if (or (nil? value)
+                                      (and (= (:format state) (:format value))
+                                           (= (:length state) (:length value))))
+                                {:format nil :length nil}
+                                value)]
+                     (reset! filters next)
+                     (store-filter! next)))}))))

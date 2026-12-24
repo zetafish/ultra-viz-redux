@@ -18,34 +18,43 @@
   (let [row {:key "1"
              :name "A"
              :city "Sittard"
+             :country-name "Netherlands"
+             :format-label "24h"
              :flag "/flags/nl.svg"
              :href "/race/test-2027"
              :date "DATE"}
         hiccup (view/home-view {:rows [row] :loading? false :error nil})
-        list (last hiccup)
-        li (first (nth list 2))]
-    (is (= :ul (first list)))
-    (is (= :li (first li)))
-    (is (= "1" (:key (meta li))))
-    (is (= :a (first (nth li 2))))
-    (is (= "A" (nth (nth li 2) 2)))
-    (is (= "/race/test-2027" (get-in li [2 1 :href])))
-    (is (= "/flags/nl.svg" (get-in (nth li 3) [2 1 :src])))
-    (is (= "Sittard" (last (nth li 3))))
-    (is (= "DATE" (last (nth li 4))))))
+        table (last hiccup)
+        thead (nth table 2)
+        tbody (nth table 3)
+        tr (second tbody)]
+    (is (= :table (first table)))
+    (is (= ["Date" "Name" "Format" "Location"]
+           (mapv last (rest (first (rest thead))))))
+    (is (= "1" (:key (meta tr))))
+    (is (= "DATE" (last (nth tr 1))))
+    (is (= "A" (last (nth (nth tr 2) 2))))
+    (is (= "/race/test-2027" (get-in tr [2 2 1 :href])))
+    (is (= "24h" (last (nth tr 3))))
+    (is (= "/flags/nl.svg" (get-in (nth tr 4) [2 1 :src])))
+    (is (= " Netherlands · Sittard" (nth (nth tr 4) 3)))))
 
 (deftest filter-bar-test
   (let [hiccup (view/home-view {:rows []
                                 :loading? false
                                 :error nil
-                                :filter {:format :timed :length nil}
-                                :formats [{:value :timed :label "Timed"}]
-                                :lengths [{:value 24 :label "24h"}]
-                                :on-format identity
-                                :on-length identity})
+                                :filter {:format :timed :length 24}
+                                :types [{:value {:format :byu :length nil}
+                                         :label "byu"}
+                                        {:value {:format :timed :length 24}
+                                         :label "24h"}
+                                        {:value {:format :timed :length 144}
+                                         :label "144h"}]
+                                :on-type identity})
         bar (nth hiccup 2)
-        labels (fn [group] (mapv last (drop 2 (nth group 3))))]
+        buttons (drop 2 bar)]
     (is (= "Race filters" (get-in bar [1 :aria-label])))
-    (is (= ["All" "Timed"] (labels (nth bar 2))))
-    (is (= ["All" "24h"] (labels (nth bar 3))))
+    (is (= ["All" "byu" "24h" "144h"] (mapv last buttons)))
+    (is (= [false false true false]
+           (mapv #(get-in % [1 :aria-pressed]) buttons)))
     (is (= [:p "No races match these filters."] (last hiccup)))))
