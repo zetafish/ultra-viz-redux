@@ -22,7 +22,7 @@ dropped as obvious. Those two columns use fixed narrow widths (2.5rem and
 10rem), Laps and Distance use 4rem and 7rem, so the strip keeps the remaining
 width; a longer name truncates with an ellipsis and keeps the full text in a
 tooltip. Bars are colored by lap pace (duration divided by that lap's distance)
-on a six-step ramp: lighter is faster, darker is slower.
+on an eight-step ramp: lighter is faster, darker is slower.
 
 The ramp can be bucketed two ways, selected by an `[Own median] [Field median]`
 switch shown in Pace mode:
@@ -36,12 +36,14 @@ Both use the same ratio bands, faster than the reference first:
 
 | Lap pace vs the reference | Fill |
 |---------------------------|------|
-| over 10% faster | `#cddcf0` |
-| 0–10% faster | `#9fc0e2` |
-| 0–10% slower | `#6f9fd0` |
-| +10–25% | `#4a7fb8` |
-| +25–50% | `#2a5d9c` |
-| over 1.5× | `#143d75` |
+| over 20% faster | `--lap-pace-1` (`#cddcf0`) |
+| 10–20% faster | `--lap-pace-2` (`#9fc0e2`) |
+| 0–10% faster | `--lap-pace-3` (`#6f9fd0`) |
+| 0–10% slower | `--lap-pace-4` (`#4a7fb8`) |
+| +10–25% | `--lap-pace-5` (`#2a5d9c`) |
+| +25–50% | `--lap-pace-6` (`#143d75`) |
+| +50–75% | `--lap-pace-7` (`#0d2a55`) |
+| over 1.75× | `--lap-pace-8` (`#071c3b`) |
 
 Each bar has a tooltip with the lap number and time, so color is never the only
 cue.

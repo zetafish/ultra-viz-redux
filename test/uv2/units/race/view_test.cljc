@@ -116,7 +116,7 @@
     (is (= :div (first strip)))
     (is (= ["300 1 0" "320 1 0" "280 1 0"]
            (mapv #(get-in % [1 :style :flex]) bars)))
-    (is (= ["var(--lap-pace-2)" "var(--lap-pace-3)" "var(--lap-pace-2)"]
+    (is (= ["var(--lap-pace-3)" "var(--lap-pace-4)" "var(--lap-pace-3)"]
            (mapv #(get-in % [1 :style :background]) bars)))
     (is (= "Anna de Vries · Lap 1 · 5:00 · 5:00/km"
            (get-in (first bars) [1 :data-tip])))))
@@ -229,7 +229,7 @@
             "Anna · Laps 3–4 · 11:20 · 5:40/km"
             "Anna · Lap 5 · 5:10 · 5:10/km"]
            (mapv #(get-in % [1 :data-tip]) bars)))
-    (is (= ["var(--lap-pace-2)" "var(--lap-pace-3)" "var(--lap-pace-2)"]
+    (is (= ["var(--lap-pace-3)" "var(--lap-pace-4)" "var(--lap-pace-3)"]
            (mapv #(get-in % [1 :style :background]) bars)))))
 
 (deftest lap-tooltip-hours-test
@@ -253,7 +253,7 @@
         row (second (nth tbody 1))
         strip (nth (nth (nth row 5) 2) 2)
         bars (drop 2 strip)]
-    (is (= ["var(--lap-pace-1)" "var(--lap-pace-1)" "var(--lap-pace-4)" "var(--lap-pace-6)"]
+    (is (= ["var(--lap-pace-1)" "var(--lap-pace-2)" "var(--lap-pace-5)" "var(--lap-pace-7)"]
            (mapv #(get-in % [1 :style :background]) bars)))))
 
 (deftest field-median-color-buckets-test
@@ -261,7 +261,7 @@
         row (second (nth tbody 1))
         strip (nth (nth (nth row 5) 2) 2)
         bars (drop 2 strip)]
-    (is (= ["var(--lap-pace-3)" "var(--lap-pace-3)" "var(--lap-pace-5)" "var(--lap-pace-2)"]
+    (is (= ["var(--lap-pace-4)" "var(--lap-pace-4)" "var(--lap-pace-6)" "var(--lap-pace-3)"]
            (mapv #(get-in % [1 :style :background]) bars)))))
 
 (deftest bucket-switch-test
@@ -284,16 +284,17 @@
         items (drop 2 legend)]
     (is (= :div (first legend)))
     (is (= "Lap color legend" (get-in legend [1 :aria-label])))
-    (is (= ["over 10% faster" "0–10% faster" "0–10% slower"
-            "+10–25%" "+25–50%" "over 1.5×"]
+    (is (= ["over 20% faster" "10–20% faster" "0–10% faster"
+            "0–10% slower" "+10–25%" "+25–50%" "+50–75%" "over 1.75×"]
            (mapv #(get-in % [3 2]) items)))
     (is (= ["var(--lap-pace-1)" "var(--lap-pace-2)" "var(--lap-pace-3)"
-            "var(--lap-pace-4)" "var(--lap-pace-5)" "var(--lap-pace-6)"]
+            "var(--lap-pace-4)" "var(--lap-pace-5)" "var(--lap-pace-6)"
+            "var(--lap-pace-7)" "var(--lap-pace-8)"]
            (mapv #(get-in % [2 1 :style :background]) items))))
   (let [legend (nth (render {:mode :pace :bucket-mode :field-median}) 6)
         items (drop 2 legend)]
-    (is (= ["over 10% faster" "0–10% faster" "0–10% slower"
-            "+10–25%" "+25–50%" "over 1.5×"]
+    (is (= ["over 20% faster" "10–20% faster" "0–10% faster"
+            "0–10% slower" "+10–25%" "+25–50%" "+50–75%" "over 1.75×"]
            (mapv #(get-in % [3 2]) items)))))
 
 (deftest absolute-color-buckets-test
@@ -304,16 +305,18 @@
         marco-bars (drop 2 (nth (nth (nth marco 5) 2) 2))]
     (is (= ["var(--lap-pace-2)" "var(--lap-pace-2)" "var(--lap-pace-1)"]
            (mapv #(get-in % [1 :style :background]) anna-bars)))
-    (is (= ["var(--lap-pace-2)" "var(--lap-pace-3)"
-            "var(--lap-pace-5)" "var(--lap-pace-6)"]
+    (is (= ["var(--lap-pace-3)" "var(--lap-pace-3)"
+            "var(--lap-pace-6)" "var(--lap-pace-8)"]
            (mapv #(get-in % [1 :style :background]) marco-bars))))
   (let [legend (nth (render {:mode :pace :bucket-mode :absolute}) 6)
         items (drop 2 legend)]
-    (is (= ["< 4:46 /km" "4:46–5:50 /km" "5:50–7:09 /km"
-            "7:09–8:46 /km" "8:46–10:45 /km" "≥ 10:45 /km"]
+    (is (= ["< 4:46 /km" "4:46–5:28 /km" "5:28–6:15 /km"
+            "6:15–7:09 /km" "7:09–8:12 /km" "8:12–9:23 /km"
+            "9:23–10:45 /km" "≥ 10:45 /km"]
            (mapv #(get-in % [3 2]) items)))
     (is (= ["var(--lap-pace-1)" "var(--lap-pace-2)" "var(--lap-pace-3)"
-            "var(--lap-pace-4)" "var(--lap-pace-5)" "var(--lap-pace-6)"]
+            "var(--lap-pace-4)" "var(--lap-pace-5)" "var(--lap-pace-6)"
+            "var(--lap-pace-7)" "var(--lap-pace-8)"]
            (mapv #(get-in % [2 1 :style :background]) items)))))
 
 (deftest standings-states-test
@@ -398,8 +401,8 @@
            (get-in bar1 [1 :data-tip])))
     (is (= ["1 1 0" "1 1 0" "1 1 0"]
            (mapv #(get-in % [1 :style :flex]) bars)))
-    (is (= "var(--lap-pace-4)" (get-in bar3 [1 :style :background-color])))
-    (is (= "var(--lap-pace-2)" (get-in bar1 [1 :style :background-color])))))
+    (is (= "var(--lap-pace-5)" (get-in bar3 [1 :style :background-color])))
+    (is (= "var(--lap-pace-3)" (get-in bar1 [1 :style :background-color])))))
 
 (deftest byu-axis-snaps-to-leagues-test
   (let [render-row (fn [n]

@@ -153,12 +153,14 @@
   "Relative lap-pace bands, fastest first. A ratio is the lap's pace divided
   by the reference pace. `:below` is exclusive, `:at-most` inclusive; the
   last band has no bound."
-  [{:below 0.90 :token :lap-pace-1 :label "over 10% faster"}
-   {:at-most 1.0 :token :lap-pace-2 :label "0–10% faster"}
-   {:at-most 1.10 :token :lap-pace-3 :label "0–10% slower"}
-   {:at-most 1.25 :token :lap-pace-4 :label "+10–25%"}
-   {:at-most 1.50 :token :lap-pace-5 :label "+25–50%"}
-   {:token :lap-pace-6 :label "over 1.5×"}])
+  [{:below 0.80 :token :lap-pace-1 :label "over 20% faster"}
+   {:at-most 0.90 :token :lap-pace-2 :label "10–20% faster"}
+   {:at-most 1.00 :token :lap-pace-3 :label "0–10% faster"}
+   {:at-most 1.10 :token :lap-pace-4 :label "0–10% slower"}
+   {:at-most 1.25 :token :lap-pace-5 :label "+10–25%"}
+   {:at-most 1.50 :token :lap-pace-6 :label "+25–50%"}
+   {:at-most 1.75 :token :lap-pace-7 :label "+50–75%"}
+   {:token :lap-pace-8 :label "over 1.75×"}])
 
 (def ^:private margin-bands
   "BYU time-to-spare bands in seconds, most margin first."
@@ -196,11 +198,11 @@
 
 (def ^:private absolute-band-config
   "Absolute pace bands split non-zero block paces from the 5th to the 95th
-  percentile with geometric steps. Six bands use five thresholds, from the
-  lower percentile to the upper one, matching the six lap-pace colors."
+  percentile with geometric steps. Eight bands use seven thresholds, from the
+  lower percentile to the upper one, matching the eight lap-pace colors."
   {:low-quantile 0.05
    :high-quantile 0.95
-   :bands 6})
+   :bands 8})
 
 (defn- pow [x y]
   #?(:clj (Math/pow (double x) (double y))

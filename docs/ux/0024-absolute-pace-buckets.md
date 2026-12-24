@@ -10,11 +10,11 @@
 
 In Pace mode (`Laps` on timed races, `Yards` on backyard ultras) the `Lap color
 by` switch adds an `Absolute` option next to `Own median` and `Field median`.
-Relative modes keep their existing behavior. `Absolute` colors each block by
-its own pace in minutes per kilometre, independent of the runner and of the
-lap number.
+Relative modes keep their ratio bands and also use the same eight-step ramp.
+`Absolute` colors each block by its own pace in minutes per kilometre,
+independent of the runner and of the lap number.
 
-The six absolute bands adapt to the race currently displayed:
+The eight absolute bands adapt to the race currently displayed:
 
 - Collect the non-zero pace of every displayed block across all runners. With
   `Laps per block` above one, these are the duration-weighted block paces; with
@@ -22,12 +22,12 @@ The six absolute bands adapt to the race currently displayed:
 - Take the 5th and 95th percentiles as the fast and slow usable bounds. This
   drops the long slow tail (rests, stops, and power-nap laps) without being
   thrown off by single extreme values.
-- Place five geometric thresholds from the 5th to the 95th percentile, so the
-  six bands match the six `--lap-pace-1` to `--lap-pace-6` ramp colors. Faster
+- Place seven geometric thresholds from the 5th to the 95th percentile, so the
+  eight bands match the `--lap-pace-1` to `--lap-pace-8` ramp colors. Faster
   bands are narrower in absolute seconds than slower bands: a 20-second
   difference near four minutes per kilometre matters more than near twelve.
 - The legend shows the computed ranges, such as `< 5:06 /km`,
-  `5:06–6:47 /km`, through `≥ 15:59 /km`, so the meaning of a color is visible.
+  `5:06–6:10 /km`, through `≥ 15:59 /km`, so the meaning of a color is visible.
 
 Fold the standings to the time cursor before computing the bands, as the relative
 modes do: a pinned moment uses only the blocks visible then. Changing the block
@@ -61,8 +61,9 @@ agreed; the banding code only needs those thresholds.
    distributions are strongly right-skewed, so stops inflate the mean and
    spread enough to keep pause laps in range. Percentiles are stable with one
    extreme value and still cut the long tail.
-4. More than six bands: needs additional ramp tokens and more legend space;
-   six matches the existing theme ramp and keeps the legend on one line.
+4. More than eight bands: needs additional ramp tokens and more legend space;
+   eight adds resolution at the fast end where pace changes matter while the
+   legend still fits on a line.
 
 ## Consequences
 
@@ -73,4 +74,4 @@ agreed; the banding code only needs those thresholds.
   legend is required reading, not a fixed key. A table keyed by duration would
   make bands comparable across races.
 - Accessibility: each block keeps its text tooltip and the legend labels the
-  numeric pace ranges; the absolute legend keeps the same six swatches.
+  numeric pace ranges; the absolute legend uses swatches matching its bands.
