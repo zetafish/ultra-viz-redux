@@ -14,3 +14,10 @@
 (deftest pace-test
   (is (= "4:29" (time/pace 269)))
   (is (= "1:01:40" (time/pace 3700))))
+
+(deftest fractional-seconds-test
+  (is (= "17:42" (time/pace 1062.36753522004733)))
+  (is (= "4:30" (time/pace 269.6)))
+  (is (= "1:01:40" (time/pace 3699.6)))
+  (is (= "4:30" (time/minutes-seconds 269.6)))
+  (is (= "0:00:00" (time/hms 0.4))))

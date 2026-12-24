@@ -95,15 +95,53 @@
         (range (count lap-seconds))
         lap-seconds))
 
-(defn- field-lap-medians
-  "Median lap pace of the whole field for each lap number, indexed by lap."
-  [rows]
-  (let [lists (mapv lap-pace-list rows)
-        max-laps (apply max 0 (map count lists))]
+(defn- medians-by-index
+  "Median value of the whole field for each index."
+  [lists]
+  (let [max-laps (apply max 0 (map count lists))]
     (mapv (fn [i]
-            (let [paces (keep #(nth % i nil) lists)]
-              (when (seq paces) (median paces))))
+            (let [values (keep #(nth % i nil) lists)]
+              (when (seq values) (median values))))
           (range max-laps))))
+
+(defn- field-lap-medians [rows]
+  (medians-by-index (mapv lap-pace-list rows)))
+
+(defn- lap-distance-km [seconds pace]
+  (let [p (if (and (number? pace) (pos? pace)) pace seconds)]
+    (if (pos? p) (/ seconds p) 0)))
+
+(defn- pace-blocks
+  "Collapse consecutive laps into blocks of laps-per-block laps. Each block
+  carries the summed duration and its duration-weighted average pace."
+  [lap-seconds lap-paces laps-per-block]
+  (let [secs (vec lap-seconds)
+        paces (mapv (fn [i seconds] (nth lap-paces i seconds))
+                    (range (count secs))
+                    secs)
+        n (max 1 (or laps-per-block 1))]
+    (mapv (fn [start]
+            (let [end (min (+ start n) (count secs))
+                  block-secs (subvec secs start end)
+                  block-paces (subvec paces start end)
+                  seconds (reduce + 0 block-secs)
+                  km (reduce + 0 (map lap-distance-km block-secs block-paces))
+                  pace (if (pos? km) (/ seconds km) seconds)]
+              {:start-lap (inc start)
+               :end-lap end
+               :lap-count (- end start)
+               :seconds seconds
+               :pace pace}))
+          (range 0 (count secs) n))))
+
+(defn- block-label [{:keys [start-lap end-lap lap-count]}]
+  (if (= 1 lap-count)
+    (str "Lap " start-lap)
+    (str "Laps " start-lap "–" end-lap)))
+
+(defn- block-tip [name {:keys [seconds pace] :as block}]
+  (str name " · " (block-label block) " · "
+       (time/pace seconds) " · " (time/pace pace) "/km"))
 
 (defn- relative-lap-color [pace-s-per-km reference]
   (let [ratio (if (pos? reference) (/ pace-s-per-km reference) 1.0)]
@@ -194,35 +232,28 @@
                         :font-variant-numeric "tabular-nums"}}
          (str (quot t 3600) "h")])]]]])
 
-(defn- lap-bars [name lap-seconds lap-paces axis bucket-mode field
-                 strip-width]
-  (if (seq lap-seconds)
-    (let [total (reduce + 0 lap-seconds)
-          sparse? (strip-gaps? (count lap-seconds) total axis strip-width)
-          paces (mapv (fn [i seconds] (nth lap-paces i seconds))
-                      (range (count lap-seconds))
-                      lap-seconds)
-          own (median paces)]
+(defn- lap-bars [name blocks axis bucket-mode field strip-width]
+  (if (seq blocks)
+    (let [total (reduce + 0 (map :seconds blocks))
+          sparse? (strip-gaps? (count blocks) total axis strip-width)
+          own (median (map :pace blocks))]
       [:div {:style {:height "1.35rem" :width "100%" :position "relative"}}
        (into [:div {:style (cond-> {:display "flex"
                                     :height "100%"
                                     :width (str (* 100.0 (/ total axis)) "%")}
                              sparse? (assoc :gap "1px"))}]
              (map-indexed
-              (fn [i seconds]
+              (fn [i {:keys [seconds pace] :as block}]
                 ^{:key i}
-                (let [pace (nth paces i)
-                      reference (if (= :field-median bucket-mode)
+                (let [reference (if (= :field-median bucket-mode)
                                   (nth field i nil)
                                   own)]
                   [:div {:class "lap-bar"
-                         :data-tip (str name " · Lap " (inc i) " · "
-                                        (time/pace seconds) " · "
-                                        (time/pace pace) "/km")
+                         :data-tip (block-tip name block)
                          :style (cond-> {:flex (str seconds " 1 0")
                                          :background (relative-lap-color pace reference)}
                                   sparse? (assoc :min-width "1px"))}]))
-              lap-seconds))])
+              blocks))])
     [:span {:style {:color "var(--faint)"}} "—"]))
 
 (defn- table-head [columns]
@@ -258,8 +289,13 @@
               (time/minutes-seconds s)
               "—")])])]]))
 
-(defn- pace-table [rows bucket-mode axis timeline-ref strip-width]
-  (let [field (field-lap-medians rows)]
+(defn- pace-table [rows bucket-mode axis timeline-ref strip-width
+                   laps-per-block]
+  (let [blocks-by-row (mapv #(pace-blocks (:lap-seconds %)
+                                          (:lap-paces %)
+                                          laps-per-block)
+                            rows)
+        field (medians-by-index (mapv #(mapv :pace %) blocks-by-row))]
     [:table {:style {:width "100%"
                      :border-collapse "collapse"
                      :table-layout "fixed"
@@ -267,7 +303,8 @@
                      :font-size "0.95rem"}}
      (timeline-head axis timeline-ref)
      [:tbody
-      (for [{:keys [id position name href laps km lap-seconds lap-paces]} rows]
+      (for [[{:keys [id position name href laps km]} blocks]
+            (map vector rows blocks-by-row)]
         ^{:key (or id position)}
         [:tr
          [:td {:style num-cell} position]
@@ -275,8 +312,7 @@
          [:td {:style num-cell} laps]
          [:td {:style num-cell} km]
          [:td {:style cell}
-          (lap-bars name lap-seconds lap-paces axis bucket-mode field
-                    strip-width)]])]]))
+          (lap-bars name blocks axis bucket-mode field strip-width)]])]]))
 
 (defn- byu-axis-laps [observed]
   (model/byu-league-hours observed))
@@ -380,7 +416,8 @@
         (byu-pace-row row max-laps bucket-mode field))]]))
 
 (defn- standings-table [{:keys [loading? error rows]} mode bucket-mode format
-                        axis-max full-laps timeline-ref strip-width]
+                        axis-max full-laps timeline-ref strip-width
+                        laps-per-block]
   (cond
     error
     [:p {:style {:color "var(--danger)"}} (str "Failed to load standings: " error)]
@@ -395,7 +432,7 @@
     (if (= :hourly (fmt/race-pace format))
       (byu-pace-table rows bucket-mode full-laps)
       (pace-table rows bucket-mode (or axis-max (axis-max-seconds rows))
-                  timeline-ref strip-width))
+                  timeline-ref strip-width laps-per-block))
 
     :else
     (ranking-table rows (fmt/race-ranking format))))
@@ -494,6 +531,38 @@
            ^{:key value}
            (mode-button value label bucket-mode on-bucket-mode)))])
 
+(def ^:private block-sizes [1 2 3 4 5 10 20 50])
+
+(defn- block-size-label [n]
+  (if (= n 1) "1 lap" (str n " laps")))
+
+(defn- block-switch [laps-per-block on-laps-per-block]
+  (let [current (max 1 (or laps-per-block 1))
+        sizes (if (some #{current} block-sizes)
+                block-sizes
+                (vec (sort (conj block-sizes current))))]
+    [:div {:style {:display "flex"
+                   :align-items "center"
+                   :gap "0.5rem"
+                   :margin-top "0.75rem"}}
+     [:label {:for "laps-per-block"
+              :style {:font-size "0.9rem" :color "var(--muted)"}}
+      "Laps per block"]
+     (into [:select {:id "laps-per-block"
+                     :style {:font "inherit"
+                             :font-size "0.9rem"
+                             :padding "0.25rem 0.4rem"}
+                     :value (str current)
+                     :on-change (fn [e]
+                                  (let [v (.. e -target -value)]
+                                    (when-let [n (some #(when (= (str %) v) %)
+                                                       sizes)]
+                                      (when on-laps-per-block
+                                        (on-laps-per-block n)))))}]
+           (for [n sizes]
+             ^{:key n}
+             [:option {:value (str n)} (block-size-label n)]))]))
+
 (defn- timeline-control [race-max t on-t]
   (let [value (or t race-max)
         pin! (fn [v] (when on-t (on-t v)))]
@@ -546,7 +615,8 @@
 
 (defn race-view [{:keys [home-href event loading? standings mode on-mode
                          bucket-mode on-bucket-mode t race-max full-laps on-t
-                         strip-width timeline-ref]}]
+                         strip-width timeline-ref laps-per-block
+                         on-laps-per-block]}]
   (let [format (:format event)
         views (fmt/race-views format)
         mode (fmt/resolve-view views (or mode :ranking))
@@ -554,6 +624,7 @@
         bucket-mode (if (and (not= :byu format) (= :margin bucket-mode))
                       :own-median
                       (or bucket-mode :own-median))
+        laps-per-block (max 1 (or laps-per-block 1))
         axis-max (when (and (number? race-max) (pos? race-max))
                    (axis-max-seconds [{:time-seconds race-max}]))
         children (cond-> [[:a {:href home-href
@@ -573,11 +644,14 @@
                    (and event pace?)
                    (conj (bucket-switch format bucket-mode on-bucket-mode))
 
+                   (and event pace? (not= :byu format))
+                   (conj (block-switch laps-per-block on-laps-per-block))
+
                    (and event pace?)
                    (conj (bucket-legend bucket-mode format))
 
                    event
                    (conj (standings-table standings mode bucket-mode format
                                           axis-max full-laps timeline-ref
-                                          strip-width)))]
+                                          strip-width laps-per-block)))]
     (into [:<>] children)))

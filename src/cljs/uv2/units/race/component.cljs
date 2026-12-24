@@ -12,6 +12,7 @@
 (def ^:private modes #{:ranking :pace})
 (def ^:private bucket-key "uv2.race.bucket-mode")
 (def ^:private bucket-modes #{:own-median :field-median :margin})
+(def ^:private block-key "uv2.race.laps-per-block")
 
 (defn- stored-mode []
   (try
@@ -38,6 +39,17 @@
     (js/localStorage.setItem bucket-key (name bucket))
     (catch :default _ nil)))
 
+(defn- stored-laps-per-block []
+  (try
+    (let [n (js/parseInt (js/localStorage.getItem block-key) 10)]
+      (if (and (not (js/isNaN n)) (pos? n)) n 1))
+    (catch :default _ 1)))
+
+(defn- store-laps-per-block! [n]
+  (try
+    (js/localStorage.setItem block-key (str n))
+    (catch :default _ nil)))
+
 (defn- with-href [slug row]
   (assoc row :href (rfe/href :uv2.routes/runner
                              {:event-id slug :runner-id (:id row)})))
@@ -45,6 +57,7 @@
 (defn page [slug t]
   (r/with-let [mode (r/atom (stored-mode))
                bucket-mode (r/atom (stored-bucket-mode))
+               laps-per-block (r/atom (stored-laps-per-block))
                pending (r/atom ::none)
                frame (r/atom nil)
                strip-width (r/atom nil)
@@ -106,6 +119,10 @@
         :on-bucket-mode (fn [b]
                           (reset! bucket-mode b)
                           (store-bucket-mode! b))
+        :laps-per-block @laps-per-block
+        :on-laps-per-block (fn [n]
+                             (reset! laps-per-block n)
+                             (store-laps-per-block! n))
         :t t
         :race-max race-max
         :full-laps full-laps

@@ -166,6 +166,72 @@
     (is (nil? (get-in narrow [1 :style :gap])))
     (is (nil? (get-in (first (drop 2 narrow)) [1 :style :min-width])))))
 
+(deftest block-switch-test
+  (let [control (nth (render {:mode :pace}) 5)
+        select (nth control 3)
+        options (drop 2 select)]
+    (is (= "Laps per block" (last (nth control 2))))
+    (is (= "laps-per-block" (get-in select [1 :id])))
+    (is (= "1" (get-in select [1 :value])))
+    (is (= ["1 lap" "2 laps" "3 laps" "4 laps" "5 laps" "10 laps"
+            "20 laps" "50 laps"]
+           (mapv last options)))
+    (is (= "5" (get-in (nth (render {:mode :pace :laps-per-block 5}) 5)
+                       [3 1 :value]))))
+  (let [byu-control (nth (render {:mode :pace
+                                  :event (assoc data :format :byu)})
+                         5)]
+    (is (not= :select (first (nth byu-control 3))))))
+
+(deftest grouped-lap-gap-test
+  (let [row {:id "g1" :position 1 :name "Grouper" :laps 600
+             :km "240.000" :time-seconds 86400
+             :lap-seconds (vec (repeat 600 144))
+             :lap-paces (vec (repeat 600 360))}
+        standings {:loading? false :error nil :rows [row]}
+        render-strip (fn [opts]
+                       (let [table (last (render (merge {:mode :pace
+                                                         :standings standings
+                                                         :strip-width 808}
+                                                        opts)))
+                             row (first (nth (nth table 3) 1))]
+                         (nth (nth (nth row 5) 2) 2)))
+        one (render-strip {})
+        two (render-strip {:laps-per-block 2})]
+    (is (= 600 (count (drop 2 one))))
+    (is (nil? (get-in one [1 :style :gap])))
+    (is (= 300 (count (drop 2 two))))
+    (is (= "1px" (get-in two [1 :style :gap])))
+    (is (= "1px" (get-in (nth two 2) [1 :style :min-width])))
+    (is (= "Grouper · Laps 1–2 · 4:48 · 6:00/km"
+           (get-in (nth two 2) [1 :data-tip])))))
+
+(deftest pace-block-aggregation-test
+  (let [standings {:loading? false
+                   :error nil
+                   :rows [{:id "r1"
+                           :position 1
+                           :name "Anna"
+                           :laps 5
+                           :km "2.000"
+                           :time-seconds 1610
+                           :lap-seconds [300 320 280 400 310]
+                           :lap-paces [300 320 280 400 310]}]}
+        table (last (render {:mode :pace :standings standings
+                             :laps-per-block 2}))
+        row (first (nth (nth table 3) 1))
+        strip (nth (nth (nth row 5) 2) 2)
+        bars (drop 2 strip)]
+    (is (= 3 (count bars)))
+    (is (= ["620 1 0" "680 1 0" "310 1 0"]
+           (mapv #(get-in % [1 :style :flex]) bars)))
+    (is (= ["Anna · Laps 1–2 · 10:20 · 5:10/km"
+            "Anna · Laps 3–4 · 11:20 · 5:40/km"
+            "Anna · Lap 5 · 5:10 · 5:10/km"]
+           (mapv #(get-in % [1 :data-tip]) bars)))
+    (is (= ["var(--lap-pace-2)" "var(--lap-pace-3)" "var(--lap-pace-2)"]
+           (mapv #(get-in % [1 :style :background]) bars)))))
+
 (deftest lap-tooltip-hours-test
   (let [standings {:loading? false
                    :error nil
@@ -214,7 +280,7 @@
               (get-in (nth (render {:mode :ranking}) 3) [1 :aria-label])))))
 
 (deftest bucket-legend-test
-  (let [legend (nth (render {:mode :pace}) 5)
+  (let [legend (nth (render {:mode :pace}) 6)
         items (drop 2 legend)]
     (is (= :div (first legend)))
     (is (= "Lap color legend" (get-in legend [1 :aria-label])))
@@ -224,7 +290,7 @@
     (is (= ["var(--lap-pace-1)" "var(--lap-pace-2)" "var(--lap-pace-3)"
             "var(--lap-pace-4)" "var(--lap-pace-5)" "var(--lap-pace-6)"]
            (mapv #(get-in % [2 1 :style :background]) items))))
-  (let [legend (nth (render {:mode :pace :bucket-mode :field-median}) 5)
+  (let [legend (nth (render {:mode :pace :bucket-mode :field-median}) 6)
         items (drop 2 legend)]
     (is (= ["over 10% faster" "0–10% faster" "0–10% slower"
             "+10–25%" "+25–50%" "over 1.5×"]

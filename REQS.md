@@ -157,3 +157,13 @@ While the viewer is looking at an earlier moment, incoming live data does not
 change what is shown. Leaving time travel returns to the live race, showing
 everything that happened in the meantime. A finished race can be reviewed the
 same way.
+
+## R11. Race Laps view lap grouping and pace formatting (✅ DONE)
+
+The race page's Laps view offers a `Laps per block` option with choices 1, 2, 3,
+4, 5, 10, 20, and 50 laps, defaulting to 1 lap. Consecutive laps are collapsed
+into blocks whose width is the sum of their durations; block color and tooltips
+use the block's average lap pace. The selected block size persists across
+reloads and navigation. The gap rule applies to blocks so grouping exposes gaps
+on high-lap races, and tooltip durations and paces render rounded to whole
+seconds as `h:mm:ss` or `m:ss`.
