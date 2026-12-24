@@ -176,8 +176,9 @@ reloads and navigation. The gap rule applies to blocks so grouping exposes gaps
 on high-lap races, and tooltip durations and paces render rounded to whole
 seconds as `h:mm:ss` or `m:ss`.
 
-The pace strip also offers an `Absolute` lap color mode beside `Own median` and
-`Field median`. It colors each block by its own pace using eight geometric bands
+On timed races the pace strip also offers an `Absolute` lap color mode beside
+`Own median` and `Field median`. It colors each block by its own pace using
+eight geometric bands
 spanning the 5th to 95th percentile of the displayed blocks across all runners,
 with the computed pace ranges named in the legend. The bands follow the
 selected block size and time cursor and are independent of the runner.

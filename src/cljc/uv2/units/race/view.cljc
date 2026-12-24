@@ -555,13 +555,17 @@
     (ranking-table rows (fmt/race-ranking format))))
 
 (def ^:private bucket-modes
+  [[:absolute "Absolute"]
+   [:own-median "Own median"]
+   [:field-median "Field median"]])
+
+(def ^:private byu-bucket-modes
   [[:own-median "Own median"]
    [:field-median "Field median"]
-   [:absolute "Absolute"]])
+   [:margin "Margin"]])
 
 (defn- bucket-modes-for [format]
-  (cond-> bucket-modes
-    (= :byu format) (conj [:margin "Margin"])))
+  (if (= :byu format) byu-bucket-modes bucket-modes))
 
 (defn- mode-button [value label mode on-mode]
   (let [active? (= value mode)]
@@ -734,9 +738,10 @@
         views (fmt/race-views format)
         mode (fmt/resolve-view views (or mode :ranking))
         pace? (= :pace mode)
-        bucket-mode (if (and (not= :byu format) (= :margin bucket-mode))
-                      :own-median
-                      (or bucket-mode :own-median))
+        allowed-buckets (set (map first (bucket-modes-for format)))
+        bucket-mode (if (contains? allowed-buckets bucket-mode)
+                      bucket-mode
+                      :own-median)
         laps-per-block (max 1 (or laps-per-block 1))
         rows (get standings :rows)
         absolute (when (and pace? (= :absolute bucket-mode))

@@ -271,9 +271,9 @@
     (is (= :div (first switch)))
     (is (= "Lap color by" (last (nth switch 2))))
     (is (= "Lap color buckets" (get-in switch [3 1 :aria-label])))
-    (is (= ["Own median" "Field median" "Absolute"] (mapv last buttons)))
-    (is (= [true false false] (mapv #(get-in % [1 :aria-pressed]) buttons)))
-    (is (= [false true false]
+    (is (= ["Absolute" "Own median" "Field median"] (mapv last buttons)))
+    (is (= [false true false] (mapv #(get-in % [1 :aria-pressed]) buttons)))
+    (is (= [false false true]
            (mapv #(get-in % [1 :aria-pressed])
                  (drop 2 (nth (nth (render {:mode :pace :bucket-mode :field-median}) 4) 3)))))
     (is (not= "Lap color buckets"
@@ -473,7 +473,7 @@
            (mapv #(get-in % [1 :style :background-color]) bars))))
   (let [switch (nth (render {:event byu-data :mode :pace}) 4)
         buttons (drop 2 (nth switch 3))]
-    (is (= ["Own median" "Field median" "Absolute" "Margin"]
+    (is (= ["Own median" "Field median" "Margin"]
            (mapv last buttons))))
   (let [legend (nth (render {:event byu-data :mode :pace
                              :bucket-mode :margin}) 5)
@@ -489,7 +489,13 @@
     (is (= ["slowing lap"] (mapv #(get-in % [3 2]) extras)))
     (is (= "var(--margin-4)" (get-in (first extras) [2 1 :style :background]))))
   (let [legend (nth (render {:event byu-data :mode :pace}) 5)]
-    (is (empty? (drop 11 legend)))))
+    (is (empty? (drop 11 legend))))
+  (let [hiccup (render {:event byu-data :mode :pace :bucket-mode :absolute})]
+    (is (= ["Own median" "Field median" "Margin"]
+           (mapv last (drop 2 (nth (nth hiccup 4) 3)))))
+    (is (= ["over 20% faster" "10–20% faster" "0–10% faster"
+            "0–10% slower" "+10–25%" "+25–50%" "+50–75%" "over 1.75×"]
+           (mapv #(get-in % [3 2]) (drop 2 (nth hiccup 5)))))))
 
 (deftest timeline-control-test
   (let [pinned (atom ::unset)

@@ -8,11 +8,13 @@
 
 ## Decision
 
-In Pace mode (`Laps` on timed races, `Yards` on backyard ultras) the `Lap color
-by` switch adds an `Absolute` option next to `Own median` and `Field median`.
-Relative modes keep their ratio bands and also use the same eight-step ramp.
-`Absolute` colors each block by its own pace in minutes per kilometre,
-independent of the runner and of the lap number.
+In Pace mode (`Laps` on timed races) the `Lap color by` switch adds an
+`Absolute` option next to `Own median` and `Field median`. Relative modes keep
+their ratio bands and also use the same eight-step ramp. `Absolute` colors each
+block by its own pace in minutes per kilometre, independent of the runner and
+of the lap number. Backyard ultras do not get `Absolute`: their `Yards` view
+keeps `Own median`, `Field median`, and `Margin`, because every yard starts on
+the hour and faster running only buys rest, which `Margin` already encodes.
 
 The eight absolute bands adapt to the race currently displayed:
 
