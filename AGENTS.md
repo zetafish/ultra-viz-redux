@@ -102,11 +102,37 @@ Underlying commands:
 
 The backend exposes an nREPL server for live editing: port `NREPL_PORT`
 (default `7889`), published to host loopback only. Connect your editor to
-`localhost:7889`; it is plain nREPL (no CIDER middleware).
+`localhost:7889`; it is plain nREPL (no CIDER middleware). `clj-skill repl
+eval` and `brepl` are both clients for it; `brepl` auto-detects the port from
+`.nrepl-port`, `BREPL_PORT`, or a process scan, or take it with `-p 7889`.
 
 Frontend hot reload runs in Docker. Open http://localhost:9631/index.html.
 Port 9630 is the shadow-cljs websocket that drives hot reload and must stay
 mapped to 9630; the compiled client bakes that port in.
+
+## Editing Clojure files
+
+- Use the editor's edit tool for targeted changes, not Python, Perl, or `sed`
+  scripts. Scripted regex edits break indentation, formatting, and strings.
+- To replace a whole top-level form, first run `clj-skill outline` or
+  `clj-skill find` to confirm the exact target, then pipe the new form into
+  `clj-skill replace FILE PATTERN`.
+- If a file has unbalanced delimiters after an edit, run `clj-skill repair`
+  rather than editing parentheses by hand. `brepl balance <file>` also fixes
+  unbalanced brackets.
+- Evaluate Clojure code with `brepl` using the heredoc pattern to avoid shell
+  quoting issues:
+
+  ```bash
+  brepl "$(cat <<'EOF'
+  (require '[my.ns] :reload)
+  (my.ns/some-fn "arg")
+  EOF
+  )"
+  ```
+
+  Use `brepl -f <file>` to load a whole file. Load and follow the `brepl` skill
+  before using it.
 
 ## Conventions
 
