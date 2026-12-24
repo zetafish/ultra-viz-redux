@@ -125,12 +125,16 @@
                   (if (pos? dist) (round-pace (/ secs dist)) 0.0)))
               (range (count seconds)))))))
 
-(defn- pace-chart [runner pace-window]
+(defn- pace-chart [runner pace-window projection-window]
   (when-let [seconds (seq (:standing/lap-seconds runner))]
     (let [seconds (vec seconds)
           window (max 1 (or pace-window 1))
           paces (effective-paces seconds (:standing/lap-paces runner))
           rolling (rolling-paces seconds paces window)
+          projection-window (when (pos-int? (or projection-window 0))
+                              projection-window)
+          projection-paces (when projection-window
+                             (rolling-paces seconds paces projection-window))
           times (lap-times runner seconds)
           interval (chunky-interval (peek times))
           cum-distances (lap-cumulative-distances runner seconds paces)
@@ -148,23 +152,39 @@
           pauses (->> slow-indices
                       (filter pos?)
                       (mapv (fn [i] [(nth times (dec i)) (nth times i)])))]
-      {:points points
-       :pace-window window
-       :distance-points distance-points
-       :slow-indices slow-indices
-       :pauses pauses
-       :x-max (peek times)
-       :x-axis-max (* interval 12)
-       :x-interval interval
-       :pace-min (reduce min rolling)
-       :pace-max (reduce max (map second inliers))
-       :pace-over pace-over
-       :fastest (reduce (fn [a b] (if (< (second b) (second a)) b a)) points)})))
+      (cond-> {:points points
+               :pace-window window
+               :distance-points distance-points
+               :slow-indices slow-indices
+               :pauses pauses
+               :x-max (peek times)
+               :x-axis-max (* interval 12)
+               :x-interval interval
+               :pace-min (reduce min rolling)
+               :pace-max (reduce max (map second inliers))
+               :pace-over pace-over
+               :fastest (reduce (fn [a b]
+                                  (if (< (second b) (second a)) b a))
+                                points)}
+        projection-paces
+        (assoc :projection-window projection-window
+               :projection-paces projection-paces)))))
 
 (defn- projected-points [distance-points race-seconds]
   (mapv (fn [[elapsed distance]]
           [elapsed (round-km (* race-seconds (/ distance elapsed)))])
         distance-points))
+
+(defn- chart-projected-points [chart race-seconds]
+  (if-let [paces (:projection-paces chart)]
+    (mapv (fn [[elapsed distance] pace]
+            (let [remaining (max 0 (- race-seconds elapsed))]
+              [elapsed (round-km (+ distance
+                                    (if (pos? pace)
+                                      (/ remaining pace)
+                                      0.0)))]))
+          (:distance-points chart) paces)
+    (projected-points (:distance-points chart) race-seconds)))
 
 (defn- distance-at [points elapsed]
   (let [points (into [[0 0.0]] points)]
@@ -187,10 +207,12 @@
                                 (distance-at compare-points elapsed)))])
         (union-times primary-points compare-points)))
 
-(defn- with-compares [chart compare-runners race-seconds pace-window]
+(defn- with-compares [chart compare-runners race-seconds pace-window
+                      projection-window]
   (when chart
     (let [others (vec (keep (fn [r]
-                              (when-let [c (pace-chart r pace-window)]
+                              (when-let [c (pace-chart r pace-window
+                                                       projection-window)]
                                 {:runner r :chart c}))
                             compare-runners))
           charts (into [chart] (map :chart others))
@@ -198,8 +220,7 @@
           interval (chunky-interval x-max)
           race-seconds (or race-seconds (apply max (map :x-max charts)))
           projected (mapv (fn [c]
-                            (let [points (projected-points (:distance-points c)
-                                                           race-seconds)]
+                            (let [points (chart-projected-points c race-seconds)]
                               {:points points
                                :runs (line-runs points (:slow-indices c))}))
                           charts)
@@ -247,13 +268,16 @@
         (seq others)
         (assoc :compares (mapv (fn [{:keys [runner chart]} projected distance
                                     gap-points]
-                                 {:name (:runner/name runner)
-                                  :points (:points chart)
-                                  :distance-points (:points distance)
-                                  :distance-runs (:runs distance)
-                                  :gap-points gap-points
-                                  :projected-points (:points projected)
-                                  :projected-runs (:runs projected)})
+                                 (cond-> {:name (:runner/name runner)
+                                          :points (:points chart)
+                                          :distance-points (:points distance)
+                                          :distance-runs (:runs distance)
+                                          :gap-points gap-points
+                                          :projected-points (:points projected)
+                                          :projected-runs (:runs projected)}
+                                   (:projection-paces chart)
+                                   (assoc :projection-paces
+                                          (:projection-paces chart))))
                                others (rest projected) (rest distances) gaps))))))
 
 (defn- race-seconds [race]
@@ -276,10 +300,13 @@
 
 (defn page-data
   ([races events slug runner ->date]
-   (page-data races events slug runner ->date nil 1))
+   (page-data races events slug runner ->date nil 1 0))
   ([races events slug runner ->date compare-runners]
-   (page-data races events slug runner ->date compare-runners 1))
+   (page-data races events slug runner ->date compare-runners 1 0))
   ([races events slug runner ->date compare-runners pace-window]
+   (page-data races events slug runner ->date compare-runners pace-window 0))
+  ([races events slug runner ->date compare-runners pace-window
+    projection-window]
    (when runner
      (let [race (find-race races slug)
            e (event/find-event events slug)
@@ -290,10 +317,12 @@
                               clojure.core/name
                               keyword)
                       :timed)
-           window (max 1 (or pace-window 1))]
+           window (max 1 (or pace-window 1))
+          projection-window (max 0 (or projection-window 0))]
        (when name
-         (let [chart (with-compares (pace-chart runner window) compare-runners
-                       (race-seconds race) window)]
+         (let [chart (with-compares (pace-chart runner window projection-window)
+                                    compare-runners (race-seconds race) window
+                                    projection-window)]
            (cond-> {:name (:runner/name runner)
                     :flag (country/flag-src code)
                     :race name

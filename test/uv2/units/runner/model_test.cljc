@@ -240,6 +240,50 @@
                                :race-seconds :projected-min :projected-max
                                :projected-interval])))))
 
+(deftest projection-window-test
+  (let [race (assoc (first races)
+                    :race/rules {:rules/format :timed :rules/duration-h 48})
+        runner (assoc runner
+                      :standing/lap-seconds [40000 40000 40000]
+                      :standing/lap-paces [300 400 300])
+        chart (fn [projection-window]
+                (:chart (model/page-data [race] events "test-2027" runner
+                                         (constantly "DATE") nil 1
+                                         projection-window)))]
+    (is (= [[40000 575.999] [80000 503.999] [120000 528.0]]
+           (:projected-points (chart 0))))
+    (is (nil? (:projection-window (chart 0))))
+    (is (= [[40000 576.0] [80000 465.333] [120000 542.667]]
+           (:projected-points (chart 1))))
+    (is (= [[40000 576.0] [80000 504.0] [120000 520.667]]
+           (:projected-points (chart 2))))
+    (is (= 2 (:projection-window (chart 2))))
+    (is (= 1 (:pace-window (chart 2))))
+    (is (= [300.0 342.857 342.857]
+           (:projection-paces (chart 2))))
+    (is (= [[40000 576.0] [80000 504.0] [120000 528.0]]
+           (:projected-points (chart 3))))
+    (is (= [[40000 576.0] [80000 504.0] [120000 528.0]]
+           (:projected-points (chart 5))))))
+
+(deftest projection-window-compare-test
+  (let [primary (assoc runner
+                       :standing/lap-seconds [300 320 280]
+                       :standing/lap-paces [300 280 320])
+        other {:runner/id "bert"
+               :runner/name "Bert"
+               :standing/lap-seconds [400 200 300]
+               :standing/lap-paces [400 200 300]}
+        chart (:chart (model/page-data [] events "a" primary
+                                       (constantly "DATE") [other] 1 2))]
+    (is (= [[300 3.0] [620 3.111] [900 3.018]]
+           (:projected-points chart)))
+    (is (= [[400 2.25] [600 3.0] [900 3.0]]
+           (:projected-points (first (:compares chart)))))
+    (is (= [300.0 289.333 297.345] (:projection-paces chart)))
+    (is (= [400.0 300.0 250.0]
+           (:projection-paces (first (:compares chart)))))))
+
 (deftest runner-options-test
   (is (= [{:id "1" :name "Anna" :bib "10" :position 1}
           {:id "2" :name "Bert" :bib "20" :position 2}]

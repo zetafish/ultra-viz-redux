@@ -63,13 +63,19 @@ active view's measures. The selection is remembered per race across reloads.
 
 ## R4.3. Runner projection view (✅ DONE)
 
-The chart's `Projection` view plots the distance projected for the race duration
-if the cumulative pace at each point holds. The left axis shows that pace and
-the right axis the projected distance. Slow-lap segments are dotted, and every
-lap has a visible point. The primary runner and every compared runner draw on
-shared axes, and the hover shows the lap number, name, cumulative pace, and
-projected distance. Pauses remain shaded gray. This view replaces the former
-`Cum Pace` view.
+The chart's `Projection` view keeps the distance already covered at each point
+and adds the distance projected for the remaining race time if the pace holds:
+by default the cumulative pace since the start, or, with the `Average pace over
+last [ ] laps` control, the duration-weighted average pace over the trailing
+`N` laps ending at that lap (blank means all laps, persisted in
+`uv2.runner.projection-window`). With all laps the chart keeps its dual axes:
+the left axis shows cumulative pace and the right axis the projected distance.
+With a trailing window the left pace axis is replaced by a single projected-km
+axis, since one projected height no longer maps to one pace. Slow-lap segments
+are dotted, and every lap has a visible point. The primary runner and every compared runner draw on
+shared axes, and the hover shows the lap number, name, pace, and projected
+distance, noting `(last N laps)` when a window is active. Pauses remain shaded
+gray. This view replaces the former `Cum Pace` view.
 
 ## R4.4. Runner distance view (✅ DONE)
 

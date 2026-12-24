@@ -111,6 +111,24 @@
                                :chart-mode :projection}) 2)
                  4))))
 
+(deftest projection-window-control-test
+  (let [section (nth (render {:chart [:div "chart"]
+                             :chart-mode :projection}) 2)
+        control (nth section 5)
+        input (nth control 3)]
+    (is (= "Average pace over last" (last (nth control 2))))
+    (is (= "projection-window" (get-in input [1 :id])))
+    (is (= "number" (get-in input [1 :type])))
+    (is (= "" (get-in input [1 :value])))
+    (is (= "all" (get-in input [1 :placeholder])))
+    (is (= "laps" (last (nth control 4)))))
+  (let [section (nth (render {:chart [:div "chart"]
+                             :chart-mode :projection
+                             :projection-window 5}) 2)
+        input (nth (nth section 5) 3)]
+    (is (= 5 (get-in input [1 :value]))))
+  (is (nil? (nth (nth (render {:chart [:div "chart"]}) 2) 5))))
+
 (deftest states-test
   (is (= [:p "Loading runner..."]
          (nth (render {:page nil :state {:loading? true}}) 1)))

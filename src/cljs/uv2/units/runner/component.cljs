@@ -145,15 +145,23 @@
         sign (cond (pos? v) "+" (neg? v) "-" :else "")]
     (str sign (.toFixed (js/Math.abs v) 1) " km")))
 
-(defn- tooltip-row [mode race-seconds pace-window {:keys [name points]} elapsed]
+(defn- tooltip-row [mode race-seconds pace-window projection-window
+                    {:keys [name points projection-paces]} elapsed]
   (let [idx (nearest-index points elapsed)
         [lap-elapsed value] (nth points idx)
         prev (when (pos? idx) (nth points (dec idx)))
-        prev-elapsed (if prev (first prev) 0)]
+        prev-elapsed (if prev (first prev) 0)
+        projection-pace (if projection-paces
+                          (nth projection-paces idx)
+                          (js/Math.round (/ race-seconds value)))]
     (case mode
       :projection
       (str "<b>Lap " (inc idx) "</b> · " name " · "
-           (time/pace (js/Math.round (/ race-seconds value))) " /km · "
+           (time/pace projection-pace) " /km"
+           (when (pos? projection-window)
+             (str " (last " projection-window
+                  (if (= 1 projection-window) " lap)" " laps)")))
+           " · "
            (.toFixed (double value) 1) " km projected")
       :distance
       (str "<b>Lap " (inc idx) "</b> · " name " · "
@@ -167,11 +175,13 @@
            (when (> pace-window 1)
              (str " (" pace-window "-lap rolling)"))))))
 
-(defn- tooltip-html [mode race-seconds pace-window infos params]
+(defn- tooltip-html [mode race-seconds pace-window projection-window infos
+                     params]
   (let [{:keys [axisValue value]} (first (js->clj params :keywordize-keys true))
         elapsed (or axisValue (first value))]
     (->> infos
-         (map #(tooltip-row mode race-seconds pace-window % elapsed))
+         (map #(tooltip-row mode race-seconds pace-window projection-window
+                            % elapsed))
          (str/join "<br/>"))))
 
 (defn- km-axis [v]
@@ -196,13 +206,16 @@
                              projected-min projected-max projected-interval
                              race-seconds pauses x-axis-max x-interval
                              pace-min pace-max pace-over fastest compares
-                             pace-window]}
+                             pace-window projection-window
+                             projection-paces]}
                      name mode]
   (let [projection? (= :projection mode)
         distance? (= :distance mode)
         gap? (= :gap mode)
         pace? (= :pace mode)
         pace-window (max 1 (or pace-window 1))
+        projection-window (max 0 (or projection-window 0))
+        trailing-projection? (and projection? (pos? projection-window))
         y-min (if (= pace-min pace-max) (dec pace-min) pace-min)
         y-max (if (= pace-min pace-max) (inc pace-max) pace-max)
         muted (css-var "--muted")
@@ -244,19 +257,22 @@
                            compares))
                 (into [{:name name
                         :points (info-points points distance-points
-                                             projected-points)}]
+                                             projected-points)
+                        :projection-paces projection-paces}]
                       (map (fn [c]
                              {:name (:name c)
                               :points (info-points (:points c)
                                                    (:distance-points c)
-                                                   (:projected-points c))})
+                                                   (:projected-points c))
+                              :projection-paces (:projection-paces c)})
                            compares)))
         primary-series (cond
                          gap?
                          (gap-series name zero-points primary-lap-times
                                      compares line)
                          projection?
-                         (runs-series name "primary" projected-runs line 1)
+                         (runs-series name "primary" projected-runs line
+                                      (when-not trailing-projection? 1))
                          distance?
                          (runs-series name "primary" distance-runs line nil)
                          :else
@@ -269,7 +285,8 @@
                                      (runs-series (:name c)
                                                   (str "compare-" i)
                                                   (:projected-runs c)
-                                                  color 1)
+                                                  color
+                                                  (when-not trailing-projection? 1))
                                      distance?
                                      (runs-series (:name c)
                                                   (str "compare-" i)
@@ -298,7 +315,19 @@
                            s arr]
                      (.push primary-series s)))
         series primary-series
+        projected-axis #js {:type "value"
+                            :name "Projected"
+                            :nameTextStyle #js {:color muted}
+                            :min projected-min
+                            :max projected-max
+                            :interval projected-interval
+                            :axisLine #js {:lineStyle #js {:color border}}
+                            :axisLabel #js {:color muted
+                                            :formatter km-axis}
+                            :splitLine #js {:lineStyle #js {:color border}}}
         y-axis (cond
+                 trailing-projection?
+                 projected-axis
                  projection?
                  #js [#js {:type "value"
                            :position "left"
@@ -315,17 +344,9 @@
                                                            (js/Math.round
                                                             (/ race-seconds v)))))}
                            :splitLine #js {:show false}}
-                      #js {:type "value"
-                           :position "right"
-                           :name "Projected"
-                           :nameTextStyle #js {:color muted}
-                           :min projected-min
-                           :max projected-max
-                           :interval projected-interval
-                           :axisLine #js {:lineStyle #js {:color border}}
-                           :axisLabel #js {:color muted
-                                           :formatter km-axis}
-                           :splitLine #js {:lineStyle #js {:color border}}}]
+                      (let [axis projected-axis]
+                        (aset axis "position" "right")
+                        axis)]
                  distance?
                  #js {:type "value"
                       :min distance-min
@@ -355,12 +376,23 @@
     #js {:animation false
          :aria #js {:enabled true
                     :description (cond
+                                   trailing-projection?
+                                   (str "Projected total distance over elapsed time for "
+                                        name compare-note
+                                        ": distance already covered plus the remaining"
+                                        " race time at the trailing "
+                                        projection-window
+                                        "-lap average pace. The vertical axis shows"
+                                        " projected distance and the hover shows the"
+                                        " average pace used."
+                                        slow-note pause-note)
                                    projection?
                                    (str "Projected distance over elapsed time for "
                                         name compare-note
-                                        ", assuming the cumulative pace at each point holds"
-                                        " to the end of the race. The left axis shows pace and"
-                                        " the right axis projected distance."
+                                        ", assuming the cumulative pace at each point"
+                                        " holds to the end of the race. The left axis"
+                                        " shows pace and the right axis projected"
+                                        " distance."
                                         slow-note pause-note)
                                    distance?
                                    (str "Cumulative distance over elapsed time for "
@@ -387,7 +419,8 @@
                        :formatter (fn [params]
                                     (when (pos? (alength params))
                                       (tooltip-html mode race-seconds pace-window
-                                                    infos params)))}
+                                                    projection-window infos
+                                                    params)))}
          :xAxis #js {:type "value"
                      :min 0
                      :max x-axis-max
@@ -402,37 +435,44 @@
          :series series}))
 
 (defn- pace-chart [data name mode]
-  (r/with-let [inst (atom nil)
-               ro (atom nil)
-               node-ref (fn [node]
-                          (when (and node (nil? @inst))
-                            (let [chart (echarts/init node)]
-                              (reset! inst chart)
-                              (when (exists? js/ResizeObserver)
-                                (let [observer (js/ResizeObserver.
-                                                (fn [] (.resize chart)))]
-                                  (.observe observer node)
-                                  (reset! ro observer))))))]
-    (r/after-render
-     (fn []
-       (when @inst
-         (.clear @inst)
-         (.setOption @inst (chart-option data name mode) true))))
-    [:div {:ref node-ref
-           :role "img"
-           :aria-label (case mode
-                         :projection "Projected distance at the cumulative pace over elapsed time"
-                         :distance "Cumulative distance over elapsed time"
-                         :gap "Distance gap over elapsed time against compared runners"
-                         "Lap pace over elapsed time")
-           :style {:width "100%" :height "18rem"}}]
-    (finally
-      (when-let [o @ro] (.disconnect o))
-      (when-let [i @inst] (.dispose i)))))
+  (let [projection-window (max 0 (or (:projection-window data) 0))]
+    (r/with-let [inst (atom nil)
+                 ro (atom nil)
+                 node-ref (fn [node]
+                            (when (and node (nil? @inst))
+                              (let [chart (echarts/init node)]
+                                (reset! inst chart)
+                                (when (exists? js/ResizeObserver)
+                                  (let [observer (js/ResizeObserver.
+                                                  (fn [] (.resize chart)))]
+                                    (.observe observer node)
+                                    (reset! ro observer))))))]
+      (r/after-render
+       (fn []
+         (when @inst
+           (.clear @inst)
+           (.setOption @inst (chart-option data name mode) true))))
+      [:div {:ref node-ref
+             :role "img"
+             :aria-label (case mode
+                           :projection (if (pos? projection-window)
+                                         (str "Projected total distance from covered"
+                                              " distance and the trailing "
+                                              projection-window
+                                              "-lap average pace over elapsed time")
+                                         "Projected distance at the cumulative pace over elapsed time")
+                           :distance "Cumulative distance over elapsed time"
+                           :gap "Distance gap over elapsed time against compared runners"
+                           "Lap pace over elapsed time")
+             :style {:width "100%" :height "18rem"}}]
+      (finally
+        (when-let [o @ro] (.disconnect o))
+        (when-let [i @inst] (.dispose i))))))
 
 (def ^:private chart-mode-key "uv2.runner.chart-mode")
 (def ^:private chart-modes #{:pace :projection :distance :gap})
 (def ^:private pace-window-key "uv2.runner.pace-window")
+(def ^:private projection-window-key "uv2.runner.projection-window")
 
 (defn- stored-chart-mode []
   (try
@@ -457,6 +497,17 @@
 (defn- store-pace-window! [n]
   (try
     (js/localStorage.setItem pace-window-key (str n))
+    (catch :default _ nil)))
+
+(defn- stored-projection-window []
+  (try
+    (let [n (js/parseInt (js/localStorage.getItem projection-window-key) 10)]
+      (if (and (not (js/isNaN n)) (pos? n)) n 0))
+    (catch :default _ 0)))
+
+(defn- store-projection-window! [n]
+  (try
+    (js/localStorage.setItem projection-window-key (str n))
     (catch :default _ nil)))
 
 (def ^:private compare-key-prefix "uv2.runner.compare/")
@@ -606,6 +657,7 @@
 (defn page [slug runner-id]
   (r/with-let [chart-mode (r/atom (stored-chart-mode))
                pace-window (r/atom (stored-pace-window))
+               projection-window (r/atom (stored-projection-window))
                compare-ids (r/atom (without-id (stored-compares slug) runner-id))
                owner-slug (r/atom slug)]
     (r/after-render
@@ -630,7 +682,7 @@
                                    options)
           compare-rows (keep (fn [id] (standing-row rows id)) selected-ids)
           page (model/page-data races events slug runner format/date
-                                compare-rows @pace-window)
+                                compare-rows @pace-window @projection-window)
           active-mode (fmt/resolve-view (fmt/runner-views (:format page))
                                         @chart-mode)
           compares (:compares (:chart page))
@@ -695,4 +747,8 @@
         :on-pace-window (fn [n]
                           (reset! pace-window n)
                           (store-pace-window! n))
+        :projection-window @projection-window
+        :on-projection-window (fn [n]
+                                (reset! projection-window n)
+                                (store-projection-window! n))
         :state state}))))

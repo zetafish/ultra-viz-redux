@@ -1,5 +1,6 @@
 (ns uv2.units.runner.view
-  (:require [uv2.model.format :as fmt]
+  (:require [clojure.string :as str]
+            [uv2.model.format :as fmt]
             [uv2.view.flag :as flag]))
 
 (defn- header [{:keys [name race date] flag-src :flag}
@@ -83,6 +84,11 @@
      :cljs (let [n (js/parseInt value 10)]
              (when-not (js/isNaN n) n))))
 
+(defn- parse-projection-window [value]
+  (if (and (string? value) (str/blank? value))
+    0
+    (parse-window value)))
+
 (defn- pace-window-control [pace-window on-pace-window]
   (let [current (max 1 (or pace-window 1))]
     [:div {:style {:display "flex"
@@ -103,9 +109,33 @@
                                (on-pace-window n))))}]
      [:span (if (= current 1) "lap" "laps")]]))
 
+(defn- projection-window-control [projection-window on-projection-window]
+  (let [current (max 0 (or projection-window 0))]
+    [:div {:style {:display "flex"
+                   :align-items "center"
+                   :gap "0.4rem"
+                   :margin-bottom "0.5rem"
+                   :font-size "0.9rem"
+                   :color "var(--muted)"}}
+     [:label {:for "projection-window"} "Average pace over last"]
+     [:input {:id "projection-window"
+              :type "number"
+              :min 1
+              :step 1
+              :placeholder "all"
+              :aria-label "Laps in projection average, blank for all laps"
+              :value (if (pos? current) current "")
+              :on-change (fn [e]
+                           (let [n (parse-projection-window
+                                    (.. e -target -value))]
+                             (when (and on-projection-window n (not (neg? n)))
+                               (on-projection-window n))))}]
+     [:span "laps"]]))
+
 (defn runner-view [{:keys [race-href page state chart chart-mode on-chart-mode
                            runner-select compare-select legend pace-window
-                           on-pace-window]}]
+                           on-pace-window projection-window
+                           on-projection-window]}]
   (let [views (fmt/runner-views (:format page))
         mode (fmt/resolve-view views (or chart-mode :pace))]
     [:<>
@@ -121,6 +151,8 @@
           (series-legend legend))
         (when (= :pace mode)
           (pace-window-control pace-window on-pace-window))
+        (when (= :projection mode)
+          (projection-window-control projection-window on-projection-window))
         chart])
      (when page
        (stats (:stats page)))]))
