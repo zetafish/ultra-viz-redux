@@ -271,9 +271,9 @@
     (is (= :div (first switch)))
     (is (= "Lap color by" (last (nth switch 2))))
     (is (= "Lap color buckets" (get-in switch [3 1 :aria-label])))
-    (is (= ["Own median" "Field median"] (mapv last buttons)))
-    (is (= [true false] (mapv #(get-in % [1 :aria-pressed]) buttons)))
-    (is (= [false true]
+    (is (= ["Own median" "Field median" "Absolute"] (mapv last buttons)))
+    (is (= [true false false] (mapv #(get-in % [1 :aria-pressed]) buttons)))
+    (is (= [false true false]
            (mapv #(get-in % [1 :aria-pressed])
                  (drop 2 (nth (nth (render {:mode :pace :bucket-mode :field-median}) 4) 3)))))
     (is (not= "Lap color buckets"
@@ -295,6 +295,26 @@
     (is (= ["over 10% faster" "0–10% faster" "0–10% slower"
             "+10–25%" "+25–50%" "over 1.5×"]
            (mapv #(get-in % [3 2]) items)))))
+
+(deftest absolute-color-buckets-test
+  (let [tbody (nth (last (render {:mode :pace :bucket-mode :absolute})) 3)
+        anna (first (nth tbody 1))
+        marco (second (nth tbody 1))
+        anna-bars (drop 2 (nth (nth (nth anna 5) 2) 2))
+        marco-bars (drop 2 (nth (nth (nth marco 5) 2) 2))]
+    (is (= ["var(--lap-pace-2)" "var(--lap-pace-2)" "var(--lap-pace-1)"]
+           (mapv #(get-in % [1 :style :background]) anna-bars)))
+    (is (= ["var(--lap-pace-2)" "var(--lap-pace-3)"
+            "var(--lap-pace-5)" "var(--lap-pace-6)"]
+           (mapv #(get-in % [1 :style :background]) marco-bars))))
+  (let [legend (nth (render {:mode :pace :bucket-mode :absolute}) 6)
+        items (drop 2 legend)]
+    (is (= ["< 4:46 /km" "4:46–5:50 /km" "5:50–7:09 /km"
+            "7:09–8:46 /km" "8:46–10:45 /km" "≥ 10:45 /km"]
+           (mapv #(get-in % [3 2]) items)))
+    (is (= ["var(--lap-pace-1)" "var(--lap-pace-2)" "var(--lap-pace-3)"
+            "var(--lap-pace-4)" "var(--lap-pace-5)" "var(--lap-pace-6)"]
+           (mapv #(get-in % [2 1 :style :background]) items)))))
 
 (deftest standings-states-test
   (is (= [:p "Loading standings..."]
@@ -450,7 +470,7 @@
            (mapv #(get-in % [1 :style :background-color]) bars))))
   (let [switch (nth (render {:event byu-data :mode :pace}) 4)
         buttons (drop 2 (nth switch 3))]
-    (is (= ["Own median" "Field median" "Margin"]
+    (is (= ["Own median" "Field median" "Absolute" "Margin"]
            (mapv last buttons))))
   (let [legend (nth (render {:event byu-data :mode :pace
                              :bucket-mode :margin}) 5)

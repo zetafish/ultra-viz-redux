@@ -55,6 +55,7 @@ component library, accessibility baseline, interaction model, i18n.
 | 0021 | Group laps into blocks in race pace strip | visual    | accepted |
 | 0022 | Rolling window for the runner pace chart | interaction | accepted |
 | 0023 | Trailing-lap average for the runner projection | interaction | accepted |
+| 0024 | Absolute lap-pace colors in the race strip    | visual      | accepted |
 
 ## Template
 
