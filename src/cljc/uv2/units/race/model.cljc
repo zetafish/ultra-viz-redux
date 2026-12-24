@@ -1,5 +1,6 @@
 (ns uv2.units.race.model
-  (:require [uv2.model.country :as country]
+  (:require [clojure.string :as str]
+            [uv2.model.country :as country]
             [uv2.model.event :as event]
             [uv2.model.time :as time]))
 
@@ -20,7 +21,8 @@
              :place (str (:race/city race) ", " (country/country-name code))
              :format (race-format race)
              :results-url (event/results-url {:event/source source})}
-      duration-h (assoc :duration-h duration-h))))
+      duration-h (assoc :duration-h duration-h)
+      (:race/tz race) (assoc :tz (:race/tz race)))))
 
 (defn- event-header [e ->date]
   (let [code (:event/country e)]
@@ -51,6 +53,58 @@
 (defn- km-text [km]
   (let [t (km-thousandths km)]
     (str (quot t 1000) "." (pad3 (mod t 1000)))))
+
+(defn- trim-km-text [km]
+  (str/replace (km-text km) #"\.?0+$" ""))
+
+(defn- median [xs]
+  (let [xs (vec (sort xs))
+        n (count xs)
+        mid (quot n 2)]
+    (when (pos? n)
+      (if (odd? n)
+        (nth xs mid)
+        (/ (+ (nth xs (dec mid)) (nth xs mid)) 2.0)))))
+
+(defn lap-distance-km
+  "Lap length in km derived from the cumulative lap distances in the standings
+  rows. Uses the median positive lap increment so rounded cumulative values and
+  a few partial laps do not skew the result. Returns nil when no row carries lap
+  distances."
+  [rows]
+  (let [deltas (for [row rows
+                     :let [km (vec (remove nil? (:standing/lap-km row)))]
+                     [prev cur] (map vector (cons 0.0 km) km)
+                     :let [delta (- (double cur) (double prev))]
+                     :when (and (number? cur) (pos? delta))]
+                 delta)]
+    (when-let [m (median deltas)]
+      (/ (double (round-int (* 1000.0 m))) 1000.0))))
+
+(defn- format-fact [format duration-h]
+  (case format
+    :byu "Backyard ultra"
+    :distance "Distance"
+    (if (pos-int? duration-h)
+      (str "Timed · " duration-h (if (= 1 duration-h) " hour" " hours"))
+      "Timed")))
+
+(defn race-facts
+  "Viewer-facing facts for the race header. Lap distance and runner count
+  come from the standings rows, so they only appear once data is available."
+  [event rows]
+  (let [lap-km (lap-distance-km rows)
+        runner-count (count rows)]
+    (cond-> []
+      (:format event)
+      (conj {:label "Format" :value (format-fact (:format event)
+                                                 (:duration-h event))})
+      lap-km
+      (conj {:label "Lap distance" :value (str (trim-km-text lap-km) " km")})
+      (pos? runner-count)
+      (conj {:label "Runners" :value (str runner-count)})
+      (:tz event)
+      (conj {:label "Timezone" :value (:tz event)}))))
 
 (def byu-hour-leagues
   "The hour leagues a backyard ultra timeline snaps up to: 24, 48, then 72 and

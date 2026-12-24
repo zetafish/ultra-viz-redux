@@ -63,6 +63,25 @@
   (let [div (get-in (render {:event (assoc data :results-url nil)}) [2 2])]
     (is (nil? (last div)))))
 
+(deftest race-facts-test
+  (let [facts [{:label "Format" :value "Timed · 24 hours"}
+               {:label "Lap distance" :value "0.4 km"}
+               {:label "Runners" :value "121"}
+               {:label "Timezone" :value "Europe/Madrid"}]
+        header (nth (render {:event (assoc data :facts facts)}) 2)
+        details (nth header 3)]
+    (is (= :dl (first details)))
+    (is (= "Race details" (get-in details [1 :aria-label])))
+    (is (= [["Format" "Timed · 24 hours"]
+            ["Lap distance" "0.4 km"]
+            ["Runners" "121"]
+            ["Timezone" "Europe/Madrid"]]
+           (mapv (fn [item]
+                   [(last (nth item 2)) (last (nth item 3))])
+                 (drop 2 details)))))
+  (let [header (nth (render {}) 2)]
+    (is (nil? (nth header 3)))))
+
 (deftest standings-table-test
   (let [hiccup (render {})
         table (last hiccup)

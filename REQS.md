@@ -22,9 +22,9 @@ The home page shows the races onboarded into the system, newest first.
 ## R2. Race page for onboarded races (✅ DONE)
 
 Clicking a race on the home page opens its race page by slug. The header shows
-the race name, date, flag + city, country, and the source results link. It
-is followed by the standings table (R3). The stub catalog fixtures remain
-reachable by direct URL.
+the race name, date, flag + city, country, and the source results link, followed
+by race details (R12). It is followed by the standings table (R3). The stub
+catalog fixtures remain reachable by direct URL.
 
 ## R3. Race standings table (✅ DONE)
 
@@ -182,3 +182,11 @@ eight geometric bands
 spanning the 5th to 95th percentile of the displayed blocks across all runners,
 with the computed pace ranges named in the legend. The bands follow the
 selected block size and time cursor and are independent of the runner.
+
+## R12. Race overview details (✅ DONE)
+
+The race header shows race details below the date, location, and results link:
+the format and duration (for example `Timed · 24 hours` or `Backyard ultra`),
+the lap distance derived from the standings' cumulative lap distances when
+available (for example `0.4 km`), the runner count, and the race timezone.
+Details without available data are omitted.

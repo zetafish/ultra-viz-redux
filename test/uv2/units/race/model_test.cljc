@@ -169,4 +169,36 @@
                                   :race/rules {:rules/format :timed
                                                :rules/duration-h 24})]
                           [] "test-2027" identity))))
-  (is (nil? (:duration-h (model/page-data races [] "test-2027" identity)))))
+  (is (nil? (:duration-h (model/page-data races [] "test-2027" identity))))
+  (is (= "Europe/Madrid"
+         (:tz (model/page-data
+               [(assoc (first races) :race/tz "Europe/Madrid")]
+               [] "test-2027" identity)))))
+
+(deftest lap-distance-km-test
+  (let [row (fn [& km] {:standing/lap-km (vec km)})]
+    (is (= 0.4 (model/lap-distance-km
+                [(row 0.4 0.8 1.2)
+                 (row 0.4 0.8)])))
+    (is (= 1.479 (model/lap-distance-km
+                  [(row 1.479 2.958 4.437)])))
+    (is (= 6.7 (model/lap-distance-km
+                [(row 6.7 13.41 20.11)
+                 (row 6.7 13.41)])))
+    (is (nil? (model/lap-distance-km [])))
+    (is (nil? (model/lap-distance-km [{:standing/lap-km []}])))
+    (is (nil? (model/lap-distance-km nil)))))
+
+(deftest race-facts-test
+  (let [rows [{:standing/lap-km [0.4 0.8 1.2]}
+              {:standing/lap-km [0.4 0.8]}]
+        event {:format :timed :duration-h 24 :tz "Europe/Madrid"}]
+    (is (= [{:label "Format" :value "Timed · 24 hours"}
+            {:label "Lap distance" :value "0.4 km"}
+            {:label "Runners" :value "2"}
+            {:label "Timezone" :value "Europe/Madrid"}]
+           (model/race-facts event rows)))
+    (is (= [{:label "Format" :value "Backyard ultra"}]
+           (model/race-facts {:format :byu} nil)))
+    (is (= [{:label "Format" :value "Timed"}]
+           (model/race-facts {:format :timed} nil)))))

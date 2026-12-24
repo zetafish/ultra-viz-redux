@@ -84,6 +84,8 @@
           event (model/page-data races events slug format/date)
           standings @(rf/subscribe [:uv2.core/standings slug])
           raw (:data standings)
+          event (when event
+                  (assoc event :facts (model/race-facts event raw)))
           race-max (model/race-max event raw)
           t (when (some? t) (max 0 (min t race-max)))
           folded (if (some? t)

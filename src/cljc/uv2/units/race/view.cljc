@@ -4,7 +4,24 @@
             [uv2.units.race.model :as model]
             [uv2.view.flag :as flag]))
 
-(defn- header [{:keys [name date place results-url] flag-src :flag}]
+(defn- race-facts [facts]
+  (when (seq facts)
+    (into [:dl {:aria-label "Race details"
+                :style {:display "flex"
+                        :flex-wrap "wrap"
+                        :align-items "baseline"
+                        :gap "0.25rem 1.25rem"
+                        :margin "0.5rem 0 0"
+                        :font-size "0.9rem"}}]
+          (for [{:keys [label value]} facts]
+            ^{:key label}
+            [:div {:style {:display "flex"
+                           :align-items "baseline"
+                           :gap "0.35rem"}}
+             [:dt {:style {:color "var(--faint)"}} label]
+             [:dd {:style {:margin 0}} value]]))))
+
+(defn- header [{:keys [name date place results-url facts] flag-src :flag}]
   [:<>
    [:h1 name]
    [:div {:style {:display "flex"
@@ -19,7 +36,8 @@
            :target "_blank"
            :rel "noopener noreferrer"
            :style {:color "var(--link)" :text-decoration "underline"}}
-       "Official results ↗"])]])
+       "Official results ↗"])]
+   (race-facts facts)])
 
 (def ^:private cell
   {:padding "0.1rem 0.6rem"
