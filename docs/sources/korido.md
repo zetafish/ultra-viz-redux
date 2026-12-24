@@ -172,20 +172,40 @@ the cutoff: for 2026 bib 24 the chart says `10:53` while the table row says
 row says `07:31`. Treat the table as canonical; do not use the chart for
 passing times or progress.
 
-## Normalization notes for an adapter
+## Adapter normalization
 
+Adapter: `uv2.adapters.source.korido` (source type `:event/korido`).
+
+- `:source/event-id` is `rc` (for example `3600` for 2026, `2600` for 2025);
+  `:source/page` is the event slug from the result URL (`2026EMU6`). The result
+  URL is `https://korido.hu/{page}_result`.
+- Fetch creates a session, passes `/VH` with the `verify` form, gets the result
+  page shell, the result table, and one laps page per runner. It reuses previous
+  laps for runners whose result-table `Km` is unchanged.
+- Result table columns are located by header name (2025 has no `Gender` and has
+  a `Certificate` column; 2026 has `Gender` and no certificate).
 - Keep bibs as strings end to end; URL-encode them in the laps URL.
-- Map `ReadTime` (local time, event timezone) to the passing time; `Full time`
-  is a clipped elapsed value at the cutoff and matches `ReadTime` minus race
-  start only for non-clipped rows.
-- A row whose `Lap length` differs from `898.20` is a partial lap. The result
-  table's `Km` equals the last lap row's cumulative `Km`.
+- Runner `:runner/total-laps` is the `Laps` header (completed full laps), not
+  the number of table rows. `:runner/rest-m` is the rounded length of a partial
+  final row when the last lap is shorter than a full lap, otherwise `0`.
+  `:runner/total-km` comes from the result table `Km`.
+- Every lap row becomes a passing (`point-id "loop"`, `n` = lap, `at` from
+  `ReadTime` in the race timezone, `elapsed-s` from `Full time`, `laps-s` from
+  `Lap time`, `km` from cumulative `Km`), including a partial final row. That
+  mirrors the corredors adapter, where a runner can have one more passing than
+  completed laps.
+- Sex falls back to the category prefix or the country suffix when the 2025
+  table has no `Gender` column. Country strips the `_M`/`_W` suffix and converts
+  alpha-3 to alpha-2 where known.
+- `:event-over` is true when the page shell contains the Hungarian finished
+  message (`A futam befejeződött`).
 - The event has no per-runner status flag; the last lap row plus `Laps` header
   is the only progress data. Finished-at-cutoff can be inferred from a partial
   final lap at `144:00:00`, but there is no explicit DNF marker.
-- Category and country fields carry redundant sex information; the separate
-  `Gender` column is `W`/`M` when present (2026), absent in 2025.
-- Expect column-set and `rc` differences between years; read `rc` from the
-  page JS and parse result headers/links rather than using fixed positions.
 - The page's displayed event name, date, and lap length are only in HTML text
   on the page; `getResultTable.php` returns only the table fragment.
+- Prefill reads the event title, date range, city, duration (`144H`), and `rc`
+  from the page shell. It uses the title part before ` / ` (minus a leading
+  roman numeral) for the name and slug, so 2025 becomes `EMU 6-DAY RACE 2025:
+  144 hours` / `emu-6-day-race-2025-timed-144`. Start time is inferred as 12:00
+  in `Europe/Budapest` and flagged for review.

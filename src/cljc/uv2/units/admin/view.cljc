@@ -85,7 +85,7 @@
       [:input {:id "import-url"
                :type "url"
                :value (or import-url "")
-               :placeholder "https://my.raceresult.com/336870/results or https://activitats.corredors.cat/24hores/live/2024.php"
+               :placeholder "https://my.raceresult.com/336870/results, https://activitats.corredors.cat/24hores/live/2024.php or https://korido.hu/2026EMU6_result"
                :on-change on-url-change
                :style (assoc input-style :flex 1)}]
       [:button {:type "submit"
@@ -153,16 +153,21 @@
       (select-field {:field :source/type :label "Source"
                      :value (:source/type form)
                      :options [["event/raceresult" "raceresult"]
-                               ["event/corredors" "corredors.cat"]]
+                               ["event/corredors" "corredors.cat"]
+                               ["event/korido" "korido.hu"]]
                      :on-change on-change})
       (field {:field :source/event-id :label "Source event id"
-              :value (:source/event-id form) :placeholder "999999"
+              :value (:source/event-id form)
+              :placeholder (if (= "event/korido" (:source/type form))
+                             "3600"
+                             "999999")
               :error (:source/event-id errors) :on-change on-change})
       (field {:field :source/page :label "Source page"
               :value (:source/page form)
-              :placeholder (if (= "event/corredors" (:source/type form))
-                             "01"
-                             "results")
+              :placeholder (cond
+                             (= "event/corredors" (:source/type form)) "01"
+                             (= "event/korido" (:source/type form)) "2026EMU6"
+                             :else "results")
               :error (:source/page errors) :on-change on-change})
       (when (= "event/raceresult" (:source/type form))
         (field {:field :source/list :label "Source list (optional)"

@@ -11,10 +11,12 @@
   "Derives the onboarding form from a published results URL.
   fetch-metadata takes a parsed URL and returns the source metadata:
   raceresult {:config ... :ld ...}; corredors.cat {:compe-id ... :races ...
-  :default-race ...}."
+  :default-race ...}; korido.hu {:rc ... :event-name ... :date ... :city ...
+  :country ... :duration-h ...}."
   [fetch-metadata url]
   (let [rr (admin/parse-publish-url url)
-        cr (admin/parse-corredors-url url)]
+        cr (admin/parse-corredors-url url)
+        kr (admin/parse-korido-url url)]
     (cond
       (and rr (raceresult-host? (:host rr)))
       (let [{:keys [config ld]} (fetch-metadata rr)]
@@ -22,6 +24,9 @@
 
       cr
       (admin/derive-corredors-form cr (fetch-metadata cr))
+
+      kr
+      (admin/derive-korido-form kr (fetch-metadata kr))
 
       :else
       (throw (ex-info "invalid source URL"

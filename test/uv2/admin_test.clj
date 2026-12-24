@@ -612,6 +612,31 @@
            (get-in body [:form :race/slug])))
     (is (= ["race/slug" "race/started-at" "race/tz"] (:review body)))))
 
+(deftest prefill-korido-derives-form
+  (let [parsed (atom nil)
+        handler (prefill-handler (fn [p]
+                                   (reset! parsed p)
+                                   {:rc 2600
+                                    :event-name "EMU 6-DAY RACE / HUNGARIAN NATIONAL CHAMPIONSHIP 2025"
+                                    :date "2025-09-04"
+                                    :city "Balatonfüred"
+                                    :country "HUN"
+                                    :duration-h 144}))
+        resp (post-prefill handler
+                           {:url "https://korido.hu/2025EMU6_result"})
+        body (body resp)]
+    (is (= 200 (:status resp)))
+    (is (= :korido (:source @parsed)))
+    (is (= "2025EMU6" (:page @parsed)))
+    (is (= "event/korido" (get-in body [:form :source/type])))
+    (is (= "2600" (get-in body [:form :source/event-id])))
+    (is (= "2025EMU6" (get-in body [:form :source/page])))
+    (is (= "EMU 6-DAY RACE 2025: 144 hours"
+           (get-in body [:form :race/name])))
+    (is (= "emu-6-day-race-2025-timed-144"
+           (get-in body [:form :race/slug])))
+    (is (= ["race/slug" "race/started-at" "race/tz"] (:review body)))))
+
 (deftest prefill-rejects-invalid-url
   (let [handler (prefill-handler (fn [_] (throw (ex-info "should not fetch" {}))))]
     (is (= 400 (:status (post-prefill handler {:url "not a url"}))))
@@ -621,7 +646,9 @@
     (is (= 400 (:status (post-prefill handler
                                       {:url "https://activitats.corredors.cat/other"}))))
     (is (= 400 (:status (post-prefill handler
-                                      {:url "https://evil.test/24hores/live/2024.php"}))))))
+                                      {:url "https://evil.test/24hores/live/2024.php"}))))
+    (is (= 400 (:status (post-prefill handler
+                                      {:url "https://evil.test/2026EMU6_result"}))))))
 
 (deftest prefill-fetch-failure-is-bad-gateway
   (let [handler (prefill-handler (fn [_] (throw (ex-info "boom" {}))))

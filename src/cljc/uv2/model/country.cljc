@@ -7,10 +7,12 @@
    "CHE" "CH" "AUT" "AT" "POL" "PL" "CZE" "CZ" "SVK" "SK" "HUN" "HU"
    "SWE" "SE" "NOR" "NO" "DEN" "DK" "DNK" "DK" "FIN" "FI" "IRL" "IE"
    "POR" "PT" "PRT" "PT" "JPN" "JP" "AUS" "AU" "ARG" "AR" "UKR" "UA"
-   "BGR" "BG" "BRA" "BR" "TUR" "TR" "MEX" "MX" "CHN" "CN" "KOR" "KR"
-   "IND" "IN" "RSA" "ZA" "RUS" "RU" "GRC" "GR" "ROU" "RO" "SVN" "SI"
-   "HRV" "HR" "SRB" "RS" "ISL" "IS" "EST" "EE" "LVA" "LV" "LTU" "LT"
-   "NZL" "NZ" "ISR" "IL" "COL" "CO" "CHL" "CL" "PER" "PE" "URY" "UY"})
+   "BGR" "BG" "BUL" "BG" "BRA" "BR" "TUR" "TR" "MEX" "MX" "CHN" "CN"
+   "KOR" "KR" "IND" "IN" "RSA" "ZA" "RUS" "RU" "GRC" "GR" "GRE" "GR"
+   "ROU" "RO" "SVN" "SI" "SLO" "SI" "HRV" "HR" "CRO" "HR" "SRB" "RS"
+   "ISL" "IS" "EST" "EE" "LVA" "LV" "LTU" "LT" "NZL" "NZ" "ISR" "IL"
+   "COL" "CO" "CHL" "CL" "PER" "PE" "URY" "UY" "PHI" "PH" "INA" "ID"
+   "TPE" "TW"})
 
 (def ^:private iso2->alpha3
   {"NL" "NED" "BE" "BEL" "DE" "GER" "FR" "FRA" "GB" "GBR" "US" "USA"

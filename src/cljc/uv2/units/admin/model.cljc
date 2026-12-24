@@ -54,6 +54,7 @@
 
 (def ^:private raceresult-types #{:event/raceresult "event/raceresult"})
 (def ^:private corredors-types #{:event/corredors "event/corredors"})
+(def ^:private korido-types #{:event/korido "event/korido"})
 
 (defn- source-url [{:source/keys [type event-id page list contest]}]
   (cond
@@ -69,7 +70,11 @@
          (not (str/blank? (str event-id))))
     (str "https://activitats.corredors.cat/24hores/live/?compe="
          event-id "&race=" (if (str/blank? (str page)) "01" page)
-         "&lang=en_US")))
+         "&lang=en_US")
+
+    (and (contains? korido-types type)
+         (not (str/blank? (str page))))
+    (str "https://korido.hu/" page "_result")))
 
 (defn page-data [races ->date now-ms]
   {:rows (mapv (fn [race]
@@ -284,6 +289,20 @@
          :contest contest
          :list list-id}))))
 
+(def ^:private korido-url-re
+  #"(?i)^(?:https?://)?(?:www\.)?korido\.hu/([A-Za-z0-9_-]+)_result/?$")
+
+(defn parse-korido-url
+  "Parses a korido.hu result URL like https://korido.hu/2026EMU6_result.
+  Returns {:source :korido :host \"korido.hu\" :page \"2026EMU6\"} or nil."
+  [s]
+  (when-let [s (some-> s str str/trim not-empty)]
+    (let [base (first (str/split s #"[?#]" 2))]
+      (when-let [[_ page] (re-find korido-url-re base)]
+        {:source :korido
+         :host "korido.hu"
+         :page page}))))
+
 (def ^:private corredors-url-re
   #"(?i)^(?:https?://)?([^/]+)(/24hores/live/[^?#]*)(?:\?([^#]*))?")
 
@@ -439,6 +458,61 @@
                       :race/country "ESP"
                       :race/city "Barcelona"
                       :race/tz (get country-tz "ESP")}
+               name (assoc :race/name name)
+               slug (assoc :race/slug slug)
+               start (assoc :race/started-at start))
+        message (if (seq review)
+                  (str "Imported " (or name "event") ". Confirm "
+                       (str/join ", " (map review-labels review)) ".")
+                  (str "Imported " (or name "event") "."))]
+    {:form form :review review :message message}))
+
+(defn- korido-short-name
+  "The page title often has a long championship subtitle after a slash; keep
+  the first part and drop a leading roman-numeral edition like \"XV.\"."
+  [event-name]
+  (when-let [s (text event-name)]
+    (let [head (-> s
+                   (str/split #"\s+/\s+" 2)
+                   first
+                   str/trim)
+          head (str/replace head #"(?i)^[IVXLC]+\.?\s+" "")]
+      (text head))))
+
+(defn derive-korido-form
+  "Builds form updates from a parsed korido.hu URL and page metadata
+  {:rc <int> :event-name ... :date \"YYYY-MM-DD\" :city ... :country ...
+   :duration-h ...}."
+  [parsed metadata]
+  (let [rc (:rc metadata)
+        page (:page parsed)
+        date (:date metadata)
+        year (some-> date (subs 0 4))
+        event-name (or (korido-short-name (:event-name metadata))
+                       (:event-name metadata))
+        duration (:duration-h metadata)
+        name (race-name event-name year duration)
+        base-slug (some-> event-name slugify not-empty)
+        dated-slug (cond
+                     (nil? base-slug) nil
+                     (or (nil? year) (str/ends-with? base-slug year)) base-slug
+                     :else (str base-slug "-" year))
+        slug (when dated-slug
+               (str dated-slug (when duration (str "-timed-" duration))))
+        start (when date (str date "T12:00"))
+        country (or (:country metadata) "HUN")
+        review (cond-> [:race/slug :race/started-at :race/tz]
+                 (nil? duration) (conj :rules/duration-h))
+        form (cond-> {:source/type "event/korido"
+                      :source/event-id (some-> rc str)
+                      :source/page page
+                      :source/list ""
+                      :source/contest ""
+                      :rules/format "timed"
+                      :rules/duration-h (or (some-> duration str) "")
+                      :race/country country
+                      :race/city (or (:city metadata) "")
+                      :race/tz (get country-tz country)}
                name (assoc :race/name name)
                slug (assoc :race/slug slug)
                start (assoc :race/started-at start))

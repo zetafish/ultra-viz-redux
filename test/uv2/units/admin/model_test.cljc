@@ -68,6 +68,14 @@
                                          :source/list "5E0213"
                                          :source/contest "1"}}]
                          identity 0))))))
+  (is (= "https://korido.hu/2026EMU6_result"
+         (:source-url
+          (first (:rows (model/page-data
+                         [{:race/id 1
+                           :race/source {:source/type :event/korido
+                                         :source/event-id 3600
+                                         :source/page "2026EMU6"}}]
+                         identity 0))))))
   (is (nil? (:source-url
              (first (:rows (model/page-data
                             [{:race/id 1
@@ -253,6 +261,48 @@
              "https://example.com/24hores/live/2024.php")))
   (is (nil? (model/parse-corredors-url
              "https://activitats.corredors.cat/other"))))
+
+(deftest parse-korido-url-test
+  (is (= {:source :korido
+          :host "korido.hu"
+          :page "2026EMU6"}
+         (model/parse-korido-url "https://korido.hu/2026EMU6_result")))
+  (is (= {:source :korido
+          :host "korido.hu"
+          :page "2025EMU6"}
+         (model/parse-korido-url "https://korido.hu/2025EMU6_result?team=1")))
+  (is (nil? (model/parse-korido-url "https://korido.hu/2026EMU6")))
+  (is (nil? (model/parse-korido-url "https://example.com/2026EMU6_result"))))
+
+(def ^:private korido-metadata
+  {:rc 2600
+   :event-name "EMU 6-DAY RACE / HUNGARIAN NATIONAL CHAMPIONSHIP 2025"
+   :date "2025-09-04"
+   :city "Balatonfüred"
+   :country "HUN"
+   :duration-h 144})
+
+(deftest derive-korido-form-test
+  (let [derived (model/derive-korido-form
+                 (model/parse-korido-url "https://korido.hu/2025EMU6_result")
+                 korido-metadata)]
+    (is (= {:source/type "event/korido"
+            :source/event-id "2600"
+            :source/page "2025EMU6"
+            :source/list ""
+            :source/contest ""
+            :rules/format "timed"
+            :rules/duration-h "144"
+            :race/name "EMU 6-DAY RACE 2025: 144 hours"
+            :race/slug "emu-6-day-race-2025-timed-144"
+            :race/started-at "2025-09-04T12:00"
+            :race/country "HUN"
+            :race/city "Balatonfüred"
+            :race/tz "Europe/Budapest"}
+           (:form derived)))
+    (is (= [:race/slug :race/started-at :race/tz] (:review derived)))
+    (is (= "Imported EMU 6-DAY RACE 2025: 144 hours. Confirm slug, start time, timezone."
+           (:message derived)))))
 
 (def ^:private sample-config
   {"eventname" "24hrs Sittard"

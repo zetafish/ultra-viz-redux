@@ -16,6 +16,10 @@
   (is (= "https://my.raceresult.com/272873/results"
          (event/results-url {:event/source {:source/type "event/raceresult"
                                             :source/event-id 272873}})))
+  (is (= "https://korido.hu/2026EMU6_result"
+         (event/results-url {:event/source {:source/type "event/korido"
+                                            :source/event-id 3600
+                                            :source/page "2026EMU6"}})))
   (is (nil? (event/results-url {:event/source {:source/type "other"
                                                :source/event-id 1}})))
   (is (nil? (event/results-url {}))))

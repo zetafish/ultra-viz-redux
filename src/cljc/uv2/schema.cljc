@@ -59,7 +59,14 @@
                        [:source/event-id :int]
                        [:source/page :string]
                        [:source/list {:optional true} :string]
-                       [:source/contest {:optional true} :string]]]])
+                       [:source/contest {:optional true} :string]]]
+    [:event/korido [:map
+                    [:source/id {:optional true} Id]
+                    [:source/type :keyword]
+                    [:source/event-id :int]
+                    [:source/page :string]
+                    [:source/list {:optional true} :string]
+                    [:source/contest {:optional true} :string]]]])
 
 (def Rules
   [:multi {:dispatch :rules/format}

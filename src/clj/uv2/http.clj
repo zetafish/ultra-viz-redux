@@ -7,6 +7,7 @@
             [ring.middleware.resource :refer [wrap-resource]]
             [ring.util.response :as response]
             [uv2.adapters.source.corredors :as corredors]
+            [uv2.adapters.source.korido :as korido]
             [uv2.adapters.source.raceresult :as raceresult]
             [uv2.adapters.standings.fake :as fixtures]
             [uv2.adapters.store.race :as race-store]
@@ -179,8 +180,9 @@
   (response/not-found {:error "not found"}))
 
 (defn- default-prefill-metadata [parsed]
-  (if (= :corredors (:source parsed))
-    (corredors/fetch-prefill-metadata parsed)
+  (case (:source parsed)
+    :corredors (corredors/fetch-prefill-metadata parsed)
+    :korido (korido/fetch-prefill-metadata parsed)
     (raceresult/fetch-prefill-metadata parsed)))
 
 (defn make-handler [{:keys [race-store snapshot-store make-source fetch-metadata]

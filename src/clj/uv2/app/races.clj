@@ -107,7 +107,8 @@
   (let [s (:race/source race)]
     (cond-> {:source/type (:source/type s)
              :event-id (:source/event-id s)
-             :page (:source/page s)}
+             :page (:source/page s)
+             :tz (:race/tz race)}
       (not (str/blank? (:source/list s))) (assoc :list (:source/list s))
       (not (str/blank? (:source/contest s))) (assoc :contest (:source/contest s)))))
 
