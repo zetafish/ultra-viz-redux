@@ -64,6 +64,7 @@
                       :standing/lap-paces [300 320 280])
         page (model/page-data [] events "a" runner (constantly "DATE"))]
     (is (= {:points [[300 300] [620 320] [900 280]]
+            :pace-window 1
             :slow-indices []
             :pauses []
             :x-max 900
@@ -125,6 +126,29 @@
             {:slow? true :points [[900 26.333] [7900 5.0]]}]
            (:projected-runs chart)))
     (is (= [[900 7900]] (:pauses chart)))))
+
+(deftest pace-chart-rolling-window-test
+  (let [primary (assoc runner
+                       :standing/lap-seconds [120 140 100 160 130]
+                       :standing/lap-paces [300 350 250 400 325])
+        other {:runner/id "bert"
+               :runner/name "Bert"
+               :standing/lap-seconds [120 120 120]
+               :standing/lap-paces [300 300 300]}
+        chart (:chart (model/page-data [] events "a" primary
+                                       (constantly "DATE") [other] 2))]
+    (is (= 2 (:pace-window chart)))
+    (is (= [[120 300.0] [260 325.0] [360 300.0] [520 325.0] [650 362.5]]
+           (:points chart)))
+    (is (= [300.0 362.5 120] ((juxt :pace-min :pace-max (comp first :fastest))
+                              chart)))
+    (is (= [[120 300.0] [240 300.0] [360 300.0]]
+           (:points (first (:compares chart)))))
+    (is (= [[120 0.4] [260 0.8] [360 1.2] [520 1.6] [650 2.0]]
+           (:distance-points chart)))
+    (is (= 1 (:pace-window (:chart
+                             (model/page-data [] events "a" primary
+                                              (constantly "DATE") nil 0)))))))
 
 (deftest pace-chart-compare-test
   (let [primary (assoc runner

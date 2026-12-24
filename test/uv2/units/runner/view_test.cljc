@@ -95,6 +95,22 @@
                                             :chart-mode :gap}) 2) 2)))))
     (is (= (last (render {})) (last hiccup)))))
 
+(deftest pace-window-control-test
+  (let [section (nth (render {:chart [:div "chart"]}) 2)
+        control (nth section 4)
+        input (nth control 3)]
+    (is (= "Rolling window" (last (nth control 2))))
+    (is (= "pace-window" (get-in input [1 :id])))
+    (is (= "number" (get-in input [1 :type])))
+    (is (= 1 (get-in input [1 :value])))
+    (is (= "lap" (last (nth control 4))))
+    (is (= 5 (get-in (nth (nth (render {:chart [:div "chart"]
+                                         :pace-window 5}) 2) 4)
+                     [3 1 :value]))))
+  (is (nil? (nth (nth (render {:chart [:div "chart"]
+                               :chart-mode :projection}) 2)
+                 4))))
+
 (deftest states-test
   (is (= [:p "Loading runner..."]
          (nth (render {:page nil :state {:loading? true}}) 1)))

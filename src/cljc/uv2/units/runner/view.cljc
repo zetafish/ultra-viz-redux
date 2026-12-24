@@ -77,8 +77,35 @@
                    :aria-hidden "true"}]
            [:span name]])))
 
+(defn- parse-window [value]
+  #?(:clj (try (Long/parseLong (str value))
+               (catch Exception _ nil))
+     :cljs (let [n (js/parseInt value 10)]
+             (when-not (js/isNaN n) n))))
+
+(defn- pace-window-control [pace-window on-pace-window]
+  (let [current (max 1 (or pace-window 1))]
+    [:div {:style {:display "flex"
+                   :align-items "center"
+                   :gap "0.4rem"
+                   :margin-bottom "0.5rem"
+                   :font-size "0.9rem"
+                   :color "var(--muted)"}}
+     [:label {:for "pace-window"} "Rolling window"]
+     [:input {:id "pace-window"
+              :type "number"
+              :min 1
+              :step 1
+              :value current
+              :on-change (fn [e]
+                           (let [n (parse-window (.. e -target -value))]
+                             (when (and on-pace-window n (pos? n))
+                               (on-pace-window n))))}]
+     [:span (if (= current 1) "lap" "laps")]]))
+
 (defn runner-view [{:keys [race-href page state chart chart-mode on-chart-mode
-                           runner-select compare-select legend]}]
+                           runner-select compare-select legend pace-window
+                           on-pace-window]}]
   (let [views (fmt/runner-views (:format page))
         mode (fmt/resolve-view views (or chart-mode :pace))]
     [:<>
@@ -92,6 +119,8 @@
           (chart-switch views mode on-chart-mode))
         (when (seq legend)
           (series-legend legend))
+        (when (= :pace mode)
+          (pace-window-control pace-window on-pace-window))
         chart])
      (when page
        (stats (:stats page)))]))

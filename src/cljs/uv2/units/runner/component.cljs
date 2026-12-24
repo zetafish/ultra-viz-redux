@@ -145,7 +145,7 @@
         sign (cond (pos? v) "+" (neg? v) "-" :else "")]
     (str sign (.toFixed (js/Math.abs v) 1) " km")))
 
-(defn- tooltip-row [mode race-seconds {:keys [name points]} elapsed]
+(defn- tooltip-row [mode race-seconds pace-window {:keys [name points]} elapsed]
   (let [idx (nearest-index points elapsed)
         [lap-elapsed value] (nth points idx)
         prev (when (pos? idx) (nth points (dec idx)))
@@ -163,13 +163,15 @@
            (gap-text value))
       (str "<b>Lap " (inc idx) "</b> · " name " · "
            (time/pace (- lap-elapsed prev-elapsed)) " · "
-           (time/pace value) "/km"))))
+           (time/pace value) "/km"
+           (when (> pace-window 1)
+             (str " (" pace-window "-lap rolling)"))))))
 
-(defn- tooltip-html [mode race-seconds infos params]
+(defn- tooltip-html [mode race-seconds pace-window infos params]
   (let [{:keys [axisValue value]} (first (js->clj params :keywordize-keys true))
         elapsed (or axisValue (first value))]
     (->> infos
-         (map #(tooltip-row mode race-seconds % elapsed))
+         (map #(tooltip-row mode race-seconds pace-window % elapsed))
          (str/join "<br/>"))))
 
 (defn- km-axis [v]
@@ -193,12 +195,14 @@
                              projected-points projected-runs
                              projected-min projected-max projected-interval
                              race-seconds pauses x-axis-max x-interval
-                             pace-min pace-max pace-over fastest compares]}
+                             pace-min pace-max pace-over fastest compares
+                             pace-window]}
                      name mode]
   (let [projection? (= :projection mode)
         distance? (= :distance mode)
         gap? (= :gap mode)
         pace? (= :pace mode)
+        pace-window (max 1 (or pace-window 1))
         y-min (if (= pace-min pace-max) (dec pace-min) pace-min)
         y-max (if (= pace-min pace-max) (inc pace-max) pace-max)
         muted (css-var "--muted")
@@ -221,6 +225,8 @@
                                 :distance distance-runs
                                 []))
                     " Dotted segments mark laps slower than three times the median, such as stops.")
+        rolling-note (when (and pace? (> pace-window 1))
+                       (str " Pace is a " pace-window "-lap rolling average."))
         pause-note (when (seq pauses) " Gray bands mark pauses.")
         pause (pause-area pauses)
         info-points (fn [points distance-points projected-points]
@@ -371,7 +377,7 @@
                                    (str "Lap pace over elapsed time for " name
                                         compare-note
                                         ". An open circle marks the fastest lap."
-                                        over-note pause-note))}
+                                        rolling-note over-note pause-note))}
          :grid #js {:left 8 :right 16 :top (if projection? 30 16) :bottom 8
                     :containLabel true}
          :tooltip #js {:trigger "axis"
@@ -380,7 +386,8 @@
                        :textStyle #js {:color text}
                        :formatter (fn [params]
                                     (when (pos? (alength params))
-                                      (tooltip-html mode race-seconds infos params)))}
+                                      (tooltip-html mode race-seconds pace-window
+                                                    infos params)))}
          :xAxis #js {:type "value"
                      :min 0
                      :max x-axis-max
@@ -425,6 +432,7 @@
 
 (def ^:private chart-mode-key "uv2.runner.chart-mode")
 (def ^:private chart-modes #{:pace :projection :distance :gap})
+(def ^:private pace-window-key "uv2.runner.pace-window")
 
 (defn- stored-chart-mode []
   (try
@@ -438,6 +446,17 @@
 (defn- store-chart-mode! [mode]
   (try
     (js/localStorage.setItem chart-mode-key (name mode))
+    (catch :default _ nil)))
+
+(defn- stored-pace-window []
+  (try
+    (let [n (js/parseInt (js/localStorage.getItem pace-window-key) 10)]
+      (if (and (not (js/isNaN n)) (pos? n)) n 1))
+    (catch :default _ 1)))
+
+(defn- store-pace-window! [n]
+  (try
+    (js/localStorage.setItem pace-window-key (str n))
     (catch :default _ nil)))
 
 (def ^:private compare-key-prefix "uv2.runner.compare/")
@@ -586,6 +605,7 @@
 
 (defn page [slug runner-id]
   (r/with-let [chart-mode (r/atom (stored-chart-mode))
+               pace-window (r/atom (stored-pace-window))
                compare-ids (r/atom (without-id (stored-compares slug) runner-id))
                owner-slug (r/atom slug)]
     (r/after-render
@@ -610,7 +630,7 @@
                                    options)
           compare-rows (keep (fn [id] (standing-row rows id)) selected-ids)
           page (model/page-data races events slug runner format/date
-                                compare-rows)
+                                compare-rows @pace-window)
           active-mode (fmt/resolve-view (fmt/runner-views (:format page))
                                         @chart-mode)
           compares (:compares (:chart page))
@@ -671,4 +691,8 @@
         :on-chart-mode (fn [mode]
                          (reset! chart-mode mode)
                          (store-chart-mode! mode))
+        :pace-window @pace-window
+        :on-pace-window (fn [n]
+                          (reset! pace-window n)
+                          (store-pace-window! n))
         :state state}))))

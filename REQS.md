@@ -46,7 +46,9 @@ remain for fixture pages.
 
 ## R4.1. Runner pace view (✅ DONE)
 
-The chart's `Pace` view plots each lap's pace over elapsed time. The fastest lap
+The chart's `Pace` view plots pace over elapsed time with a configurable
+trailing rolling window of laps (default 1 lap, duration-weighted average over
+the available laps, persisted in `uv2.runner.pace-window`). The fastest point
 is marked, and stop laps are pinned to the top edge as labelled triangles and
 shaded as gray pause columns so they do not flatten the axis.
 

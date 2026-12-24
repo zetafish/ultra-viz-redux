@@ -44,6 +44,9 @@
 (defn- round-km [x]
   (/ (double (round-int (* 1000.0 x))) 1000.0))
 
+(defn- round-pace [x]
+  (/ (double (round-int (* 1000.0 x))) 1000.0))
+
 (defn- lap-distances [seconds paces]
   (mapv (fn [s p] (if (pos? p) (/ s p) 0.0)) seconds paces))
 
@@ -108,15 +111,31 @@
       (mapv double lap-km)
       (cumulative-distances (lap-distances seconds paces)))))
 
-(defn- pace-chart [runner]
+(defn- rolling-paces [seconds paces window]
+  (let [window (max 1 (or window 1))]
+    (if (<= window 1)
+      (vec paces)
+      (let [distances (lap-distances seconds paces)
+            sec-prefix (vec (reductions + 0.0 seconds))
+            dist-prefix (vec (reductions + 0.0 distances))]
+        (mapv (fn [i]
+                (let [start (max 0 (- (inc i) window))
+                      secs (- (nth sec-prefix (inc i)) (nth sec-prefix start))
+                      dist (- (nth dist-prefix (inc i)) (nth dist-prefix start))]
+                  (if (pos? dist) (round-pace (/ secs dist)) 0.0)))
+              (range (count seconds)))))))
+
+(defn- pace-chart [runner pace-window]
   (when-let [seconds (seq (:standing/lap-seconds runner))]
     (let [seconds (vec seconds)
+          window (max 1 (or pace-window 1))
           paces (effective-paces seconds (:standing/lap-paces runner))
+          rolling (rolling-paces seconds paces window)
           times (lap-times runner seconds)
           interval (chunky-interval (peek times))
           cum-distances (lap-cumulative-distances runner seconds paces)
           distance-points (mapv vector times cum-distances)
-          points (mapv vector times paces)
+          points (mapv vector times rolling)
           cap (* rest-factor (median paces))
           over? (some (fn [[_ pace]] (> pace cap)) points)
           inliers (if over? (filterv (fn [[_ pace]] (<= pace cap)) points) points)
@@ -130,13 +149,14 @@
                       (filter pos?)
                       (mapv (fn [i] [(nth times (dec i)) (nth times i)])))]
       {:points points
+       :pace-window window
        :distance-points distance-points
        :slow-indices slow-indices
        :pauses pauses
        :x-max (peek times)
        :x-axis-max (* interval 12)
        :x-interval interval
-       :pace-min (reduce min paces)
+       :pace-min (reduce min rolling)
        :pace-max (reduce max (map second inliers))
        :pace-over pace-over
        :fastest (reduce (fn [a b] (if (< (second b) (second a)) b a)) points)})))
@@ -167,10 +187,10 @@
                                 (distance-at compare-points elapsed)))])
         (union-times primary-points compare-points)))
 
-(defn- with-compares [chart compare-runners race-seconds]
+(defn- with-compares [chart compare-runners race-seconds pace-window]
   (when chart
     (let [others (vec (keep (fn [r]
-                              (when-let [c (pace-chart r)]
+                              (when-let [c (pace-chart r pace-window)]
                                 {:runner r :chart c}))
                             compare-runners))
           charts (into [chart] (map :chart others))
@@ -256,8 +276,10 @@
 
 (defn page-data
   ([races events slug runner ->date]
-   (page-data races events slug runner ->date nil))
+   (page-data races events slug runner ->date nil 1))
   ([races events slug runner ->date compare-runners]
+   (page-data races events slug runner ->date compare-runners 1))
+  ([races events slug runner ->date compare-runners pace-window]
    (when runner
      (let [race (find-race races slug)
            e (event/find-event events slug)
@@ -267,10 +289,11 @@
            format (or (some-> (get-in race [:race/rules :rules/format])
                               clojure.core/name
                               keyword)
-                      :timed)]
+                      :timed)
+           window (max 1 (or pace-window 1))]
        (when name
-         (let [chart (with-compares (pace-chart runner) compare-runners
-                       (race-seconds race))]
+         (let [chart (with-compares (pace-chart runner window) compare-runners
+                       (race-seconds race) window)]
            (cond-> {:name (:runner/name runner)
                     :flag (country/flag-src code)
                     :race name

@@ -53,6 +53,7 @@ component library, accessibility baseline, interaction model, i18n.
 | 0019 | Runner distance view                    | visual      | accepted |
 | 0020 | Runner gap view                         | visual      | accepted |
 | 0021 | Group laps into blocks in race pace strip | visual    | accepted |
+| 0022 | Rolling window for the runner pace chart | interaction | accepted |
 
 ## Template
 
