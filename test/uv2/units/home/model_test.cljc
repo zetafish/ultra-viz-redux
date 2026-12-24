@@ -18,6 +18,7 @@
     (is (= [{:key "1"
              :name "A"
              :city "Sittard"
+             :country "NED"
              :country-name "Netherlands"
              :flag "/flags/nl.svg"
              :href "/race/test-2027"
@@ -28,6 +29,7 @@
             {:key "2"
              :name "B"
              :city nil
+             :country nil
              :country-name ""
              :flag nil
              :href "/race/byu-2027"
@@ -53,6 +55,22 @@
          (model/type-options rows)))
   (is (= [] (model/type-options []))))
 
+(def ^:private country-rows
+  [{:key "1" :format :timed :length 24 :country "ESP"}
+   {:key "2" :format :timed :length 24 :country "NED"}
+   {:key "3" :format :timed :length 24 :country "HUN"}
+   {:key "4" :format :byu :length nil :country "ESP"}])
+
+(deftest country-options-test
+  (is (= [{:value "NED" :label "Netherlands" :flag "/flags/nl.svg"}
+          {:value "ESP" :label "Spain" :flag "/flags/es.svg"}]
+         (model/country-options
+          [{:country "ESP" :country-name "Spain" :flag "/flags/es.svg"}
+           {:country "NED" :country-name "Netherlands" :flag "/flags/nl.svg"}
+           {:country "ESP" :country-name "Spain" :flag "/flags/es.svg"}
+           {:country nil :country-name "" :flag nil}])))
+  (is (= [] (model/country-options []))))
+
 (deftest filter-rows-test
   (is (= ["1" "2" "3" "4"]
          (mapv :key (model/filter-rows rows {}))))
@@ -63,4 +81,13 @@
   (is (= ["4"]
          (mapv :key (model/filter-rows rows {:format :byu}))))
   (is (= ["1" "2" "3"]
-         (mapv :key (model/filter-rows rows {:format :timed :length nil})))))
+         (mapv :key (model/filter-rows rows {:format :timed :length nil}))))
+  (is (= ["1" "4"]
+         (mapv :key (model/filter-rows country-rows {:countries ["ESP"]}))))
+  (is (= ["1" "2" "4"]
+         (mapv :key (model/filter-rows country-rows
+                                       {:countries ["ESP" "NED"]}))))
+  (is (= ["1"]
+         (mapv :key (model/filter-rows country-rows
+                                       {:format :timed :length 24
+                                        :countries ["ESP"]})))))

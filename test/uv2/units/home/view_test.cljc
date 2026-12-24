@@ -58,3 +58,41 @@
     (is (= [false false true false]
            (mapv #(get-in % [1 :aria-pressed]) buttons)))
     (is (= [:p "No races match these filters."] (last hiccup)))))
+
+(deftest country-filter-test
+  (let [hiccup (view/home-view
+                {:rows []
+                 :loading? false
+                 :error nil
+                 :filter {:format nil :length nil :countries ["NED"]}
+                 :types [{:value {:format :timed :length 24} :label "24h"}]
+                 :countries [{:value "NED" :label "Netherlands"
+                              :flag "/flags/nl.svg"}
+                             {:value "ESP" :label "Spain"
+                              :flag "/flags/es.svg"}] ; alphabetical order
+                 :on-type identity
+                 :on-toggle-country identity
+                 :on-clear-countries identity
+                 :country-open? true
+                 :on-toggle-countries identity
+                 :on-close-countries identity})
+        bar (nth hiccup 2)
+        panel (first (filter #(and (vector? %)
+                                   (= "Country filter" (get-in % [1 :aria-label])))
+                             (tree-seq vector? seq bar)))
+        trigger (first (filter #(and (vector? %) (= :button (first %))
+                                     (get-in % [1 :aria-haspopup]))
+                               (tree-seq vector? seq bar)))
+        clear-button (first (filter #(and (vector? %) (= :button (first %))
+                                          (= "All countries" (last %)))
+                                    (tree-seq vector? seq panel)))
+        checks (filter #(and (vector? %) (= :input (first %)))
+                       (tree-seq vector? seq panel))
+        labels (filter #(and (vector? %) (= :span (first %)))
+                       (tree-seq vector? seq panel))]
+    (is (= "Countries (1)" (last trigger)))
+    (is (= "true" (get-in trigger [1 :aria-expanded])))
+    (is (= "All countries" (last clear-button)))
+    (is (= false (get-in clear-button [1 :disabled])))
+    (is (= [true false] (mapv #(get-in % [1 :checked]) checks)))
+    (is (= ["Netherlands" "Spain"] (mapv last labels)))))
