@@ -198,6 +198,180 @@
               (+ d0 (* (- d1 d0) (/ (- elapsed t0) (- t1 t0)))))
             (recur more)))))))
 
+(defn- time-at-distance [points target]
+  (let [points (vec (into [[0 0.0]] points))
+        n (count points)]
+    (loop [i 1]
+      (if (< i n)
+        (let [[t0 d0] (nth points (dec i))
+              [t1 d1] (nth points i)]
+          (if (>= d1 target)
+            (if (<= target d0)
+              t0
+              (if (= d1 d0)
+                t1
+                (+ t0 (* (- t1 t0) (/ (- target d0) (- d1 d0))))))
+            (recur (inc i))))
+        nil))))
+
+(defn- lap-points [runner seconds]
+  (let [times (lap-times runner seconds)
+        distances (lap-cumulative-distances runner seconds
+                                            (effective-paces
+                                             seconds
+                                             (:standing/lap-paces runner)))]
+    (mapv vector times distances)))
+
+(def ^:private early-timed-splits
+  [[21600 "6h"] [43200 "12h"] [64800 "18h"] [86400 "24h"]])
+
+(def ^:private distance-split-thresholds
+  [[42.195 "Marathon"]
+   [50 "50km"]
+   [80.4672 "50mi"]
+   [100 "100km"]
+   [160.9344 "100mi"]
+   [200 "200km"]
+   [250 "250km"]
+   [300 "300km"]])
+
+(defn- timed-split-specs [race runner]
+  (let [duration-s (some-> race :race/rules :rules/duration-h (* 3600))
+        max-s (or duration-s (:standing/time-seconds runner))
+        days (when max-s
+               (range 2 (inc (quot max-s 86400))))]
+    (->> (concat early-timed-splits
+                 (map (fn [d] [(* 86400 d) (str d "d")]) days))
+         (filter (fn [[seconds _]] (and max-s (<= seconds max-s)))))))
+
+(defn- distance-split-specs [max-km]
+  (when (and max-km (pos? max-km))
+    (let [extra (map (fn [km] [(double km) (str km "km")])
+                     (range 400 (inc (long (floor-int max-km))) 100))]
+      (filter (fn [[km _]] (<= km (+ max-km 1e-9)))
+              (concat distance-split-thresholds extra)))))
+
+(defn- split [kind label time-s km]
+  (let [time-s (round-int time-s)
+        km (round-km km)]
+    (cond-> {:label label
+             :kind kind
+             :time-seconds time-s
+             :km km}
+      (pos? km) (assoc :pace-s-per-km (round-int (/ time-s km))))))
+
+(defn- points-for-runner [runner]
+  (when-let [seconds (seq (:standing/lap-seconds runner))]
+    (lap-points runner (vec seconds))))
+
+(defn- covered-at [points final-km t]
+  (let [[last-t last-km] (peek points)]
+    (if (<= t last-t)
+      (distance-at points t)
+      (or final-km last-km))))
+
+(defn- timed-splits [race runner standings]
+  (when-let [points (points-for-runner runner)]
+    (let [primary-id (:runner/id runner)
+          final-km (or (:standing/km runner) (second (peek points)))
+          others (->> standings
+                      (remove #(= (:runner/id %) primary-id))
+                      (keep (fn [row]
+                              (when-let [pts (points-for-runner row)]
+                                {:points pts
+                                 :final-km (or (:standing/km row)
+                                               (second (peek pts)))}))))
+          specs (timed-split-specs race runner)]
+      (loop [specs specs
+             prev-time 0
+             prev-km 0.0
+             acc []]
+        (if-let [[t label] (first specs)]
+          (let [my-km (covered-at points final-km t)
+                other-kms (keep #(covered-at (:points %) (:final-km %) t)
+                                others)
+                leader-km (apply max my-km other-kms)
+                position (inc (count (filter #(> % my-km) other-kms)))
+                section-km (max 0.0 (- my-km prev-km))
+                section-time (- t prev-time)
+                section-pace (when (pos? section-km)
+                               (round-int (/ section-time section-km)))]
+            (recur (rest specs) t my-km
+                   (conj acc
+                         (cond-> {:label label
+                                  :kind :timed
+                                  :time-seconds t
+                                  :km (round-km my-km)
+                                  :section-km (round-km section-km)
+                                  :section-time-seconds section-time
+                                  :position position
+                                  :behind-leader-km
+                                  (round-km (max 0.0 (- leader-km my-km)))}
+                           section-pace
+                           (assoc :section-pace-s-per-km section-pace)))))
+          acc)))))
+
+(defn- distance-splits [runner standings]
+  (when-let [points (points-for-runner runner)]
+    (let [primary-id (:runner/id runner)
+          max-km (max (or (:standing/km runner) 0)
+                      (or (second (peek points)) 0))
+          others (->> standings
+                      (remove #(= (:runner/id %) primary-id))
+                      (keep points-for-runner))
+          specs (distance-split-specs max-km)]
+      (loop [specs specs
+             prev-km 0.0
+             prev-time 0
+             acc []]
+        (if-let [[km label] (first specs)]
+          (if-let [raw-time (time-at-distance points km)]
+            (let [time-s (round-int raw-time)
+                  other-times (keep #(some-> (time-at-distance % km) round-int)
+                                    others)
+                  leader-time (apply min time-s other-times)
+                  position (inc (count (filter #(< % time-s) other-times)))
+                  section-km (- km prev-km)
+                  section-time (- time-s prev-time)
+                  pace (when (pos? section-km)
+                         (round-int (/ section-time section-km)))]
+              (recur (rest specs) km time-s
+                     (conj acc
+                           (cond-> {:label label
+                                    :kind :distance
+                                    :km (round-km km)
+                                    :time-seconds time-s
+                                    :position position
+                                    :behind-leader-s
+                                    (max 0 (- time-s leader-time))
+                                    :section-km (round-km section-km)
+                                    :section-time-seconds section-time}
+                             pace (assoc :section-pace-s-per-km pace)))))
+            (recur (rest specs) prev-km prev-time acc))
+          acc)))))
+
+(defn splits
+  "Splits for a runner's lap history and the race standings. Returns
+  {:timed rows :distance rows}. Timed races use 6h, 12h, 18h, 24h, then daily
+  splits for the race duration, with section pace, position, and gap to the
+  leader. Distance splits use marathon, 50km, 50mi, 100km, 100mi, then
+  200/250/300/400... km up to the runner's covered distance, with time,
+  position, time behind the leader, section time, and section pace."
+  ([race runner] (splits race runner nil))
+  ([race runner standings]
+   (let [format (some-> race :race/rules :rules/format keyword)]
+     (cond
+       (= format :distance)
+       {:timed []
+        :distance (or (distance-splits runner standings) [])}
+
+       (= format :byu)
+       {:timed [] :distance []}
+
+       :else
+       {:timed (or (timed-splits race runner standings) [])
+        :distance (or (distance-splits runner standings) [])}))))
+
 (defn- union-times [a b]
   (vec (sort (distinct (concat (map first a) (map first b))))))
 
@@ -307,6 +481,10 @@
    (page-data races events slug runner ->date compare-runners pace-window 0))
   ([races events slug runner ->date compare-runners pace-window
     projection-window]
+   (page-data races events slug runner ->date compare-runners pace-window
+              projection-window nil))
+  ([races events slug runner ->date compare-runners pace-window
+    projection-window standings]
    (when runner
      (let [race (find-race races slug)
            e (event/find-event events slug)
@@ -318,15 +496,18 @@
                               keyword)
                       :timed)
            window (max 1 (or pace-window 1))
-          projection-window (max 0 (or projection-window 0))]
+           projection-window (max 0 (or projection-window 0))]
        (when name
          (let [chart (with-compares (pace-chart runner window projection-window)
                                     compare-runners (race-seconds race) window
-                                    projection-window)]
+                                    projection-window)
+               all-splits (when chart (splits race runner standings))]
            (cond-> {:name (:runner/name runner)
                     :flag (country/flag-src code)
                     :race name
                     :date (->date start)
                     :format format
                     :stats (stats runner)}
-             chart (assoc :chart chart))))))))
+             chart (assoc :chart chart
+                          :splits (:timed all-splits)
+                          :distance-splits (:distance all-splits)))))))))

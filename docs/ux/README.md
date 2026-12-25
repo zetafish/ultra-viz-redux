@@ -57,6 +57,8 @@ component library, accessibility baseline, interaction model, i18n.
 | 0023 | Trailing-lap average for the runner projection | interaction | accepted |
 | 0024 | Absolute lap-pace colors in the race strip    | visual      | accepted |
 | 0025 | Race overview details                         | content     | accepted |
+| 0026 | Race syncing indicator                        | interaction | proposed |
+| 0027 | Runner splits view                            | visual      | proposed |
 
 ## Template
 

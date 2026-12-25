@@ -39,7 +39,7 @@ Clicking a runner in the standings table navigates to a runner detail page.
 The header shows the event context and a runner picker that switches to another
 runner in the same race, filterable by name or bib, without leaving the page.
 Below it is a chart whose views are defined in R4.1, R4.3, R4.4, and R4.5,
-followed by
+plus the Splits view in R4.6, followed by
 current stats: position, laps, distance, time, avg pace, and last lap. For
 onboarded races the stats come from the stored snapshot; the catalog fixtures
 remain for fixture pages.
@@ -97,6 +97,28 @@ completions rather than at the merged timestamps. Axes are signed kilometre
 axes including zero, and the hover shows the lap number, runner, and signed
 gap. With no runner selected, the view explains how to populate it.
 
+## R4.6. Runner splits view (✅ DONE)
+
+The runner page's view switch starts with a `Splits` button. Timed races show a
+timed splits table followed by a distance splits table. The timed table has
+columns `Time`, `Distance (km)`, `Position`, `Behind leader (km)`,
+`Section (km)`, and `Pace`. Rows list `6h`, `12h`, `18h`, `24h`, then daily splits
+(`2d`, `3d`, and so on) within the race duration, including splits after a
+runner stopped earlier (holding their final distance). `Section` is the distance
+since the previous timed split, `Pace` is the pace on that section, `Position`
+is the rank by distance covered at that split across the standings, and
+`Behind leader` is the leader's distance minus the runner's distance.
+
+The distance splits table has columns `Distance`, `Time`, `Position`,
+`Behind leader`, `Section time`, and `Pace`, and also appears alone for
+distance-format races. Rows list `Marathon`, `50km`, `50mi`, `100km`, `100mi`,
+`200km`, `250km`, `300km`, then every 100 km after that, up to the runner's
+covered distance. `Position` ranks runners reaching the distance by split time;
+`Behind leader` is time behind the fastest runner at that distance;
+`Section time` and `Pace` cover the segment since the previous distance split.
+Between laps, timed split distances and distance split times are interpolated.
+Backyard ultra keeps its `Yards` view.
+
 ## R5. Admin onboards races (✅ DONE)
 
 An admin page lets an admin add a race to the database. Onboarding creates the
@@ -127,6 +149,11 @@ Activation is idempotent. The page lists each race with its race status, an
 - State: the internal `:race/activation-state` value (`onboarded`, `fetching`,
   `polling`, `paused`, `archived`, or `error`). Per-action outcome text reports
   paused and error separately.
+
+While a full fetch is in flight, intermediate snapshots are stored as runners
+are fetched, and the race page shows a syncing indicator with runner progress
+when the source reports it. A partial snapshot from a failed fetch is not
+treated as complete; retrying fetches again.
 
 The page reports the outcome of each action. Activation can be stopped, and a
 mis-activated race can be reset to `onboarded` and activated again. Starting

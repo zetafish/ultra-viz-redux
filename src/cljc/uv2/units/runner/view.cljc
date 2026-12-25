@@ -1,6 +1,7 @@
 (ns uv2.units.runner.view
   (:require [clojure.string :as str]
             [uv2.model.format :as fmt]
+            [uv2.model.time :as time]
             [uv2.view.flag :as flag]))
 
 (defn- header [{:keys [name race date] flag-src :flag}
@@ -132,27 +133,104 @@
                                (on-projection-window n))))}]
      [:span "laps"]]))
 
+(defn- km-text [km]
+  #?(:clj (format "%.3f" (double km))
+     :cljs (.toFixed (double km) 3)))
+
+(defn- splits-table [kind splits]
+  (let [timed? (= kind :timed)
+        headers (if timed?
+                  ["Time" "Distance (km)" "Position" "Behind leader (km)"
+                   "Section (km)" "Pace"]
+                  ["Distance" "Time" "Position" "Behind leader"
+                   "Section time" "Pace"])
+        cell-style {:padding "0.35rem 0.6rem"
+                    :border-bottom "1px solid var(--border)"}
+        num-cell (assoc cell-style :text-align "right")
+        head-cell (fn [align]
+                    {:scope "col"
+                     :style {:padding "0.35rem 0.6rem"
+                             :text-align align}})
+        head-align ["left" "right" "right" "right" "right" "right"]
+        rows (if timed?
+               (for [{:keys [label km section-km section-pace-s-per-km
+                             position behind-leader-km]} splits]
+                 ^{:key label}
+                 [:tr
+                  [:td {:style cell-style} label]
+                  [:td {:style num-cell} (km-text km)]
+                  [:td {:style num-cell} position]
+                  [:td {:style num-cell} (km-text behind-leader-km)]
+                  [:td {:style num-cell} (km-text section-km)]
+                  [:td {:style num-cell}
+                   (if section-pace-s-per-km
+                     (time/pace section-pace-s-per-km)
+                     "—")]])
+               (for [{:keys [label time-seconds position behind-leader-s
+                             section-time-seconds section-pace-s-per-km]} splits]
+                 ^{:key label}
+                 [:tr
+                  [:td {:style cell-style} label]
+                  [:td {:style num-cell} (time/hms time-seconds)]
+                  [:td {:style num-cell} position]
+                  [:td {:style num-cell}
+                   (if (number? behind-leader-s)
+                     (time/pace behind-leader-s)
+                     "—")]
+                  [:td {:style num-cell} (time/hms section-time-seconds)]
+                  [:td {:style num-cell}
+                   (if section-pace-s-per-km
+                     (time/pace section-pace-s-per-km)
+                     "—")]]))]
+    [:table {:style {:width "100%"
+                     :border-collapse "collapse"
+                     :font-size "0.95rem"
+                     :font-variant-numeric "tabular-nums"}}
+     [:thead
+      (into [:tr]
+            (for [[header align] (map vector headers head-align)]
+              ^{:key header}
+              [:th (head-cell align) header]))]
+     (into [:tbody] rows)]))
+
 (defn runner-view [{:keys [race-href page state chart chart-mode on-chart-mode
                            runner-select compare-select legend pace-window
-                           on-pace-window projection-window
-                           on-projection-window]}]
+                           on-pace-window projection-window splits
+                           distance-splits on-projection-window]}]
   (let [views (fmt/runner-views (:format page))
-        mode (fmt/resolve-view views (or chart-mode :pace))]
+        mode (fmt/resolve-view views (or chart-mode :pace))
+        splits? (= :splits mode)]
     [:<>
      (cond
        page (header page runner-select compare-select race-href)
        (:error state) [:h1 "Runner not found"]
        :else [:p "Loading runner..."])
-     (when (and page chart)
+     (when (and page (or chart splits distance-splits))
        [:section {:style {:margin-top "1.5rem"}}
         (when (next views)
           (chart-switch views mode on-chart-mode))
-        (when (seq legend)
+        (when (and (seq legend) (not splits?))
           (series-legend legend))
         (when (= :pace mode)
           (pace-window-control pace-window on-pace-window))
         (when (= :projection mode)
           (projection-window-control projection-window on-projection-window))
-        chart])
+        (if splits?
+          (if (or (seq splits) (seq distance-splits))
+            [:<>
+             (when (seq splits)
+               [:<>
+                [:h2 {:style {:font-size "1rem"
+                              :margin "0.75rem 0 0.5rem"}}
+                 "Timed splits"]
+                (splits-table :timed splits)])
+             (when (seq distance-splits)
+               [:<>
+                [:h2 {:style {:font-size "1rem"
+                              :margin "0.75rem 0 0.5rem"}}
+                 "Distance splits"]
+                (splits-table :distance distance-splits)])]
+            [:p {:style {:color "var(--muted)"}} "No splits."])
+          chart)])
      (when page
        (stats (:stats page)))]))

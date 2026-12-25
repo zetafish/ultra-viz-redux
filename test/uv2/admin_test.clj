@@ -4,6 +4,7 @@
             [uv2.adapters.store.race :as race-store]
             [uv2.adapters.store.snapshot :as snapshot-store]
             [uv2.http :as http]
+            [uv2.ports.race-store :as race-port]
             [uv2.ports.snapshot-store :as snapshots]
             [uv2.ports.source :as source]
             [uv2.units.admin.model :as admin-model])
@@ -239,6 +240,113 @@
      (reify source/Source
        (fetch [_ _] (swap! calls inc) "raw")
        (parse [_ _] snapshot)))))
+
+(deftest activation-stores-progress-snapshots
+  (let [races (race-store/memory)
+        snapshots (snapshot-store/memory)
+        seen (atom [])
+        make-source
+        (fn [_]
+          (reify source/Source
+            (fetch [_ _] "final")
+            (parse [_ raw]
+              (if (= raw "partial")
+                {:runners [{:runner/id "1" :runner/name "First"
+                            :runner/bib "1"}]
+                 :passings []}
+                {:runners [{:runner/id "1" :runner/name "First"
+                            :runner/bib "1"}
+                           {:runner/id "2" :runner/name "Second"
+                            :runner/bib "2"}]
+                 :passings []
+                 :event-over false}))
+            source/ProgressSource
+            (fetch-with-progress [_ _ on-progress]
+              (on-progress "partial" {:completed 1 :total 2})
+              (swap! seen conj
+                     {:snapshot (snapshots/get-snapshot snapshots 1 1)
+                      :sync (:race/sync (race-port/get-race races 1))})
+              "final")))
+        handler (http/make-handler {:race-store races
+                                    :snapshot-store snapshots
+                                    :make-source make-source})]
+    (post-race handler (future-dto))
+    (let [body (body (post-action handler 1 "activate"))]
+      (is (= "fetched" (:outcome body)))
+      (is (= [{:snapshot {:runners [{:runner/id "1" :runner/name "First"
+                                     :runner/bib "1"}]
+                          :passings []}
+               :sync {:completed 1 :total 2}}]
+             @seen))
+      (is (nil? (:race/sync (:race body))))
+      (is (= ["1" "2"] (mapv :runner/id
+                             (:runners (snapshots/get-snapshot snapshots 1 1))))))))
+
+(deftest races-expose-sync-progress-while-fetching
+  (let [progressed (promise)
+        release (promise)
+        first-run (atom nil)
+        make-source
+        (fn [_]
+          (reify source/Source
+            (fetch [_ _] "final")
+            (parse [_ raw]
+              (if (= raw "partial")
+                {:runners [{:runner/id "1" :runner/name "First"
+                            :runner/bib "1"}]
+                 :passings []}
+                {:runners [] :passings [] :event-over false}))
+            source/ProgressSource
+            (fetch-with-progress [_ _ on-progress]
+              (on-progress "partial" {:completed 2 :total 5})
+              (deliver progressed true)
+              @release
+              "final")))
+        {:keys [handler snapshots]} (activation-handler make-source)]
+    (post-race handler (future-dto))
+    (reset! first-run (future (post-action handler 1 "activate")))
+    (is (= true (deref progressed 2000 false)))
+    (let [race (first (body (handler {:request-method :get
+                                      :uri "/api/races"})))]
+      (is (= "fetching" (:race/activation-state race)))
+      (is (= {:completed 2 :total 5} (:race/sync race)))
+      (is (= ["1"] (mapv :runner/id
+                         (:runners (snapshots/get-snapshot snapshots 1 1))))))
+    (deliver release true)
+    (let [result (body (deref @first-run 2000 nil))]
+      (is (= "fetched" (:outcome result)))
+      (is (nil? (:race/sync (:race result)))))))
+
+(deftest failed-progress-fetch-can-be-retried
+  (let [calls (atom 0)
+        make-source
+        (fn [_]
+          (reify source/Source
+            (fetch [_ _] "final")
+            (parse [_ raw]
+              (if (= raw "partial")
+                {:runners [{:runner/id "1" :runner/name "First"
+                            :runner/bib "1"}]
+                 :passings []}
+                {:runners [] :passings [] :event-over false}))
+            source/ProgressSource
+            (fetch-with-progress [_ _ on-progress]
+              (if (= 1 (swap! calls inc))
+                (do
+                  (on-progress "partial" {:completed 1 :total 2})
+                  (throw (ex-info "boom" {})))
+                "final"))))
+        {:keys [handler snapshots]} (activation-handler make-source)]
+    (post-race handler (future-dto))
+    (let [failed (body (post-action handler 1 "activate"))]
+      (is (= "error" (:outcome failed)))
+      (is (= "error" (get-in failed [:race :race/activation-state])))
+      (is (some? (snapshots/get-snapshot snapshots 1 1))))
+    (let [retried (body (post-action handler 1 "activate"))]
+      (is (= "fetched" (:outcome retried)))
+      (is (= 2 @calls))
+      (is (= {:runners [] :passings []}
+             (snapshots/get-snapshot snapshots 1 1))))))
 
 (deftest activate-fetches-and-stores
   (let [{:keys [handler snapshots]}

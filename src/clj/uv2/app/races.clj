@@ -141,9 +141,11 @@
        (result :already-activating (require-race race-store race-id))
        (try
          (let [race (require-race race-store race-id)
-               epoch (:race/epoch race)]
+               epoch (:race/epoch race)
+               stored (snapshots/get-snapshot snapshot-store race-id epoch)
+               complete? (and stored (:race/fetched-at race))]
            (cond
-             (snapshots/get-snapshot snapshot-store race-id epoch)
+             complete?
              (if (finished? race now)
                (result :already-finished race)
                (result :already-fetched
@@ -152,9 +154,19 @@
              :else
              (do
                (store/set-activation-state! race-store race-id :fetching)
+               (store/set-sync-progress! race-store race-id nil)
                (try
                  (let [src (make-source (source-config race))
-                       raw (source/fetch src nil)
+                       on-progress
+                       (fn [raw progress]
+                         (when raw
+                           (let [partial (source/parse src raw)
+                                 fold (dissoc partial :event-over)]
+                             (snapshots/put-snapshot!
+                              snapshot-store race-id epoch fold)
+                             (store/set-sync-progress! race-store race-id
+                                                       progress))))
+                       raw (source/fetch-reporting src nil on-progress)
                        snapshot (source/parse src raw)
                        over? (or (:event-over snapshot) (finished? race now))
                        fold (dissoc snapshot :event-over)

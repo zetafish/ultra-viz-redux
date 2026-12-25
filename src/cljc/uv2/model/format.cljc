@@ -10,7 +10,8 @@
 (def ^:private default-config
   {:race/views [{:id :ranking :label "Ranking"}
                 {:id :pace :label "Laps"}]
-   :runner/views [{:id :pace :label "Pace"}
+   :runner/views [{:id :splits :label "Splits"}
+                  {:id :pace :label "Pace"}
                   {:id :projection :label "Projection"}
                   {:id :distance :label "Distance"}
                   {:id :gap :label "Gap"}]

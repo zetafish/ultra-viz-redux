@@ -7,6 +7,16 @@
 (defn find-race [races slug]
   (some (fn [race] (when (= slug (:race/slug race)) race)) races))
 
+(defn sync-status
+  "Viewer-facing sync state for a race. Returns nil unless activation is
+  fetching; when the source reported progress, includes completed and total."
+  [race]
+  (when (= :fetching (some-> (:race/activation-state race) keyword))
+    (let [{:keys [completed total]} (:race/sync race)]
+      (cond-> {:syncing? true}
+        (and (integer? completed) (pos-int? total))
+        (assoc :completed completed :total total)))))
+
 (defn- race-format [race]
   (or (some-> (get-in race [:race/rules :rules/format]) name keyword)
       :timed))

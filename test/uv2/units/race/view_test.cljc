@@ -63,6 +63,28 @@
   (let [div (get-in (render {:event (assoc data :results-url nil)}) [2 2])]
     (is (nil? (last div)))))
 
+(deftest syncing-indicator-test
+  (let [banner (nth (render {:sync {:syncing? true
+                                    :completed 2
+                                    :total 37}})
+                    3)]
+    (is (= :p (first banner)))
+    (is (= "status" (get-in banner [1 :role])))
+    (is (= "Syncing race data: 2 of 37 runners fetched" (last banner))))
+  (is (= "Syncing race data..."
+         (last (nth (render {:sync {:syncing? true}}) 3))))
+  (is (nil? (some #(and (vector? %)
+                        (= "status" (get-in % [1 :role])))
+                  (render {})))))
+
+(deftest syncing-empty-standings-test
+  (let [table (last (render {:sync {:syncing? true}
+                             :standings {:loading? false
+                                         :error nil
+                                         :syncing? true
+                                         :rows []}}))]
+    (is (= [:p "Standings will appear as runners are synced."] table))))
+
 (deftest race-facts-test
   (let [facts [{:label "Format" :value "Timed · 24 hours"}
                {:label "Lap distance" :value "0.4 km"}

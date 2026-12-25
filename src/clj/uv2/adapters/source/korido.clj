@@ -337,17 +337,28 @@
       (throw (ex-info "korido page has no race id" {:page page})))
     metadata))
 
-(defn- map-bounded [f n coll]
-  (let [pool (java.util.concurrent.Executors/newFixedThreadPool (int n))]
-    (try
-      (->> coll
-           (mapv (fn [x]
-                   (.submit pool
-                            ^java.util.concurrent.Callable
-                            (fn [] (f x)))))
-           (mapv (fn [^java.util.concurrent.Future task] (.get task))))
-      (finally
-        (.shutdownNow pool)))))
+(defn- map-bounded-progress
+  "Runs f over coll with at most n workers. Calls on-done with each result as
+  soon as it finishes and returns all results."
+  [f n coll on-done]
+  (if (empty? coll)
+    []
+    (let [pool (java.util.concurrent.Executors/newFixedThreadPool (int n))
+          completion (java.util.concurrent.ExecutorCompletionService. pool)]
+      (try
+        (doseq [x coll]
+          (.submit completion
+                   ^java.util.concurrent.Callable
+                   (fn [] (f x))))
+        (loop [i 0
+               acc []]
+          (if (< i (count coll))
+            (let [result (.get (.take completion))]
+              (when on-done (on-done result))
+              (recur (inc i) (conj acc result)))
+            acc))
+        (finally
+          (.shutdownNow pool))))))
 
 (defn- fetch-laps [session cfg bib]
   (Thread/sleep lap-delay-ms)
@@ -378,41 +389,65 @@
      :result (vec (:result m))
      :laps (into {} (map (fn [[k v]] [(name k) v])) (:laps m))}))
 
+(defn- raw-payload [fp event-over rows laps bibs]
+  (json/write-value-as-string
+   {:fingerprint fp
+    :event-over event-over
+    :result rows
+    :laps (select-keys laps bibs)}))
+
 (defn fetch
   "Current korido.hu state for the event in cfg, as a JSON string, or nil
   when the result table and laps are unchanged since the previous fetch.
 
+  When on-progress is given, calls it with [raw progress] after the result
+  table is read and after each completed runner lap fetch, so callers can
+  store intermediate snapshots.
+
   cfg keys: :event-id (rc, e.g. 3600), :page (event slug, e.g. \"2026EMU6\"),
   optional :host and :tz."
-  [cfg previous]
-  (let [{prev-fp :fingerprint :keys [result laps]} (previous-state previous)
-        {:keys [body cookie]} (fetch-verified-page (result-url cfg))
-        event-over (boolean (or (str/includes? body "A futam befejeződött")
-                                (str/includes? body "befeződött")))
-        session {:cookie cookie}
-        rows (fetch-result-table session cfg)
-        fp (fingerprint event-over rows)
-        bibs (mapv :bib rows)]
-    (when-not (and (= fp prev-fp)
-                   (every? #(contains? laps %) bibs))
-      (let [prev-km (into {} (map (juxt :bib :km)) result)
-            to-fetch (->> rows
-                          (filter (fn [row]
-                                    (or (not (contains? laps (:bib row)))
-                                        (not= (get prev-km (:bib row))
-                                              (:km row)))))
-                          (map :bib)
-                          distinct
-                          vec)
-            fetched (map-bounded (fn [bib] [bib (fetch-laps session cfg bib)])
-                                 lap-concurrency
-                                 to-fetch)
-            merged (into laps fetched)]
-        (json/write-value-as-string
-         {:fingerprint fp
-          :event-over event-over
-          :result rows
-          :laps (select-keys merged bibs)})))))
+  ([cfg previous] (fetch cfg previous nil))
+  ([cfg previous on-progress]
+   (let [{prev-fp :fingerprint :keys [result laps]} (previous-state previous)
+         {:keys [body cookie]} (fetch-verified-page (result-url cfg))
+         event-over (boolean (or (str/includes? body "A futam befejeződött")
+                                 (str/includes? body "befeződött")))
+         session {:cookie cookie}
+         rows (fetch-result-table session cfg)
+         fp (fingerprint event-over rows)
+         bibs (mapv :bib rows)]
+     (when-not (and (= fp prev-fp)
+                    (every? #(contains? laps %) bibs))
+       (let [prev-km (into {} (map (juxt :bib :km)) result)
+             to-fetch (->> rows
+                           (filter (fn [row]
+                                     (or (not (contains? laps (:bib row)))
+                                         (not= (get prev-km (:bib row))
+                                               (:km row)))))
+                           (map :bib)
+                           distinct
+                           vec)
+             total (count bibs)
+             already-done (- total (count to-fetch))
+             emit (fn [merged completed]
+                    (when on-progress
+                      (on-progress
+                       (raw-payload fp event-over rows merged bibs)
+                       {:completed completed :total total})))]
+         (when (seq to-fetch)
+           (emit laps already-done)
+           (let [merged (atom laps)
+                 done (atom already-done)]
+             (map-bounded-progress
+              (fn [bib] [bib (fetch-laps session cfg bib)])
+              lap-concurrency
+              to-fetch
+              (fn [[bib lap-data]]
+                (swap! merged assoc bib lap-data)
+                (let [completed (swap! done inc)]
+                  (when (< completed total)
+                    (emit @merged completed)))))
+             (raw-payload fp event-over rows @merged bibs))))))))
 
 (defn- sex-kw [v]
   (case (some-> v str str/upper-case)
@@ -513,7 +548,10 @@
 (defrecord KoridoSource [cfg]
   source/Source
   (fetch [_ previous] (fetch cfg previous))
-  (parse [_ raw] (parse cfg raw)))
+  (parse [_ raw] (parse cfg raw))
+  source/ProgressSource
+  (fetch-with-progress [_ previous on-progress]
+    (fetch cfg previous on-progress)))
 
 (defmethod source/create :event/korido [cfg]
   (->KoridoSource cfg))

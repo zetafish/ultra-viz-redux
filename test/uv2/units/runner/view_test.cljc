@@ -19,6 +19,10 @@
                             :state {:loading? false}}
                            opts)))
 
+(defn- find-tables [hiccup]
+  (filterv #(and (vector? %) (= :table (first %)))
+           (tree-seq vector? seq hiccup)))
+
 (deftest header-test
   (let [hiccup (render {})
         header (nth hiccup 1)
@@ -79,21 +83,78 @@
         buttons (drop 2 switch)]
     (is (= chart (last section)))
     (is (= "Chart" (get-in switch [1 :aria-label])))
-    (is (= ["Pace" "Projection" "Distance" "Gap"] (mapv last buttons)))
-    (is (= [true false false false] (mapv #(get-in % [1 :aria-pressed]) buttons)))
-    (is (= [false true false false]
+    (is (= ["Splits" "Pace" "Projection" "Distance" "Gap"]
+           (mapv last buttons)))
+    (is (= [false true false false false]
+           (mapv #(get-in % [1 :aria-pressed]) buttons)))
+    (is (= [false false true false false]
            (mapv #(get-in % [1 :aria-pressed])
                  (drop 2 (nth (nth (render {:chart chart
                                             :chart-mode :projection}) 2) 2)))))
-    (is (= [false false true false]
+    (is (= [false false false true false]
            (mapv #(get-in % [1 :aria-pressed])
                  (drop 2 (nth (nth (render {:chart chart
                                             :chart-mode :distance}) 2) 2)))))
-    (is (= [false false false true]
+    (is (= [false false false false true]
            (mapv #(get-in % [1 :aria-pressed])
                  (drop 2 (nth (nth (render {:chart chart
                                             :chart-mode :gap}) 2) 2)))))
+    (is (= [true false false false false]
+           (mapv #(get-in % [1 :aria-pressed])
+                 (drop 2 (nth (nth (render {:chart nil
+                                            :splits []
+                                            :chart-mode :splits}) 2) 2)))))
     (is (= (last (render {})) (last hiccup)))))
+
+(deftest splits-view-test
+  (let [timed [{:label "6h" :kind :timed :time-seconds 21600
+                :km 60.667 :section-km 60.667
+                :section-pace-s-per-km 356 :position 2
+                :behind-leader-km 4.2}
+               {:label "12h" :kind :timed :time-seconds 43200
+                :km 112.121 :section-km 51.454
+                :section-pace-s-per-km 419 :position 3
+                :behind-leader-km 8.0}]
+        distance [{:label "Marathon" :kind :distance
+                   :time-seconds 15190 :km 42.195 :position 2
+                   :behind-leader-s 2531 :section-km 42.195
+                   :section-time-seconds 15190
+                   :section-pace-s-per-km 360}
+                  {:label "50km" :kind :distance
+                   :time-seconds 18000 :km 50 :position 2
+                   :behind-leader-s 3600 :section-km 7.805
+                   :section-time-seconds 2810
+                   :section-pace-s-per-km 360}]
+        hiccup (render {:chart nil
+                        :splits timed
+                        :distance-splits distance
+                        :chart-mode :splits})
+        tables (find-tables hiccup)
+        timed-table (first tables)
+        distance-table (second tables)
+        timed-head (nth timed-table 2)
+        timed-rows (drop 1 (nth timed-table 3))
+        distance-head (nth distance-table 2)
+        distance-rows (drop 1 (nth distance-table 3))]
+    (is (= 2 (count tables)))
+    (is (= ["Time" "Distance (km)" "Position" "Behind leader (km)"
+            "Section (km)" "Pace"]
+           (mapv last (drop 1 (nth timed-head 1)))))
+    (is (= [["6h" "60.667" 2 "4.200" "60.667" "5:56"]
+            ["12h" "112.121" 3 "8.000" "51.454" "6:59"]]
+           (mapv (fn [row] (mapv last (drop 1 row))) timed-rows)))
+    (is (= ["Distance" "Time" "Position" "Behind leader" "Section time"
+            "Pace"]
+           (mapv last (drop 1 (nth distance-head 1)))))
+    (is (= [["Marathon" "4:13:10" 2 "42:11" "4:13:10" "6:00"]
+            ["50km" "5:00:00" 2 "1:00:00" "0:46:50" "6:00"]]
+           (mapv (fn [row] (mapv last (drop 1 row))) distance-rows))))
+  (let [section (nth (render {:chart nil
+                              :splits []
+                              :distance-splits []
+                              :chart-mode :splits}) 2)]
+    (is (= [:p {:style {:color "var(--muted)"}} "No splits."]
+           (last section)))))
 
 (deftest pace-window-control-test
   (let [section (nth (render {:chart [:div "chart"]}) 2)

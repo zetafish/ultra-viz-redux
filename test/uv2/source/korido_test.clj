@@ -1,6 +1,7 @@
 (ns uv2.source.korido-test
   (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
+            [jsonista.core :as json]
             [uv2.adapters.source.korido :as korido]
             [uv2.app.standings :as standings])
   (:import (java.time Instant)))
@@ -60,6 +61,18 @@
     (is (= (Instant/parse "2026-09-04T06:23:00Z") (:passing/at last65)))
     (is (= 73380 (:passing/elapsed-s last65)))
     (is (= 591 (:passing/laps-s last65)))))
+
+(deftest partial-raw-keeps-only-fetched-runner-passings
+  (let [m (json/read-value (slurp (io/resource "fixtures/korido-2026-raw.json"))
+                           json/keyword-keys-object-mapper)
+        [k v] (first (filter (fn [[k _]] (= "24" (name k))) (:laps m)))
+        snapshot (korido/parse {:tz "Europe/Budapest"}
+                               (json/write-value-as-string
+                                (assoc m :laps {k v})))]
+    (is (= 108 (count (:runners snapshot))))
+    (is (= {"24" 1141}
+           (frequencies (map :passing/runner-id (:passings snapshot)))))
+    (is (= ["24"] (mapv :runner/id (standings/derive-standings snapshot))))))
 
 (deftest standings-from-korido
   (let [[leader second-runner] (standings/derive-standings (parse-fixture))]

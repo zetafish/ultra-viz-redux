@@ -238,7 +238,9 @@
         params (:path-params match)]
     (case name
       :uv2.routes/race
-      (rf/dispatch [::load-standings (:event-id params)])
+      (do
+        (rf/dispatch [::load-standings (:event-id params)])
+        (rf/dispatch [::load-races]))
       :uv2.routes/runner
       (do
         (rf/dispatch [::load-standings (:event-id params)])
@@ -298,6 +300,10 @@
       {}
       {:db (assoc-in db [:standings slug] {:loading? true})
        ::fetch-standings slug})))
+
+(rf/reg-event-fx ::refresh-standings
+  (fn [_ [_ slug]]
+    {::fetch-standings slug}))
 
 (rf/reg-event-db ::standings-loaded
   (fn [db [_ slug data]]

@@ -470,7 +470,7 @@
         (when-let [i @inst] (.dispose i))))))
 
 (def ^:private chart-mode-key "uv2.runner.chart-mode")
-(def ^:private chart-modes #{:pace :projection :distance :gap})
+(def ^:private chart-modes #{:splits :pace :projection :distance :gap})
 (def ^:private pace-window-key "uv2.runner.pace-window")
 (def ^:private projection-window-key "uv2.runner.projection-window")
 
@@ -682,7 +682,8 @@
                                    options)
           compare-rows (keep (fn [id] (standing-row rows id)) selected-ids)
           page (model/page-data races events slug runner format/date
-                                compare-rows @pace-window @projection-window)
+                                compare-rows @pace-window @projection-window
+                                rows)
           active-mode (fmt/resolve-view (fmt/runner-views (:format page))
                                         @chart-mode)
           compares (:compares (:chart page))
@@ -734,11 +735,15 @@
                           :on-clear (fn []
                                       (reset! compare-ids [])
                                       (store-compares! slug []))}])
-        :chart (when-let [data (:chart page)]
-                 (if (and (= :gap active-mode) (empty? (:compares data)))
-                   [:p {:style {:color "var(--muted)"}}
-                    "Select at least one runner in Compare with to see the gap."]
-                   (pace-chart data (:name page) active-mode)))
+        :chart (when (and (not= :splits active-mode)
+                          (:chart page))
+                 (let [data (:chart page)]
+                   (if (and (= :gap active-mode) (empty? (:compares data)))
+                     [:p {:style {:color "var(--muted)"}}
+                      "Select at least one runner in Compare with to see the gap."]
+                     (pace-chart data (:name page) active-mode))))
+        :splits (when (:chart page) (or (:splits page) []))
+        :distance-splits (when (:chart page) (or (:distance-splits page) []))
         :chart-mode active-mode
         :on-chart-mode (fn [mode]
                          (reset! chart-mode mode)

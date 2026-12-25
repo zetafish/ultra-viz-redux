@@ -8,7 +8,8 @@
 
 ## Decision
 
-The runner chart switch adds a fourth view, `[Pace] [Projection] [Distance] [Gap]`.
+The runner chart switch adds a fourth view,
+`[Splits] [Pace] [Projection] [Distance] [Gap]` (see 0027 for `Splits`).
 `Gap` plots the signed cumulative-distance difference between the primary
 runner and every runner selected in `Compare with`. Each gap line is sampled at
 the merged lap timestamps of the primary runner and that compared runner, so

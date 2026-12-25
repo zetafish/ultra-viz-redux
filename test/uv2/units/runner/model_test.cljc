@@ -312,6 +312,187 @@
     (is (= 86400 (:race-seconds chart)))
     (is (= [43200 288.0] (first (:projected-points chart))))))
 
+(deftest runner-splits-test
+  (let [race {:race/slug "test-2027"
+              :race/name "Test 24h"
+              :race/rules {:rules/format "timed" :rules/duration-h 24}}
+        row (assoc runner
+                   :standing/time-seconds 86400
+                   :standing/lap-seconds (vec (repeat 8 10800))
+                   :standing/lap-paces (vec (repeat 8 432))
+                   :standing/lap-elapsed-s [10800 21600 32400 43200
+                                            54000 64800 75600 86400]
+                   :standing/lap-km [25 50 75 100 125 150 175 200])
+        page (model/page-data [race] [] "test-2027" row (constantly "DATE"))]
+    (is (= [{:label "6h" :kind :timed :time-seconds 21600
+             :km 50.0 :section-km 50.0 :section-time-seconds 21600
+             :section-pace-s-per-km 432 :position 1
+             :behind-leader-km 0.0}
+            {:label "12h" :kind :timed :time-seconds 43200
+             :km 100.0 :section-km 50.0 :section-time-seconds 21600
+             :section-pace-s-per-km 432 :position 1
+             :behind-leader-km 0.0}
+            {:label "18h" :kind :timed :time-seconds 64800
+             :km 150.0 :section-km 50.0 :section-time-seconds 21600
+             :section-pace-s-per-km 432 :position 1
+             :behind-leader-km 0.0}
+            {:label "24h" :kind :timed :time-seconds 86400
+             :km 200.0 :section-km 50.0 :section-time-seconds 21600
+             :section-pace-s-per-km 432 :position 1
+             :behind-leader-km 0.0}]
+           (:splits page))))
+  (let [race {:race/slug "test-2027"
+              :race/name "Test 144h"
+              :race/rules {:rules/format "timed" :rules/duration-h 144}}
+        row (assoc runner
+                   :standing/time-seconds (* 144 3600)
+                   :standing/lap-seconds [(* 144 3600)]
+                   :standing/lap-paces [720]
+                   :standing/lap-elapsed-s [(* 144 3600)]
+                   :standing/lap-km [720])
+        page (model/page-data [race] [] "test-2027" row (constantly "DATE"))]
+    (is (= ["6h" "12h" "18h" "24h" "2d" "3d" "4d" "5d" "6d"]
+           (mapv :label (:splits page)))))
+  (let [race {:race/slug "test-2027"
+              :race/name "Test 24h"
+              :race/rules {:rules/format "timed" :rules/duration-h 24}}
+        row (assoc runner
+                   :standing/time-seconds 72000
+                   :standing/km 120
+                   :standing/lap-seconds [7200 7200 7200 7200 7200
+                                          7200 7200 7200 7200 7200]
+                   :standing/lap-paces [600 600 600 600 600
+                                        600 600 600 600 600]
+                   :standing/lap-elapsed-s [7200 14400 21600 28800 36000
+                                            43200 50400 57600 64800 72000]
+                   :standing/lap-km (mapv #(* 12 %) (range 1 11)))
+        page (model/page-data [race] [] "test-2027" row (constantly "DATE"))]
+    (is (= ["6h" "12h" "18h" "24h"] (mapv :label (:splits page))))
+    (is (= {:label "24h" :kind :timed :time-seconds 86400
+            :km 120.0 :section-km 12.0 :section-time-seconds 21600
+            :section-pace-s-per-km 1800 :position 1
+            :behind-leader-km 0.0}
+           (last (:splits page))))))
+
+(deftest timed-splits-position-and-leader-test
+  (let [race {:race/slug "test-2027"
+              :race/name "Test 24h"
+              :race/rules {:rules/format "timed" :rules/duration-h 24}}
+        row (fn [id time km]
+              (let [n (count km)
+                    lap (/ time n)]
+                (assoc runner
+                       :runner/id id
+                       :runner/name id
+                       :standing/time-seconds time
+                       :standing/km (last km)
+                       :standing/lap-seconds (vec (repeat n lap))
+                       :standing/lap-paces (vec (repeat n 360))
+                       :standing/lap-elapsed-s
+                       (mapv #(* lap %) (range 1 (inc n)))
+                       :standing/lap-km km)))
+        primary (row "a" 43200 [60 120])
+        stopped (row "b" 21600 [66])
+        passing (row "c" 43200 [63 123])
+        page (model/page-data [race] [] "test-2027" primary
+                              (constantly "DATE") nil 1 0
+                              [primary stopped passing])
+        splits (:splits page)]
+    (is (= [["6h" 60.0 60.0 360 3 6.0]
+            ["12h" 120.0 60.0 360 2 3.0]
+            ["18h" 120.0 0.0 nil 2 3.0]
+            ["24h" 120.0 0.0 nil 2 3.0]]
+           (mapv (juxt :label :km :section-km :section-pace-s-per-km
+                       :position :behind-leader-km)
+                 splits))))
+  (let [race {:race/slug "test-2027"
+              :race/name "Test 24h"
+              :race/rules {:rules/format "timed" :rules/duration-h 24}}
+        row (assoc runner
+                   :standing/time-seconds 21600
+                   :standing/km 60
+                   :standing/lap-seconds [21600]
+                   :standing/lap-paces [360]
+                   :standing/lap-elapsed-s [21600]
+                   :standing/lap-km [60])
+        page (model/page-data [race] [] "test-2027" row (constantly "DATE"))
+        splits (:splits page)]
+    (is (= [["6h" 60.0 360]
+            ["12h" 0.0 nil]
+            ["18h" 0.0 nil]
+            ["24h" 0.0 nil]]
+           (mapv (juxt :label :section-km :section-pace-s-per-km) splits)))))
+
+(deftest distance-splits-test
+  (let [race {:race/slug "test-2027"
+              :race/name "Test 200km"
+              :race/rules {:rules/format "distance" :rules/limit 200}}
+        row (assoc runner
+                   :standing/time-seconds (* 20 3600)
+                   :standing/lap-seconds (vec (repeat 20 3600))
+                   :standing/lap-paces (vec (repeat 20 360))
+                   :standing/lap-elapsed-s (mapv #(* 3600 %) (range 1 21))
+                   :standing/lap-km (mapv #(* 10.0 %) (range 1 21)))
+        leader (assoc row
+                      :runner/id "leader"
+                      :runner/name "Leader"
+                      :standing/time-seconds 60000
+                      :standing/lap-seconds (vec (repeat 20 3000))
+                      :standing/lap-paces (vec (repeat 20 300))
+                      :standing/lap-elapsed-s (mapv #(* 3000 %) (range 1 21)))
+        page (model/page-data [race] [] "test-2027" row (constantly "DATE")
+                              nil 1 0 [row leader])
+        splits (:distance-splits page)
+        by-label (into {} (map (juxt :label identity)) splits)]
+    (is (= [] (:splits page)))
+    (is (= ["Marathon" "50km" "50mi" "100km" "100mi" "200km"]
+           (mapv :label splits)))
+    (is (= {:label "Marathon" :kind :distance
+            :km 42.195 :time-seconds 15190 :position 2
+            :behind-leader-s 2531 :section-km 42.195
+            :section-time-seconds 15190 :section-pace-s-per-km 360}
+           (get by-label "Marathon")))
+    (is (= {:label "50mi" :kind :distance
+            :km 80.467 :time-seconds 28968 :position 2
+            :behind-leader-s 4828 :section-km 30.467
+            :section-time-seconds 10968 :section-pace-s-per-km 360}
+           (get by-label "50mi")))
+    (is (= {:label "100mi" :kind :distance
+            :km 160.934 :time-seconds 57936 :position 2
+            :behind-leader-s 9656 :section-km 60.934
+            :section-time-seconds 21936 :section-pace-s-per-km 360}
+           (get by-label "100mi")))
+    (is (= "200km" (:label (last splits)))))
+  (let [race {:race/slug "test-2027"
+              :race/name "Test 600km"
+              :race/rules {:rules/format "distance" :rules/limit 600}}
+        row (assoc runner
+                   :standing/time-seconds (* 60 3600)
+                   :standing/lap-seconds (vec (repeat 60 3600))
+                   :standing/lap-paces (vec (repeat 60 360))
+                   :standing/lap-elapsed-s (mapv #(* 3600 %) (range 1 61))
+                   :standing/lap-km (mapv #(* 10.0 %) (range 1 61)))
+        page (model/page-data [race] [] "test-2027" row (constantly "DATE"))]
+    (is (= ["Marathon" "50km" "50mi" "100km" "100mi" "200km" "250km"
+            "300km" "400km" "500km" "600km"]
+           (mapv :label (:distance-splits page))))))
+
+(deftest timed-race-has-distance-splits-test
+  (let [race {:race/slug "test-2027"
+              :race/name "Test 24h"
+              :race/rules {:rules/format "timed" :rules/duration-h 24}}
+        row (assoc runner
+                   :standing/time-seconds (* 12 3600)
+                   :standing/km 120
+                   :standing/lap-seconds (vec (repeat 12 3600))
+                   :standing/lap-paces (vec (repeat 12 360))
+                   :standing/lap-elapsed-s (mapv #(* 3600 %) (range 1 13))
+                   :standing/lap-km (mapv #(* 10.0 %) (range 1 13)))
+        page (model/page-data [race] [] "test-2027" row (constantly "DATE"))]
+    (is (= ["6h" "12h" "18h" "24h"] (mapv :label (:splits page))))
+    (is (= ["Marathon" "50km" "50mi" "100km"]
+           (mapv :label (:distance-splits page))))))
+
 (deftest missing-test
   (is (nil? (model/page-data [] events "a" nil (constantly "DATE"))))
   (is (nil? (model/page-data [] events "z" runner (constantly "DATE")))))

@@ -62,6 +62,18 @@
   (is (nil? (model/page-data [] events "z" identity)))
   (is (nil? (model/page-data [] [] "a" identity))))
 
+(deftest sync-status-test
+  (is (nil? (model/sync-status nil)))
+  (is (nil? (model/sync-status {:race/activation-state "paused"})))
+  (is (= {:syncing? true}
+         (model/sync-status {:race/activation-state "fetching"})))
+  (is (= {:syncing? true :completed 2 :total 37}
+         (model/sync-status {:race/activation-state "fetching"
+                             :race/sync {:completed 2 :total 37}})))
+  (is (= {:syncing? true :completed 0 :total 37}
+         (model/sync-status {:race/activation-state :fetching
+                             :race/sync {:completed 0 :total 37}}))))
+
 (deftest pace-format-test
   (let [row (fn [pace]
               {:standing/position 1

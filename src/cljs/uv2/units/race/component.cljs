@@ -54,6 +54,8 @@
   (assoc row :href (rfe/href :uv2.routes/runner
                              {:event-id slug :runner-id (:id row)})))
 
+(def ^:private sync-poll-ms 2000)
+
 (defn page [slug t]
   (r/with-let [mode (r/atom (stored-mode))
                bucket-mode (r/atom (stored-bucket-mode))
@@ -62,6 +64,23 @@
                frame (r/atom nil)
                strip-width (r/atom nil)
                strip-ro (atom nil)
+               poll-timer (atom nil)
+               slug-ref (atom slug)
+               was-syncing? (atom false)
+               set-polling!
+               (fn [on?]
+                 (if on?
+                   (when-not @poll-timer
+                     (reset! poll-timer
+                             (js/setInterval
+                              (fn []
+                                (rf/dispatch [:uv2.core/load-races])
+                                (rf/dispatch [:uv2.core/refresh-standings
+                                              @slug-ref]))
+                              sync-poll-ms)))
+                   (when-let [timer @poll-timer]
+                     (.clearInterval timer)
+                     (reset! poll-timer nil))))
                timeline-ref (fn [node]
                               (when-let [o @strip-ro]
                                 (.disconnect o)
@@ -81,6 +100,9 @@
           events @(rf/subscribe [:uv2.core/events])
           loading? (or @(rf/subscribe [:uv2.core/races-loading?])
                        @(rf/subscribe [:uv2.core/loading?]))
+          race (model/find-race races slug)
+          sync (model/sync-status race)
+          syncing? (boolean (:syncing? sync))
           event (model/page-data races events slug format/date)
           standings @(rf/subscribe [:uv2.core/standings slug])
           raw (:data standings)
@@ -103,16 +125,25 @@
                               (let [v @pending]
                                 (when-not (= ::none v)
                                   (rf/dispatch [:uv2.core/pin-time slug v]))))))))]
+      (reset! slug-ref slug)
+      (r/after-render
+       (fn []
+         (when (and @was-syncing? (not syncing?))
+           (rf/dispatch [:uv2.core/refresh-standings slug]))
+         (reset! was-syncing? syncing?)
+         (set-polling! syncing?)))
       (view/race-view
        {:home-href (rfe/href :uv2.routes/home)
         :event event
         :loading? loading?
+        :sync sync
         :standings (if standings
                      {:loading? (:loading? standings)
                       :error (:error standings)
+                      :syncing? syncing?
                       :rows (mapv (partial with-href slug)
                                   (model/table-rows folded))}
-                     {:loading? true})
+                     {:loading? true :syncing? syncing?})
         :mode @mode
         :on-mode (fn [m]
                    (reset! mode m)
@@ -132,4 +163,5 @@
         :timeline-ref timeline-ref
         :on-t pin!}))
     (finally
-      (when-let [o @strip-ro] (.disconnect o)))))
+      (when-let [o @strip-ro] (.disconnect o))
+      (when-let [timer @poll-timer] (.clearInterval timer)))))

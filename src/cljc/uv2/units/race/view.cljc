@@ -550,8 +550,8 @@
       (for [row rows]
         (byu-pace-row row max-laps bucket-mode field absolute))]]))
 
-(defn- standings-table [{:keys [loading? error rows]} mode bucket-mode format
-                        axis-max full-laps timeline-ref strip-width
+(defn- standings-table [{:keys [loading? error rows syncing?]} mode bucket-mode
+                        format axis-max full-laps timeline-ref strip-width
                         laps-per-block absolute]
   (cond
     error
@@ -561,7 +561,9 @@
     [:p "Loading standings..."]
 
     (empty? rows)
-    [:p "No standings."]
+    [:p (if syncing?
+          "Standings will appear as runners are synced."
+          "No standings.")]
 
     (= :pace mode)
     (if (= :hourly (fmt/race-pace format))
@@ -748,11 +750,25 @@
                :on-click (when on-t #(on-t nil))}
       "Live"]]))
 
+(defn- sync-banner [{:keys [completed total]}]
+  [:p {:role "status"
+       :style {:margin "0.75rem 0 0"
+               :padding "0.5rem 0.75rem"
+               :border "1px solid var(--border-strong)"
+               :border-radius "4px"
+               :background "var(--surface)"
+               :color "var(--muted)"
+               :font-size "0.9rem"}}
+   (if (and (integer? completed) (pos-int? total))
+     (str "Syncing race data: " completed " of " total " runners fetched")
+     "Syncing race data...")])
+
 (defn race-view [{:keys [home-href event loading? standings mode on-mode
                          bucket-mode on-bucket-mode t race-max full-laps on-t
                          strip-width timeline-ref laps-per-block
-                         on-laps-per-block]}]
+                         on-laps-per-block sync]}]
   (let [format (:format event)
+        syncing? (boolean (:syncing? sync))
         views (fmt/race-views format)
         mode (fmt/resolve-view views (or mode :ranking))
         pace? (= :pace mode)
@@ -782,6 +798,9 @@
                             event (header event)
                             loading? [:p "Loading event..."]
                             :else [:h1 "Event not found"])]
+                   (and event syncing?)
+                   (conj (sync-banner sync))
+
                    (and event (some? race-max))
                    (conj (timeline-control race-max t on-t))
 

@@ -46,6 +46,7 @@ interaction model, i18n).
 | 0023 | Format-specific views, buttons, and ranking       | cross-cutting | accepted |
 | 0024 | Client time travel folds lap arrays              | cross-cutting | accepted |
 | 0025 | Prefill allowlist for corredors.cat              | cross-cutting | accepted |
+| 0026 | Incremental sync progress and snapshots          | cross-cutting | proposed |
 
 ## Template
 

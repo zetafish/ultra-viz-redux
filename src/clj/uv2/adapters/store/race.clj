@@ -64,6 +64,9 @@
    :race/activation-state (keyword (:activation_state row))
    :race/epoch (:epoch row)
    :race/fetched-at (->date (:fetched_at row))
+   :race/sync (when (some? (:sync_total row))
+                {:completed (or (:sync_completed row) 0)
+                 :total (:sync_total row)})
    :race/last-error (:last_error row)
    :race/created-at (->date (:created_at row))
    :race/updated-at (->date (:updated_at row))})
@@ -117,11 +120,22 @@
           (state-str state) id]
          opts)
         row->race))
+  (set-sync-progress! [_ id progress]
+    (-> (jdbc/execute-one!
+         datasource
+         ["UPDATE race
+             SET sync_completed = ?, sync_total = ?, updated_at = now()
+           WHERE id = ?
+           RETURNING *"
+          (:completed progress) (:total progress) id]
+         opts)
+        row->race))
   (mark-fetched! [_ id]
     (-> (jdbc/execute-one!
          datasource
          ["UPDATE race
-             SET fetched_at = now(), updated_at = now()
+             SET fetched_at = now(), sync_completed = NULL, sync_total = NULL,
+                 updated_at = now()
            WHERE id = ?
            RETURNING *"
           id]
@@ -131,7 +145,8 @@
     (-> (jdbc/execute-one!
          datasource
          ["UPDATE race
-             SET activation_state = 'error', last_error = ?, updated_at = now()
+             SET activation_state = 'error', last_error = ?,
+                 sync_completed = NULL, sync_total = NULL, updated_at = now()
            WHERE id = ?
            RETURNING *"
           message id]
@@ -142,7 +157,8 @@
          datasource
          ["UPDATE race
              SET activation_state = 'onboarded', epoch = epoch + 1,
-                 fetched_at = NULL, last_error = NULL, updated_at = now()
+                 fetched_at = NULL, last_error = NULL,
+                 sync_completed = NULL, sync_total = NULL, updated_at = now()
            WHERE id = ?
            RETURNING *"
           id]
@@ -164,7 +180,8 @@
                    source_type = ?, source_event_id = ?, source_page = ?,
                    source_list = ?, source_contest = ?,
                    activation_state = 'onboarded', epoch = epoch + 1,
-                   fetched_at = NULL, last_error = NULL, updated_at = now()
+                   fetched_at = NULL, last_error = NULL,
+                   sync_completed = NULL, sync_total = NULL, updated_at = now()
              WHERE id = ?
              RETURNING *"
             (:race/slug race)
@@ -226,15 +243,27 @@
     (update-race state id
                  #(assoc % :race/activation-state activation-state
                          :race/updated-at (Date.))))
+  (set-sync-progress! [_ id progress]
+    (update-race state id
+                 #(if progress
+                    (assoc % :race/sync progress
+                           :race/updated-at (Date.))
+                    (-> %
+                        (dissoc :race/sync)
+                        (assoc :race/updated-at (Date.))))))
   (mark-fetched! [_ id]
     (update-race state id
-                 #(assoc % :race/fetched-at (Date.)
-                         :race/updated-at (Date.))))
+                 #(-> %
+                      (assoc :race/fetched-at (Date.)
+                             :race/updated-at (Date.))
+                      (dissoc :race/sync))))
   (mark-error! [_ id message]
     (update-race state id
-                 #(assoc % :race/activation-state :error
-                         :race/last-error message
-                         :race/updated-at (Date.))))
+                 #(-> %
+                      (assoc :race/activation-state :error
+                             :race/last-error message
+                             :race/updated-at (Date.))
+                      (dissoc :race/sync))))
   (reset-race! [_ id]
     (update-race state id
                  #(-> %
@@ -242,7 +271,8 @@
                              :race/epoch (inc (:race/epoch %))
                              :race/fetched-at nil
                              :race/last-error nil
-                             :race/updated-at (Date.)))))
+                             :race/updated-at (Date.))
+                      (dissoc :race/sync))))
   (delete-race! [_ id]
     (locking state
       (let [race (get-in @state [:races id])]
@@ -273,7 +303,8 @@
                                  :race/epoch (inc (:race/epoch %))
                                  :race/fetched-at nil
                                  :race/last-error nil
-                                 :race/updated-at (Date.))))))))
+                                 :race/updated-at (Date.))
+                          (dissoc :race/sync)))))))
 
 (defn pg [datasource]
   (->PgRaceStore datasource))

@@ -7,8 +7,8 @@
 
 ## Decision
 
-The runner chart switch offers `[Pace] [Projection] [Distance] [Gap]`; see 0019
-for `Distance` and 0020 for `Gap`. `Projection` replaces the former `Cum Pace` view.
+The runner chart switch offers `[Splits] [Pace] [Projection] [Distance] [Gap]`;
+see 0027 for `Splits`, 0019 for `Distance` and 0020 for `Gap`. `Projection` replaces the former `Cum Pace` view.
 
 `Projection` plots the distance the runner would finish with if the cumulative
 pace at each lap held until the end of the race. For a 24-hour race the

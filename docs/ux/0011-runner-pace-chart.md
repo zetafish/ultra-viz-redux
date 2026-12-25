@@ -8,7 +8,8 @@
 ## Decision
 
 The runner detail page shows a chart under the header, above the stat tiles.
-A `[Pace] [Projection] [Distance] [Gap]` switch selects the series, plotted on the ECharts canvas:
+A `[Splits] [Pace] [Projection] [Distance] [Gap]` switch selects the series,
+or the splits table (0027), plotted on the ECharts canvas:
 
 - x-axis: elapsed race time at each completed lap, starting at 0 and ending at
   the runner's total lap time, with 12 evenly spaced labels and the origin label
