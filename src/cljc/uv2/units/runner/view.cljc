@@ -199,7 +199,8 @@
                            distance-splits on-projection-window]}]
   (let [views (fmt/runner-views (:format page))
         mode (fmt/resolve-view views (or chart-mode :pace))
-        splits? (= :splits mode)]
+        splits? (= :splits mode)
+        byu? (= :byu (fmt/normalize (:format page)))]
     [:<>
      (cond
        page (header page runner-select compare-select race-href)
@@ -211,7 +212,7 @@
           (chart-switch views mode on-chart-mode))
         (when (and (seq legend) (not splits?))
           (series-legend legend))
-        (when (= :pace mode)
+        (when (and (= :pace mode) (not byu?))
           (pace-window-control pace-window on-pace-window))
         (when (= :projection mode)
           (projection-window-control projection-window on-projection-window))

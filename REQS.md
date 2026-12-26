@@ -48,9 +48,11 @@ remain for fixture pages.
 
 The chart's `Pace` view plots pace over elapsed time with a configurable
 trailing rolling window of laps (default 1 lap, duration-weighted average over
-the available laps, persisted in `uv2.runner.pace-window`). The fastest point
-is marked, and stop laps are pinned to the top edge as labelled triangles and
-shaded as gray pause columns so they do not flatten the axis.
+the available laps, persisted in `uv2.runner.pace-window`). Backyard ultra
+races do not offer this option; their `Yards` view always plots raw per-lap
+pace. The fastest point is marked, and stop laps are pinned to the top edge as
+labelled triangles and shaded as gray pause columns so they do not flatten the
+axis.
 
 ## R4.2. Runner comparison (✅ DONE)
 

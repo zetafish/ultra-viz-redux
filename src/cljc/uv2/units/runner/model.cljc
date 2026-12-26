@@ -495,7 +495,9 @@
                               clojure.core/name
                               keyword)
                       :timed)
-           window (max 1 (or pace-window 1))
+           window (if (= format :byu)
+                    1
+                    (max 1 (or pace-window 1)))
            projection-window (max 0 (or projection-window 0))]
        (when name
          (let [chart (with-compares (pace-chart runner window projection-window)

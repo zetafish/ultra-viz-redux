@@ -59,6 +59,7 @@ component library, accessibility baseline, interaction model, i18n.
 | 0025 | Race overview details                         | content     | accepted |
 | 0026 | Race syncing indicator                        | interaction | proposed |
 | 0027 | Runner splits view                            | visual      | proposed |
+| 0028 | No rolling window on the runner Yards view for backyard ultras | interaction | accepted |
 
 ## Template
 

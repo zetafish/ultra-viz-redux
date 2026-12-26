@@ -199,7 +199,9 @@
 
 (deftest byu-chart-test
   (let [hiccup (render {:page (assoc page :format :byu)
-                        :chart [:div "chart"]})
+                        :chart [:div "chart"]
+                        :pace-window 5})
         section (nth hiccup 2)]
     (is (= [:div "chart"] (last section)))
-    (is (nil? (nth section 2)))))
+    (is (nil? (nth section 2)))
+    (is (nil? (nth section 4)))))

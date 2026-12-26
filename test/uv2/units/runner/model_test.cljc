@@ -150,6 +150,22 @@
                              (model/page-data [] events "a" primary
                                               (constantly "DATE") nil 0)))))))
 
+(deftest byu-ignores-pace-window-test
+  (let [race (assoc (first races) :race/rules {:rules/format "byu"})
+        primary (assoc runner
+                        :standing/lap-seconds [120 140 100]
+                        :standing/lap-paces [300 350 250])
+        other {:runner/id "bert"
+               :runner/name "Bert"
+               :standing/lap-seconds [120 120 120]
+               :standing/lap-paces [300 300 300]}
+        chart (:chart (model/page-data [race] [] "test-2027" primary
+                                       (constantly "DATE") [other] 2))]
+    (is (= 1 (:pace-window chart)))
+    (is (= [[120 300] [260 350] [360 250]] (:points chart)))
+    (is (= [[120 300] [240 300] [360 300]]
+           (:points (first (:compares chart)))))))
+
 (deftest pace-chart-compare-test
   (let [primary (assoc runner
                        :standing/lap-seconds [300 320 280]
