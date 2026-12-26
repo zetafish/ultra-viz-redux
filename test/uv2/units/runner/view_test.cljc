@@ -201,7 +201,21 @@
   (let [hiccup (render {:page (assoc page :format :byu)
                         :chart [:div "chart"]
                         :pace-window 5})
-        section (nth hiccup 2)]
+        section (nth hiccup 2)
+        switch (nth section 2)
+        buttons (drop 2 switch)]
     (is (= [:div "chart"] (last section)))
-    (is (nil? (nth section 2)))
+    (is (= "Chart" (get-in switch [1 :aria-label])))
+    (is (= ["Pace" "Time"] (mapv last buttons)))
+    (is (= [true false] (mapv #(get-in % [1 :aria-pressed]) buttons)))
+    (is (nil? (nth section 4))))
+  (let [hiccup (render {:page (assoc page :format :byu)
+                        :chart [:div "chart"]
+                        :chart-mode :time
+                        :pace-window 5})
+        section (nth hiccup 2)
+        switch (nth section 2)
+        buttons (drop 2 switch)]
+    (is (= [:div "chart"] (last section)))
+    (is (= [false true] (mapv #(get-in % [1 :aria-pressed]) buttons)))
     (is (nil? (nth section 4)))))

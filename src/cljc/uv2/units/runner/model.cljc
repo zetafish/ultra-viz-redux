@@ -11,10 +11,25 @@
    {:label "Avg pace" :value (time/pace (:standing/avg-pace-s-per-km runner))}
    {:label "Last lap" :value (time/minutes-seconds (:standing/last-lap-seconds runner))}])
 
+(defn- finite-number? [x]
+  #?(:clj (and (number? x) (Double/isFinite (double x)))
+     :cljs (and (number? x) (js/Number.isFinite x))))
+
+(def ^:private time-min (* 20 60))
+(def ^:private time-max (* 60 60))
+(def ^:private time-interval (* 10 60))
+
+(defn- clamp-lap-time [seconds]
+  (when (finite-number? seconds)
+    (min time-max (max time-min seconds))))
+
 (defn- effective-paces [lap-seconds lap-paces]
-  (mapv (fn [i seconds] (nth lap-paces i seconds))
-        (range (count lap-seconds))
-        lap-seconds))
+  (let [lap-paces (or lap-paces [])]
+    (mapv (fn [i seconds]
+            (let [pace (nth lap-paces i seconds)]
+              (if (finite-number? pace) pace seconds)))
+          (range (count lap-seconds))
+          lap-seconds)))
 
 (def ^:private nice-intervals
   [60 120 300 600 900 1800 3600 7200 10800 14400 21600 28800 32400 43200 86400])
@@ -107,7 +122,8 @@
 
 (defn- lap-cumulative-distances [runner seconds paces]
   (let [lap-km (:standing/lap-km runner)]
-    (if (= (count lap-km) (count seconds))
+    (if (and (= (count lap-km) (count seconds))
+             (every? finite-number? lap-km))
       (mapv double lap-km)
       (cumulative-distances (lap-distances seconds paces)))))
 
@@ -125,9 +141,31 @@
                   (if (pos? dist) (round-pace (/ secs dist)) 0.0)))
               (range (count seconds)))))))
 
+(defn- lap-rows [runner]
+  (let [seconds (vec (or (:standing/lap-seconds runner) []))
+        elapsed (:standing/lap-elapsed-s runner)
+        aligned? (= (count elapsed) (count seconds))
+        times (if aligned?
+                (vec elapsed)
+                (vec (rest (reductions + 0
+                                      (map (fn [s]
+                                             (if (finite-number? s) s 0))
+                                           seconds)))))]
+    (vec (keep-indexed (fn [i s]
+                         (let [t (nth times i)]
+                           (when (and (finite-number? s) (finite-number? t))
+                             [t s])))
+                       seconds))))
+
+(defn- time-points [runner]
+  (mapv (fn [[elapsed seconds]] [elapsed (clamp-lap-time seconds)])
+        (lap-rows runner)))
+
 (defn- pace-chart [runner pace-window projection-window]
-  (when-let [seconds (seq (:standing/lap-seconds runner))]
-    (let [seconds (vec seconds)
+  (when-let [rows (seq (lap-rows runner))]
+    (let [rows (vec rows)
+          times (mapv first rows)
+          seconds (mapv second rows)
           window (max 1 (or pace-window 1))
           paces (effective-paces seconds (:standing/lap-paces runner))
           rolling (rolling-paces seconds paces window)
@@ -135,7 +173,6 @@
                               projection-window)
           projection-paces (when projection-window
                              (rolling-paces seconds paces projection-window))
-          times (lap-times runner seconds)
           interval (chunky-interval (peek times))
           cum-distances (lap-cumulative-distances runner seconds paces)
           distance-points (mapv vector times cum-distances)
@@ -154,6 +191,10 @@
                       (mapv (fn [i] [(nth times (dec i)) (nth times i)])))]
       (cond-> {:points points
                :pace-window window
+               :time-points (time-points runner)
+               :time-min time-min
+               :time-max time-max
+               :time-interval time-interval
                :distance-points distance-points
                :slow-indices slow-indices
                :pauses pauses
@@ -444,6 +485,7 @@
                                     gap-points]
                                  (cond-> {:name (:runner/name runner)
                                           :points (:points chart)
+                                          :time-points (:time-points chart)
                                           :distance-points (:points distance)
                                           :distance-runs (:runs distance)
                                           :gap-points gap-points

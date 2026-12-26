@@ -1,4 +1,4 @@
-# 0028. No rolling window on the runner Yards view for backyard ultras
+# 0028. No rolling window on the runner Pace and Time views for backyard ultras
 
 - Status: accepted
 - Date: 2026-12-26
@@ -9,28 +9,29 @@
 ## Decision
 
 The runner detail page of a backyard ultra (`rules/format` is `byu`) does not
-show the `Rolling window` control. Its only chart view is labelled `Yards`
-(UX 0015), and it always plots each lap at its own pace. A stored pace-window
-value from a timed race does not apply to BYU: the chart and tooltip behave as
-if the window were 1 lap, with no rolling note.
+show the `Rolling window` control. Its `Pace` view (UX 0015, 0029) always plots
+each lap at its own pace, and its `Time` view plots clamped lap duration. A
+stored pace-window value from a timed race does not apply to BYU: the chart and
+tooltip behave as if the window were 1 lap, with no rolling note.
 
 ## Evidence
 
 A BYU is scored on whether each runner finishes their yard within the hour, so
 the per-lap pace is the measure that matters. Smoothing across yards hides the
-slow lap that risks elimination. Since BYU has no other chart view, offering a
-rolling window there also leaves a setting whose effect is hard to predict.
+slow lap that risks elimination. Offering a rolling window on the BYU runner
+views also leaves a setting whose effect is hard to predict.
 
 ## Alternatives considered
 
-1. Keep the rolling window on the Yards view: smooths noise but hides the lap
+1. Keep the rolling window on the Pace view: smooths noise but hides the lap
    that matters for the hourly cutoff.
 2. Hide the control but keep applying the persisted window: the chart would
    still smooth with no way for the viewer to reset it.
 
 ## Consequences
 
-- Easier: the Yards view always shows raw per-lap pace for every runner.
+- Easier: Pace always shows raw per-lap pace for every runner, and Time shows
+  clamped lap duration.
 - Harder: the pace-window setting is per browser, so switching between timed
   and BYU races changes whether it has an effect.
 - Accessibility: the hidden control removes a dead input from the page, and the

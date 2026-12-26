@@ -146,43 +146,49 @@
     (str sign (.toFixed (js/Math.abs v) 1) " km")))
 
 (defn- tooltip-row [mode race-seconds pace-window projection-window
-                    {:keys [name points projection-paces]} elapsed]
-  (let [idx (nearest-index points elapsed)
-        [lap-elapsed value] (nth points idx)
-        prev (when (pos? idx) (nth points (dec idx)))
-        prev-elapsed (if prev (first prev) 0)
-        projection-pace (if projection-paces
-                          (nth projection-paces idx)
-                          (js/Math.round (/ race-seconds value)))]
-    (case mode
-      :projection
-      (str "<b>Lap " (inc idx) "</b> · " name " · "
-           (time/pace projection-pace) " /km"
-           (when (pos? projection-window)
-             (str " (last " projection-window
-                  (if (= 1 projection-window) " lap)" " laps)")))
-           " · "
-           (.toFixed (double value) 1) " km projected")
-      :distance
-      (str "<b>Lap " (inc idx) "</b> · " name " · "
-           (.toFixed (double value) 1) " km")
-      :gap
-      (str "<b>Lap " (inc idx) "</b> · " name " · "
-           (gap-text value))
-      (str "<b>Lap " (inc idx) "</b> · " name " · "
-           (time/pace (- lap-elapsed prev-elapsed)) " · "
-           (time/pace value) "/km"
-           (when (> pace-window 1)
-             (str " (" pace-window "-lap rolling)"))))))
+                    {:keys [name points time-points projection-paces]} elapsed]
+  (let [mode-points (if (= :time mode) time-points points)]
+    (when (seq mode-points)
+      (let [idx (nearest-index mode-points elapsed)
+            [lap-elapsed value] (nth mode-points idx)
+            prev (when (pos? idx) (nth mode-points (dec idx)))
+            prev-elapsed (if prev (first prev) 0)
+            projection-pace (if projection-paces
+                              (nth projection-paces idx)
+                              (js/Math.round (/ race-seconds value)))]
+        (case mode
+          :time
+          (str "<b>Lap " (inc idx) "</b> · " name " · "
+               (time/minutes-seconds value))
+          :projection
+          (str "<b>Lap " (inc idx) "</b> · " name " · "
+               (time/pace projection-pace) " /km"
+               (when (pos? projection-window)
+                 (str " (last " projection-window
+                      (if (= 1 projection-window) " lap)" " laps)")))
+               " · "
+               (.toFixed (double value) 1) " km projected")
+          :distance
+          (str "<b>Lap " (inc idx) "</b> · " name " · "
+               (.toFixed (double value) 1) " km")
+          :gap
+          (str "<b>Lap " (inc idx) "</b> · " name " · "
+               (gap-text value))
+          (str "<b>Lap " (inc idx) "</b> · " name " · "
+               (time/pace (- lap-elapsed prev-elapsed)) " · "
+               (time/pace value) "/km"
+               (when (> pace-window 1)
+                 (str " (" pace-window "-lap rolling)"))))))))
 
 (defn- tooltip-html [mode race-seconds pace-window projection-window infos
                      params]
   (let [{:keys [axisValue value]} (first (js->clj params :keywordize-keys true))
-        elapsed (or axisValue (first value))]
-    (->> infos
-         (map #(tooltip-row mode race-seconds pace-window projection-window
-                            % elapsed))
-         (str/join "<br/>"))))
+        elapsed (or axisValue (first value))
+        rows (keep #(tooltip-row mode race-seconds pace-window projection-window
+                                 % elapsed)
+                   infos)]
+    (when (seq rows)
+      (str/join "<br/>" rows))))
 
 (defn- km-axis [v]
   (let [v (double v)]
@@ -199,7 +205,9 @@
                (.toFixed absolute 1))]
     (str (if (pos? v) "+" "") (if (neg? v) "-" "") body " km")))
 
-(defn- chart-option [{:keys [points distance-points distance-runs
+(defn- chart-option [{:keys [points time-points time-min time-max
+                             time-interval
+                             distance-points distance-runs
                              distance-min distance-max distance-interval
                              gap-times gap-min gap-max gap-interval
                              projected-points projected-runs
@@ -212,6 +220,7 @@
   (let [projection? (= :projection mode)
         distance? (= :distance mode)
         gap? (= :gap mode)
+        time? (= :time mode)
         pace? (= :pace mode)
         pace-window (max 1 (or pace-window 1))
         projection-window (max 0 (or projection-window 0))
@@ -242,10 +251,11 @@
                        (str " Pace is a " pace-window "-lap rolling average."))
         pause-note (when (seq pauses) " Gray bands mark pauses.")
         pause (pause-area pauses)
-        info-points (fn [points distance-points projected-points]
+        info-points (fn [points distance-points projected-points time-points]
                       (case mode
                         :projection projected-points
                         :distance distance-points
+                        :time time-points
                         points))
         primary-lap-times (when gap? (mapv first distance-points))
         zero-points (when gap?
@@ -257,19 +267,25 @@
                            compares))
                 (into [{:name name
                         :points (info-points points distance-points
-                                             projected-points)
+                                             projected-points time-points)
+                        :time-points time-points
                         :projection-paces projection-paces}]
                       (map (fn [c]
                              {:name (:name c)
                               :points (info-points (:points c)
                                                    (:distance-points c)
-                                                   (:projected-points c))
+                                                   (:projected-points c)
+                                                   (:time-points c))
+                              :time-points (:time-points c)
                               :projection-paces (:projection-paces c)})
                            compares)))
         primary-series (cond
                          gap?
                          (gap-series name zero-points primary-lap-times
                                      compares line)
+                         time?
+                         #js [(line-series name "primary-0"
+                                           (or time-points []) line)]
                          projection?
                          (runs-series name "primary" projected-runs line
                                       (when-not trailing-projection? 1))
@@ -281,6 +297,11 @@
                          (mapv (fn [i c]
                                  (let [color (css-var (compare-token i))]
                                    (cond
+                                     time?
+                                     #js [(line-series (:name c)
+                                                       (str "compare-" i "-0")
+                                                       (or (:time-points c) [])
+                                                       color)]
                                      projection?
                                      (runs-series (:name c)
                                                   (str "compare-" i)
@@ -328,6 +349,16 @@
         y-axis (cond
                  trailing-projection?
                  projected-axis
+                 time?
+                 #js {:type "value"
+                      :min (or time-min 1200)
+                      :max (or time-max 3600)
+                      :interval (or time-interval 600)
+                      :axisLine #js {:lineStyle #js {:color border}}
+                      :axisLabel #js {:color muted
+                                      :formatter (fn [v]
+                                                   (time/minutes-seconds v))}
+                      :splitLine #js {:lineStyle #js {:color border}}}
                  projection?
                  #js [#js {:type "value"
                            :position "left"
@@ -386,6 +417,11 @@
                                         " projected distance and the hover shows the"
                                         " average pace used."
                                         slow-note pause-note)
+                                   time?
+                                   (str "Lap time over elapsed time for " name
+                                        compare-note
+                                        ". The vertical axis shows lap time clamped"
+                                        " between 20 and 60 minutes." pause-note)
                                    projection?
                                    (str "Projected distance over elapsed time for "
                                         name compare-note
@@ -455,6 +491,7 @@
       [:div {:ref node-ref
              :role "img"
              :aria-label (case mode
+                           :time "Lap time over elapsed time"
                            :projection (if (pos? projection-window)
                                          (str "Projected total distance from covered"
                                               " distance and the trailing "
@@ -470,7 +507,7 @@
         (when-let [i @inst] (.dispose i))))))
 
 (def ^:private chart-mode-key "uv2.runner.chart-mode")
-(def ^:private chart-modes #{:splits :pace :projection :distance :gap})
+(def ^:private chart-modes #{:splits :pace :time :projection :distance :gap})
 (def ^:private pace-window-key "uv2.runner.pace-window")
 (def ^:private projection-window-key "uv2.runner.projection-window")
 

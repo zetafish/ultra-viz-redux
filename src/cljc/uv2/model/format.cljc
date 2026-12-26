@@ -24,7 +24,8 @@
    :distance default-config
    :byu {:race/views [{:id :ranking :label "Ranking"}
                       {:id :pace :label "Laps"}]
-         :runner/views [{:id :pace :label "Yards"}]
+         :runner/views [{:id :pace :label "Pace"}
+                        {:id :time :label "Time"}]
          :race/ranking :byu
          :race/pace :hourly
          :race/shared-positions? true}})

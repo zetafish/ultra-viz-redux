@@ -47,7 +47,7 @@ on distance-format races:
 
 When a runner has no applicable splits (for example, a short timed race before
 `6h`, or a run shorter than a marathon), the view says `No splits.`. Backyard
-ultra (`byu`) keeps its single `Yards` view.
+ultra (`byu`) keeps its `Pace` and `Time` views.
 
 ## Evidence
 

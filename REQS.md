@@ -49,8 +49,9 @@ remain for fixture pages.
 The chart's `Pace` view plots pace over elapsed time with a configurable
 trailing rolling window of laps (default 1 lap, duration-weighted average over
 the available laps, persisted in `uv2.runner.pace-window`). Backyard ultra
-races do not offer this option; their `Yards` view always plots raw per-lap
-pace. The fastest point is marked, and stop laps are pinned to the top edge as
+races do not offer this option; their `Pace` view always plots raw per-lap
+pace, and their `Time` view plots each lap's duration clamped to 20-60 minutes
+with missing lap values omitted. The fastest point is marked, and stop laps are pinned to the top edge as
 labelled triangles and shaded as gray pause columns so they do not flatten the
 axis.
 
@@ -119,7 +120,7 @@ covered distance. `Position` ranks runners reaching the distance by split time;
 `Behind leader` is time behind the fastest runner at that distance;
 `Section time` and `Pace` cover the segment since the previous distance split.
 Between laps, timed split distances and distance split times are interpolated.
-Backyard ultra keeps its `Yards` view.
+The backyard ultra runner page offers `Pace` and `Time` views.
 
 ## R5. Admin onboards races (✅ DONE)
 

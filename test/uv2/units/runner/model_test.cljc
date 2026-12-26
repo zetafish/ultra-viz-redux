@@ -65,6 +65,10 @@
         page (model/page-data [] events "a" runner (constantly "DATE"))]
     (is (= {:points [[300 300] [620 320] [900 280]]
             :pace-window 1
+            :time-points [[300 1200] [620 1200] [900 1200]]
+            :time-min 1200
+            :time-max 3600
+            :time-interval 600
             :slow-indices []
             :pauses []
             :x-max 900
@@ -166,6 +170,65 @@
     (is (= [[120 300] [240 300] [360 300]]
            (:points (first (:compares chart)))))))
 
+(deftest byu-time-points-test
+  (let [race (assoc (first races) :race/rules {:rules/format "byu"})
+        primary (assoc runner
+                        :standing/lap-seconds [1199 1200 3600 3601 3000]
+                        :standing/lap-paces [300 320 280 350 300]
+                        :standing/lap-elapsed-s [1199 2399 5999 9600 12600])
+        chart (:chart (model/page-data [race] [] "test-2027" primary
+                                       (constantly "DATE")))]
+    (is (= [[1199 1200] [2399 1200] [5999 3600]
+            [9600 3600] [12600 3000]]
+           (:time-points chart)))
+    (is (= [1200 3600 600]
+           ((juxt :time-min :time-max :time-interval) chart)))))
+
+(deftest byu-time-points-missing-test
+  (let [race (assoc (first races) :race/rules {:rules/format "byu"})
+        page (fn [row]
+               (model/page-data [race] [] "test-2027" row
+                                (constantly "DATE")))
+        chart (fn [row] (:chart (page row)))]
+    (is (= [[1500 1500] [4000 2500] [4900 1200]]
+           (:time-points
+            (chart (assoc runner
+                          :standing/lap-seconds [1500 2500 900]
+                          :standing/lap-paces [300 320 280])))))
+    (is (= [[3000 1500] [6601 3600]]
+           (:time-points
+            (chart (assoc runner
+                          :standing/lap-seconds [nil 1500 3601 nil]
+                          :standing/lap-paces [300 320 280 300]
+                          :standing/lap-elapsed-s [nil 3000 6601 nil])))))
+    (is (= [[4000 2500]]
+           (:time-points
+            (chart (assoc runner
+                          :standing/lap-seconds [1500 2500]
+                          :standing/lap-paces [300 320]
+                          :standing/lap-elapsed-s [nil 4000])))))
+    (is (nil? (chart (assoc runner
+                            :standing/lap-seconds [nil nil]
+                            :standing/lap-paces [nil nil]))))
+    (is (nil? (chart (dissoc runner :standing/lap-seconds))))))
+
+(deftest byu-time-points-compare-test
+  (let [race (assoc (first races) :race/rules {:rules/format "byu"})
+        primary (assoc runner
+                       :standing/lap-seconds [1500 3700]
+                       :standing/lap-paces [300 320]
+                       :standing/lap-elapsed-s [1500 5200])
+        other {:runner/id "bert"
+               :runner/name "Bert"
+               :standing/lap-seconds [1199 3000]
+               :standing/lap-paces [280 300]
+               :standing/lap-elapsed-s [1199 4199]}
+        chart (:chart (model/page-data [race] [] "test-2027" primary
+                                       (constantly "DATE") [other]))]
+    (is (= [[1500 1500] [5200 3600]] (:time-points chart)))
+    (is (= [[1199 1200] [4199 3000]]
+           (:time-points (first (:compares chart)))))))
+
 (deftest pace-chart-compare-test
   (let [primary (assoc runner
                        :standing/lap-seconds [300 320 280]
@@ -178,6 +241,7 @@
                                        (constantly "DATE") [other]))]
     (is (= [{:name "Bert"
              :points [[400 360] [800 340]]
+             :time-points [[400 1200] [800 1200]]
              :distance-points [[400 1.111] [800 2.288]]
              :distance-runs [{:slow? false
                               :points [[400 1.111] [800 2.288]]}]

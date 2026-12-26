@@ -13,7 +13,7 @@ Every BYU lap starts on the hour, so lap durations cluster just under 60 minutes
 and the timed-race strip, which sizes bars by lap duration on a shared
 multi-hour axis, makes every lap look the same width. For BYU:
 
-- **Button label.** The `Laps` button (race page) and `Yards` button (runner
+- **Button label.** The `Laps` button (race page) and `Pace` button (runner
   page) share the view id `:pace`, so the renderer and stored mode are shared
   with timed races.
 - **Pace view.** The axis becomes one fixed-width cell per lap; each cell is one
@@ -48,9 +48,9 @@ multi-hour axis, makes every lap look the same width. For BYU:
   lap count skips ahead), because in a backyard ultra surviving the same number
   of hours is the same result.
 
-The runner page shows only `Yards` for BYU; the projection is meaningless when
-each lap restarts the clock, so there is no `Projection` switch. Timed races
-keep the current shared-clock strip and `Rest (m)` column.
+The runner page shows `Pace` and `Time` for BYU; the projection is meaningless
+when each lap restarts the clock, so there is no `Projection` switch. Timed
+races keep the current shared-clock strip and `Rest (m)` column.
 
 ## Evidence
 

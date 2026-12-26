@@ -15,7 +15,8 @@
   (doseq [format [:byu "byu"]]
     (is (= [{:id :ranking :label "Ranking"} {:id :pace :label "Laps"}]
            (fmt/race-views format)))
-    (is (= [{:id :pace :label "Yards"}] (fmt/runner-views format)))
+    (is (= [{:id :pace :label "Pace"} {:id :time :label "Time"}]
+           (fmt/runner-views format)))
     (is (= :byu (fmt/race-ranking format)))
     (is (= :hourly (fmt/race-pace format)))
     (is (true? (fmt/shared-positions? format)))))
@@ -26,4 +27,11 @@
     (is (= :ranking (fmt/resolve-view views :ranking)))
     (is (= :ranking (fmt/resolve-view views :missing)))
     (is (= :ranking (fmt/resolve-view views nil)))
-    (is (= :ranking (fmt/first-view views)))))
+    (is (= :ranking (fmt/first-view views))))
+  (let [byu-views (fmt/runner-views :byu)
+        timed-views (fmt/runner-views :timed)]
+    (is (= :pace (fmt/resolve-view byu-views :pace)))
+    (is (= :time (fmt/resolve-view byu-views :time)))
+    (is (= :pace (fmt/resolve-view byu-views :missing)))
+    (is (= :pace (fmt/resolve-view byu-views nil)))
+    (is (= :splits (fmt/resolve-view timed-views :time)))))
