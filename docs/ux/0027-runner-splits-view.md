@@ -78,5 +78,5 @@ formats consistent.
 
 ## References
 
-- `REQS.md` R4.6
+- `REQUIREMENTS.md` R4.6
 - UX 0011 (shared runner view shell)

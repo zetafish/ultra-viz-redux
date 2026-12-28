@@ -51,4 +51,4 @@ data is disposable.
 
 - Related ADRs: 0012 (persistence), 0017 (snapshot storage and fetch),
   0019 (race identity)
-- References: `docs/sources/raceresult.md`, R5 in `REQS.md`
+- References: `docs/sources/raceresult.md`, R5 in `REQUIREMENTS.md`

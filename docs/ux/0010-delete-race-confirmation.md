@@ -33,4 +33,4 @@ confirmation that does not rely on remembering an unrelated phrase.
 
 ## References
 
-- REQS.md R9.
+- REQUIREMENTS.md R9.

@@ -72,7 +72,7 @@ docs/sources/  external data source notes
 
 ## Documentation
 
-- Requirements: `REQS.md`
+- Requirements: `REQUIREMENTS.md`
 - Architecture decisions: `docs/adr/README.md`
 - UX rationale: `docs/ux/README.md`
 - Data sources: `docs/sources/`

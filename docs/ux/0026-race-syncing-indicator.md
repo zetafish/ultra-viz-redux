@@ -48,5 +48,5 @@ notification may be needed.
 
 ## References
 
-- `REQS.md` R6
+- `REQUIREMENTS.md` R6
 - ADR 0026

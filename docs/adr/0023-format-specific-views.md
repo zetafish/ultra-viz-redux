@@ -67,4 +67,4 @@ BYU config: race views `Ranking`/`Yards`, runner views `Yards`/`Projection`,
 
 ## Links
 
-- ADR 0016 (feature units), UX 0015 (BYU race page), `REQS.md` R3.
+- ADR 0016 (feature units), UX 0015 (BYU race page), `REQUIREMENTS.md` R3.

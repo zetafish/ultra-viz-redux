@@ -74,5 +74,5 @@ event log.
 
 - Related ADRs: 0012 (persistence), 0017 (snapshot storage), 0018 (epoch and
   reset)
-- References: R5 in `REQS.md`, `migrations/0001-race.up.sql`,
+- References: R5 in `REQUIREMENTS.md`, `migrations/0001-race.up.sql`,
   `uv2.schema/Onboarding`

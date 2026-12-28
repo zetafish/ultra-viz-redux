@@ -112,6 +112,6 @@ single action with the same underlying semantics.
 
 ## References
 
-- Requirements R5, R6, R7, and R8 in `REQS.md`.
+- Requirements R5, R6, R7, and R8 in `REQUIREMENTS.md`.
 - ADR 0009 (sequence and resume), ADR 0017 (fetch engine states, finished
   races), ADR 0018 (epoch and reset).

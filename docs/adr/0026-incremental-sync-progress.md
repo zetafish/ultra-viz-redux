@@ -88,4 +88,4 @@ per-race current snapshot slot, and progress is exposed on the race row.
 
 - Related ADRs: 0009 (live state contract), 0017 (snapshot storage and fetch
   engine), 0018 (race epoch and reset)
-- References: `docs/sources/korido.md`, `REQS.md` R6
+- References: `docs/sources/korido.md`, `REQUIREMENTS.md` R6
