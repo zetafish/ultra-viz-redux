@@ -130,11 +130,28 @@
                  :contest (or (:contest cfg) (:Contest list))
                  :embedded "1"}))))
 
+(defn- row-vector? [x]
+  (and (vector? x)
+       (seq x)
+       (every? (fn [v] (or (string? v) (number? v))) (take 2 x))))
+
+(defn- flatten-rows [data]
+  (cond
+    (map? data)
+    (mapcat flatten-rows (vals data))
+
+    (vector? data)
+    (if (row-vector? data)
+      [data]
+      (mapcat flatten-rows data))
+
+    :else []))
+
 (defn- rows [list-response]
-  (let [data (:data list-response)]
-    (if (map? data)
-      (mapcat val data)
-      data)))
+  "Collects the per-runner row vectors from list data. The live API nests rows
+  under a hierarchy of group dicts (contest → gender → age group → rows) while
+  the fixtures store a flat row vector; both flatten the same way."
+  (flatten-rows (:data list-response)))
 
 (defn- id-index [list-response]
   (first (keep-indexed (fn [i field] (when (= "ID" field) i))
@@ -304,6 +321,8 @@
   (let [e (str field)]
     (or (str/includes? e "Hour{n}")
         (str/starts-with? e "choose([{n}]")
+        (and (str/includes? e "Lap{n}")
+             (not (str/includes? e "Read{n}")))
         (and (str/includes? e "TimeXXX")
              (not (str/includes? e "Time1XXX"))))))
 
@@ -322,6 +341,17 @@
         (Double/parseDouble (str/trim s))
         (catch Exception _ nil)))))
 
+(defn- field-index-by-expression [list-response expr-pred]
+  (let [fields (:DataFields list-response)
+        expression (some (fn [field]
+                           (when (and (map? field) (expr-pred (:Expression field)))
+                             (:Expression field)))
+                         (get-in list-response [:list :Fields]))]
+    (when expression
+      (first (keep-indexed (fn [i field]
+                             (when (= (str expression) (str field)) i))
+                           fields)))))
+
 (defn- official-results
   "Official per-runner results from the list row, keyed by participant id.
 
@@ -331,9 +361,13 @@
   official total distance including the partial lap in progress."
   [list-response]
   (let [id-i (id-index list-response)
-        laps-i (field-index-by-label list-response "Tot. laps")
+        laps-i (or (field-index-by-label list-response "Tot. laps")
+                   (field-index-by-expression list-response
+                                              #(= "NumberOfLaps" %)))
         rest-i (field-index-by-label list-response "Rest meters")
-        dist-i (field-index-by-label list-response "Tot. distance")]
+        dist-i (or (field-index-by-label list-response "Tot. distance")
+                   (field-index-by-expression list-response
+                                              #(str/includes? (str %) "TotalDistance")))]
     (when (and id-i (or laps-i rest-i dist-i))
       (into {}
             (keep (fn [row]
@@ -353,7 +387,10 @@
        (let [fields (:DataFields list)
              lap-i (field-index fields #(= "{n}" %))
              dur-i (field-index fields lap-duration-expr?)
-             cum-i (field-index fields #(str/includes? % "Time1XXX"))
+             cum-i (field-index fields (fn [f]
+                                          (let [e (str f)]
+                                            (or (str/includes? e "Time1XXX")
+                                                (str/includes? e "Read{n}")))))
              dist-i (field-index fields lap-distance-expr?)
              laps (when lap-i
                     (->> (:Data list)

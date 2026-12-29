@@ -23,11 +23,34 @@
   (when (finite-number? seconds)
     (min time-max (max time-min seconds))))
 
-(defn- effective-paces [lap-seconds lap-paces]
-  (let [lap-paces (or lap-paces [])]
+(defn- recorded-lap-km [runner seconds]
+  (let [lap-km (:standing/lap-km runner)]
+    (when (and (= (count lap-km) (count seconds))
+               (every? finite-number? lap-km))
+      (mapv double lap-km))))
+
+(defn- implied-lap-km
+  "Fixed loop length derived from the official total distance and lap count,
+  for sources that publish lap times but no per-lap distance."
+  [runner seconds]
+  (let [total-km (:standing/km runner)
+        laps (:standing/laps runner)]
+    (when (and total-km (pos? total-km) laps (pos? laps) (seq seconds))
+      (vec (repeat (count seconds) (/ (double total-km) (double laps)))))))
+
+(defn- effective-paces [lap-seconds lap-paces loop-km total-km]
+  (let [lap-paces (or lap-paces [])
+        total-s (reduce + lap-seconds)
+        avg-pace (when (and total-km (pos? total-km) (pos? total-s))
+                   (/ total-s total-km))]
     (mapv (fn [i seconds]
-            (let [pace (nth lap-paces i seconds)]
-              (if (finite-number? pace) pace seconds)))
+            (let [pace (nth lap-paces i nil)
+                  km (nth loop-km i nil)]
+              (cond
+                (finite-number? pace) pace
+                (and (finite-number? km) (pos? km)) (/ seconds km)
+                avg-pace avg-pace
+                :else seconds)))
           (range (count lap-seconds))
           lap-seconds)))
 
@@ -167,7 +190,10 @@
           times (mapv first rows)
           seconds (mapv second rows)
           window (max 1 (or pace-window 1))
-          paces (effective-paces seconds (:standing/lap-paces runner))
+          loop-km (or (recorded-lap-km runner seconds)
+                      (implied-lap-km runner seconds))
+          paces (effective-paces seconds (:standing/lap-paces runner)
+                                 loop-km (:standing/km runner))
           rolling (rolling-paces seconds paces window)
           projection-window (when (pos-int? (or projection-window 0))
                               projection-window)
@@ -257,10 +283,12 @@
 
 (defn- lap-points [runner seconds]
   (let [times (lap-times runner seconds)
-        distances (lap-cumulative-distances runner seconds
-                                            (effective-paces
-                                             seconds
-                                             (:standing/lap-paces runner)))]
+        loop-km (or (recorded-lap-km runner seconds)
+                    (implied-lap-km runner seconds))
+        distances (lap-cumulative-distances
+                   runner seconds
+                   (effective-paces seconds (:standing/lap-paces runner)
+                                    loop-km (:standing/km runner)))]
     (mapv vector times distances)))
 
 (def ^:private early-timed-splits

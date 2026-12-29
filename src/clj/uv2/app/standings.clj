@@ -32,7 +32,8 @@
 
 (defn- standing [runner p {:keys [seconds paces elapsed km]}]
   (let [laps (or (:runner/total-laps runner) (:passing/n p))
-        total-km (or (:runner/total-km runner) (round3 (:passing/km p)))
+        total-km (or (:runner/total-km runner)
+                     (when-let [k (:passing/km p)] (round3 k)))
         time-s (:passing/elapsed-s p)]
     (cond-> {:runner/id (:runner/id runner)
              :runner/name (:runner/name runner)
@@ -40,8 +41,9 @@
              :standing/laps laps
              :standing/km total-km
              :standing/time-seconds time-s
-             :standing/avg-pace-s-per-km (long (Math/round (/ (double time-s) total-km)))
              :standing/last-lap-seconds (:passing/laps-s p)}
+      (and time-s total-km)
+      (assoc :standing/avg-pace-s-per-km (long (Math/round (/ (double time-s) total-km))))
       (seq seconds)
       (assoc :standing/lap-seconds seconds)
       (seq paces)
