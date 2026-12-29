@@ -8,8 +8,9 @@
 
 ## Decision
 
-The runner page's view switch starts with `Splits`:
-`[Splits] [Pace] [Projection] [Distance] [Gap]` for timed and distance races.
+The runner page's view switch starts with `Splits`. Timed races offer
+`[Splits] [Laps] [Pace] [Projection] [Distance] [Gap]` and distance races offer
+`[Splits] [Pace] [Projection] [Distance] [Gap]` (see 0030 for `Laps`).
 Selecting `Splits` replaces the chart with the splits tables for the runner.
 
 Timed races show two tables. The first is the timed splits table with columns

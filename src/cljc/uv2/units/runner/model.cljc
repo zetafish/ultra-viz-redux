@@ -82,6 +82,9 @@
 (defn- round-km [x]
   (/ (double (round-int (* 1000.0 x))) 1000.0))
 
+(defn- round1 [x]
+  (/ (double (round-int (* 10.0 x))) 10.0))
+
 (defn- round-pace [x]
   (/ (double (round-int (* 1000.0 x))) 1000.0))
 
@@ -149,6 +152,46 @@
              (every? finite-number? lap-km))
       (mapv double lap-km)
       (cumulative-distances (lap-distances seconds paces)))))
+
+(defn- laps-rows [runner]
+  (let [seconds (vec (or (:standing/lap-seconds runner) []))
+        elapsed (:standing/lap-elapsed-s runner)
+        aligned? (= (count elapsed) (count seconds))
+        times (if aligned?
+                (vec elapsed)
+                (vec (rest (reductions + 0
+                                       (map (fn [s]
+                                              (if (finite-number? s) s 0))
+                                            seconds)))))
+        loop-km (or (recorded-lap-km runner seconds)
+                    (implied-lap-km runner seconds))
+        paces (effective-paces seconds (:standing/lap-paces runner)
+                               loop-km (:standing/km runner))
+        cumulative (lap-cumulative-distances runner seconds paces)]
+    (vec (keep-indexed
+          (fn [i s]
+            (let [t (nth times i)
+                  d (nth cumulative i)]
+              (when (and (finite-number? s) (finite-number? t))
+                (let [lap-dist (- d (if (= i 0) 0.0
+                                       (nth cumulative (dec i))))
+                      lap-pace (when (and (pos? lap-dist) (pos? s))
+                                 (round-int (/ s lap-dist)))
+                      lap-speed (when (and (pos? lap-dist) (pos? s))
+                                  (round1 (* (/ lap-dist s) 3600)))
+                      cum-pace (when (and (pos? d) (pos? t))
+                                 (round-int (/ t d)))
+                      cum-speed (when (and (pos? d) (pos? t))
+                                  (round1 (* (/ d t) 3600)))]
+                  {:lap (inc i)
+                   :distance-km (round-km d)
+                   :lap-seconds (round-int s)
+                   :total-time-seconds (round-int t)
+                   :pace-s-per-km lap-pace
+                   :speed-km-h lap-speed
+                   :cum-pace-s-per-km cum-pace
+                   :cum-speed-km-h cum-speed}))))
+          seconds))))
 
 (defn- rolling-paces [seconds paces window]
   (let [window (max 1 (or window 1))]
@@ -573,7 +616,9 @@
          (let [chart (with-compares (pace-chart runner window projection-window)
                                     compare-runners (race-seconds race) window
                                     projection-window)
-               all-splits (when chart (splits race runner standings))]
+               all-splits (when chart (splits race runner standings))
+               laps (when (and chart (= format :timed))
+                      (laps-rows runner))]
            (cond-> {:name (:runner/name runner)
                     :flag (country/flag-src code)
                     :race name
@@ -582,4 +627,5 @@
                     :stats (stats runner)}
              chart (assoc :chart chart
                           :splits (:timed all-splits)
-                          :distance-splits (:distance all-splits)))))))))
+                          :distance-splits (:distance all-splits))
+             laps (assoc :laps laps))))))))

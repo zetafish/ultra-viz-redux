@@ -573,6 +573,53 @@
     (is (= ["Marathon" "50km" "50mi" "100km"]
            (mapv :label (:distance-splits page))))))
 
+(deftest laps-view-test
+  (let [race {:race/slug "test-2027"
+              :race/name "Test 24h"
+              :race/rules {:rules/format "timed" :rules/duration-h 24}}
+        row (assoc runner
+                   :standing/lap-seconds [300 360]
+                   :standing/lap-elapsed-s [300 660]
+                   :standing/lap-paces [300 360]
+                   :standing/lap-km [1.0 2.0])
+        page (model/page-data [race] [] "test-2027" row (constantly "DATE"))]
+    (is (= [{:lap 1
+             :distance-km 1.0
+             :lap-seconds 300
+             :total-time-seconds 300
+             :pace-s-per-km 300
+             :speed-km-h 12.0
+             :cum-pace-s-per-km 300
+             :cum-speed-km-h 12.0}
+            {:lap 2
+             :distance-km 2.0
+             :lap-seconds 360
+             :total-time-seconds 660
+             :pace-s-per-km 360
+             :speed-km-h 10.0
+             :cum-pace-s-per-km 330
+             :cum-speed-km-h 10.9}]
+           (:laps page))))
+  (let [race {:race/slug "test-2027"
+              :race/name "Test 24h"
+              :race/rules {:rules/format "timed" :rules/duration-h 24}}
+        row (assoc runner
+                   :standing/lap-seconds [300 360]
+                   :standing/lap-paces [300 360]
+                   :standing/lap-km [1.0 2.0])
+        page (model/page-data [race] [] "test-2027" row (constantly "DATE"))]
+    (is (= [300 660] (mapv :total-time-seconds (:laps page)))))
+  (let [race {:race/slug "test-2027"
+              :race/name "Test 200km"
+              :race/rules {:rules/format "distance" :rules/limit 200}}
+        row (assoc runner
+                   :standing/lap-seconds [300 360]
+                   :standing/lap-elapsed-s [300 660]
+                   :standing/lap-paces [300 360]
+                   :standing/lap-km [1.0 2.0])
+        page (model/page-data [race] [] "test-2027" row (constantly "DATE"))]
+    (is (not (contains? page :laps)))))
+
 (deftest missing-test
   (is (nil? (model/page-data [] events "a" nil (constantly "DATE"))))
   (is (nil? (model/page-data [] events "z" runner (constantly "DATE")))))

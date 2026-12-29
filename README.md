@@ -4,16 +4,17 @@ A live dashboard for ultra races: leaderboards, lap splits, and charts. Clients
 mirror race state locally, then time travel, filter, sort, and inspect charts
 without further round trips.
 
-Status: early. The UI runs on recorded raceresult fixtures. Live source
-ingestion, PostgreSQL snapshot storage, and admin onboarding are designed in
-ADRs 0017 and 0018 but not built yet.
+Status: early. Admins can onboard races from raceresult, korido, and
+corredors.cat. Activating a race runs one full fetch and stores the snapshot in
+PostgreSQL. Live polling is not built yet, so an unfinished race does not update
+on its own. See `REQUIREMENTS.md` for the status of each requirement.
 
 ## Stack
 
 - Backend: Clojure, Ring + Reitit on http-kit, donut.system, PostgreSQL via
   next.jdbc and HoneySQL with Migratus migrations, Aero, Malli.
-- Frontend: ClojureScript with shadow-cljs, Reagent + re-frame, reitit, MUI X
-  Data Grid, ECharts.
+- Frontend: ClojureScript with shadow-cljs, Reagent + re-frame, reitit,
+  ECharts.
 - Shared: `.cljc` namespaces for schemas, routes, and pure domain logic.
 
 ## Quick start
