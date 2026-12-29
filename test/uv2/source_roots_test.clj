@@ -33,3 +33,13 @@
                    (into (sorted-map)))]
     (is (empty? by-ns)
         (str "Namespace defined in multiple source roots: " (pr-str by-ns)))))
+
+(deftest every-test-file-is-in-the-runner
+  (let [registered (set @(requiring-resolve 'uv2.test-runner/test-namespaces))
+        missing (->> (file-seq (io/file "test"))
+                     (filter #(re-find #"_test\.cljc?$" (path-of %)))
+                     (map #(symbol (namespace-of "test" %)))
+                     (remove registered)
+                     sort)]
+    (is (empty? missing)
+        (str "Add to uv2.test-runner: " (pr-str missing)))))

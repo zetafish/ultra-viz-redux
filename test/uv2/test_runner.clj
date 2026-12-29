@@ -9,6 +9,9 @@
             [uv2.model.standings-test]
             [uv2.model.time-test]
             [uv2.source-roots-test]
+            [uv2.source.corredors-test]
+            [uv2.source.korido-test]
+            [uv2.source.raceresult-test]
             [uv2.units.admin.model-test]
             [uv2.units.admin.view-test]
             [uv2.units.home.model-test]
@@ -28,6 +31,9 @@
     uv2.model.standings-test
     uv2.model.time-test
     uv2.source-roots-test
+    uv2.source.corredors-test
+    uv2.source.korido-test
+    uv2.source.raceresult-test
     uv2.units.admin.model-test
     uv2.units.admin.view-test
     uv2.units.home.model-test

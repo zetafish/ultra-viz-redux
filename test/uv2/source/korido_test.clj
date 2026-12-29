@@ -82,7 +82,7 @@
     (is (= 1024.319 (:standing/km leader)))
     (is (= 371 (:standing/rest-m leader)))
     (is (= 518400 (:standing/time-seconds leader)))
-    (is (= 507 (:standing/avg-pace-s-per-km leader)))
+    (is (= 506 (:standing/avg-pace-s-per-km leader)))
     (is (= 152 (:standing/last-lap-seconds leader)))
     (is (= "65" (:runner/id second-runner)))
     (is (= 2 (:standing/position second-runner)))

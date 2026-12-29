@@ -23,7 +23,8 @@
             :runner/total-km 161.629}
            (get by-id "70")))
     (is (= 15 (get-in by-id ["125" :runner/total-laps])))
-    (is (= 0 (get-in by-id ["125" :runner/rest-m])))
+    (is (not (contains? (get by-id "125") :runner/rest-m))
+        "a null last_lap_distance means unknown, not 0")
     (is (= 6.0 (get-in by-id ["125" :runner/total-km])))))
 
 (deftest passings-from-laps
