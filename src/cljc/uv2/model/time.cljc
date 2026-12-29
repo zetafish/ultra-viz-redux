@@ -17,6 +17,8 @@
   (let [s (seconds-int s)]
     (str (quot s 60) ":" (pad2 (mod s 60)))))
 
-(defn pace [s]
+(defn duration [s]
   (let [s (seconds-int s)]
     (if (>= s 3600) (hms s) (minutes-seconds s))))
+
+(defn pace [s] (duration s))

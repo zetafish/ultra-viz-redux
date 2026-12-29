@@ -137,6 +137,48 @@
   #?(:clj (format "%.3f" (double km))
      :cljs (.toFixed (double km) 3)))
 
+(defn- speed-text [speed]
+  (if (number? speed)
+    #?(:clj (format "%.1f" (double speed))
+       :cljs (.toFixed (double speed) 1))
+    "—"))
+
+(defn- laps-table [laps]
+  (let [headers ["Lap" "Distance" "Lap time" "Total Time"
+                 "Pace (min/km)" "Speed (km/u)" "Cum Pace" "Cum Speed"]
+        cell-style {:padding "0.35rem 0.6rem"
+                    :border-bottom "1px solid var(--border)"}
+        num-cell (assoc cell-style :text-align "right")
+        head-cell {:scope "col"
+                   :style {:padding "0.35rem 0.6rem"
+                           :text-align "right"}}
+        opt-time (fn [s] (if (number? s) (time/duration s) "—"))
+        opt-pace (fn [s] (if (number? s) (time/pace s) "—"))
+        opt-km (fn [km] (if (number? km) (km-text km) "—"))]
+    [:table {:style {:width "100%"
+                     :border-collapse "collapse"
+                     :font-size "0.95rem"
+                     :font-variant-numeric "tabular-nums"}}
+     [:thead
+      (into [:tr]
+            (for [header headers]
+              ^{:key header}
+              [:th head-cell header]))]
+     (into [:tbody]
+           (for [{:keys [lap distance-km lap-seconds total-time-seconds
+                         pace-s-per-km speed-km-h cum-pace-s-per-km
+                         cum-speed-km-h]} laps]
+             ^{:key lap}
+             [:tr
+              [:td {:style num-cell} lap]
+              [:td {:style num-cell} (opt-km distance-km)]
+              [:td {:style num-cell} (opt-time lap-seconds)]
+              [:td {:style num-cell} (opt-time total-time-seconds)]
+              [:td {:style num-cell} (opt-pace pace-s-per-km)]
+              [:td {:style num-cell} (speed-text speed-km-h)]
+              [:td {:style num-cell} (opt-pace cum-pace-s-per-km)]
+              [:td {:style num-cell} (speed-text cum-speed-km-h)]]))]))
+
 (defn- splits-table [kind splits]
   (let [timed? (= kind :timed)
         headers (if timed?
@@ -196,27 +238,29 @@
 (defn runner-view [{:keys [race-href page state chart chart-mode on-chart-mode
                            runner-select compare-select legend pace-window
                            on-pace-window projection-window splits
-                           distance-splits on-projection-window]}]
+                           distance-splits laps on-projection-window]}]
   (let [views (fmt/runner-views (:format page))
         mode (fmt/resolve-view views (or chart-mode :pace))
         splits? (= :splits mode)
+        laps? (= :laps mode)
         byu? (= :byu (fmt/normalize (:format page)))]
     [:<>
      (cond
        page (header page runner-select compare-select race-href)
        (:error state) [:h1 "Runner not found"]
        :else [:p "Loading runner..."])
-     (when (and page (or chart splits distance-splits))
+     (when (and page (or chart splits distance-splits laps))
        [:section {:style {:margin-top "1.5rem"}}
         (when (next views)
           (chart-switch views mode on-chart-mode))
-        (when (and (seq legend) (not splits?))
+        (when (and (seq legend) (not splits?) (not laps?))
           (series-legend legend))
         (when (and (= :pace mode) (not byu?))
           (pace-window-control pace-window on-pace-window))
         (when (= :projection mode)
           (projection-window-control projection-window on-projection-window))
-        (if splits?
+        (cond
+          splits?
           (if (or (seq splits) (seq distance-splits))
             [:<>
              (when (seq splits)
@@ -232,6 +276,12 @@
                  "Distance splits"]
                 (splits-table :distance distance-splits)])]
             [:p {:style {:color "var(--muted)"}} "No splits."])
-          chart)])
+
+          laps?
+          (if (seq laps)
+            (laps-table laps)
+            [:p {:style {:color "var(--muted)"}} "No laps."])
+
+          :else chart)])
      (when page
        (stats (:stats page)))]))

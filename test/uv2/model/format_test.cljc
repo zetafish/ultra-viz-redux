@@ -3,7 +3,14 @@
             [uv2.model.format :as fmt]))
 
 (deftest default-views-test
-  (doseq [format [:timed :distance "timed" nil :unknown]]
+  (doseq [format [:timed "timed"]]
+    (is (= ["Ranking" "Laps"] (mapv :label (fmt/race-views format))))
+    (is (= ["Splits" "Laps" "Pace" "Projection" "Distance" "Gap"]
+           (mapv :label (fmt/runner-views format))))
+    (is (= :default (fmt/race-ranking format)))
+    (is (= :timeline (fmt/race-pace format)))
+    (is (false? (fmt/shared-positions? format))))
+  (doseq [format [:distance nil :unknown]]
     (is (= ["Ranking" "Laps"] (mapv :label (fmt/race-views format))))
     (is (= ["Splits" "Pace" "Projection" "Distance" "Gap"]
            (mapv :label (fmt/runner-views format))))

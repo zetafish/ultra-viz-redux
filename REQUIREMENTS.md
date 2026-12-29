@@ -39,7 +39,7 @@ Clicking a runner in the standings table navigates to a runner detail page.
 The header shows the event context and a runner picker that switches to another
 runner in the same race, filterable by name or bib, without leaving the page.
 Below it is a chart whose views are defined in R4.1, R4.3, R4.4, and R4.5,
-plus the Splits view in R4.6, followed by
+plus the Splits view in R4.6 and the Laps view in R4.7, followed by
 current stats: position, laps, distance, time, avg pace, and last lap. For
 onboarded races the stats come from the stored snapshot; the catalog fixtures
 remain for fixture pages.
@@ -121,6 +121,18 @@ covered distance. `Position` ranks runners reaching the distance by split time;
 `Section time` and `Pace` cover the segment since the previous distance split.
 Between laps, timed split distances and distance split times are interpolated.
 The backyard ultra runner page offers `Pace` and `Time` views.
+
+## R4.7. Runner laps view (✅ DONE)
+
+Timed races add a `Laps` button between `Splits` and `Pace` on the runner page;
+distance and backyard ultra races do not offer it. It shows a laps table with
+columns `Lap`, `Distance`, `Lap time`, `Total Time`, `Pace (min/km)`,
+`Speed (km/u)`, `Cum Pace`, and `Cum Speed`. `Distance` is the cumulative
+distance at the end of each lap. Lap pace and speed use that lap's distance
+(the increase in cumulative distance) and time; cumulative pace and speed use
+the total time and cumulative distance. Distances show three decimals,
+durations and paces render as `m:ss` under an hour and `h:mm:ss` above, and
+speeds show one decimal. A runner with no laps sees `No laps.`.
 
 ## R5. Admin onboards races (✅ DONE)
 

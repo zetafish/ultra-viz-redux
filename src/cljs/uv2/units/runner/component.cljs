@@ -507,7 +507,7 @@
         (when-let [i @inst] (.dispose i))))))
 
 (def ^:private chart-mode-key "uv2.runner.chart-mode")
-(def ^:private chart-modes #{:splits :pace :time :projection :distance :gap})
+(def ^:private chart-modes #{:splits :laps :pace :time :projection :distance :gap})
 (def ^:private pace-window-key "uv2.runner.pace-window")
 (def ^:private projection-window-key "uv2.runner.projection-window")
 
@@ -772,7 +772,7 @@
                           :on-clear (fn []
                                       (reset! compare-ids [])
                                       (store-compares! slug []))}])
-        :chart (when (and (not= :splits active-mode)
+        :chart (when (and (not (contains? #{:splits :laps} active-mode))
                           (:chart page))
                  (let [data (:chart page)]
                    (if (and (= :gap active-mode) (empty? (:compares data)))
@@ -781,6 +781,7 @@
                      (pace-chart data (:name page) active-mode))))
         :splits (when (:chart page) (or (:splits page) []))
         :distance-splits (when (:chart page) (or (:distance-splits page) []))
+        :laps (:laps page)
         :chart-mode active-mode
         :on-chart-mode (fn [mode]
                          (reset! chart-mode mode)

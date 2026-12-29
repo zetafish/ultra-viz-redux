@@ -15,6 +15,11 @@
   (is (= "4:29" (time/pace 269)))
   (is (= "1:01:40" (time/pace 3700))))
 
+(deftest duration-test
+  (is (= "9:40" (time/duration 580)))
+  (is (= "1:07:26" (time/duration 4046)))
+  (is (= "4:30" (time/duration 269.6))))
+
 (deftest fractional-seconds-test
   (is (= "17:42" (time/pace 1062.36753522004733)))
   (is (= "4:30" (time/pace 269.6)))

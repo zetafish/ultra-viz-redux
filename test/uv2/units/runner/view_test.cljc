@@ -190,6 +190,51 @@
     (is (= 5 (get-in input [1 :value]))))
   (is (nil? (nth (nth (render {:chart [:div "chart"]}) 2) 5))))
 
+(deftest timed-laps-button-test
+  (let [timed (render {:page (assoc page :format :timed)
+                       :chart [:div "chart"]})
+        switch (nth (nth timed 2) 2)
+        buttons (drop 2 switch)]
+    (is (= ["Splits" "Laps" "Pace" "Projection" "Distance" "Gap"]
+           (mapv last buttons)))
+    (is (= [false false true false false false]
+           (mapv #(get-in % [1 :aria-pressed]) buttons))))
+  (let [distance (render {:page (assoc page :format :distance)
+                          :chart [:div "chart"]})
+        switch (nth (nth distance 2) 2)]
+    (is (= ["Splits" "Pace" "Projection" "Distance" "Gap"]
+           (mapv last (drop 2 switch))))))
+
+(deftest laps-view-test
+  (let [laps [{:lap 1 :distance-km 1.479 :lap-seconds 379
+               :total-time-seconds 379 :pace-s-per-km 256
+               :speed-km-h 14.0 :cum-pace-s-per-km 256
+               :cum-speed-km-h 14.0}
+              {:lap 2 :distance-km 2.958 :lap-seconds 376
+               :total-time-seconds 755 :pace-s-per-km 254
+               :speed-km-h 14.2 :cum-pace-s-per-km 255
+               :cum-speed-km-h 14.1}]
+        hiccup (render {:page (assoc page :format :timed)
+                        :chart [:div "chart"]
+                        :laps laps
+                        :chart-mode :laps})
+        section (nth hiccup 2)
+        table (last section)
+        head (nth table 2)
+        rows (drop 1 (nth table 3))]
+    (is (= ["Lap" "Distance" "Lap time" "Total Time"
+            "Pace (min/km)" "Speed (km/u)" "Cum Pace" "Cum Speed"]
+           (mapv last (drop 1 (nth head 1)))))
+    (is (= [[1 "1.479" "6:19" "6:19" "4:16" "14.0" "4:16" "14.0"]
+            [2 "2.958" "6:16" "12:35" "4:14" "14.2" "4:15" "14.1"]]
+           (mapv (fn [row] (mapv last (drop 1 row))) rows))))
+  (let [section (nth (render {:page (assoc page :format :timed)
+                              :chart [:div "chart"]
+                              :laps []
+                              :chart-mode :laps}) 2)]
+    (is (= [:p {:style {:color "var(--muted)"}} "No laps."]
+           (last section)))))
+
 (deftest states-test
   (is (= [:p "Loading runner..."]
          (nth (render {:page nil :state {:loading? true}}) 1)))

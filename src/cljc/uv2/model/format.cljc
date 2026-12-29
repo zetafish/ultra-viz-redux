@@ -20,7 +20,12 @@
    :race/shared-positions? false})
 
 (def ^:private configs
-  {:timed default-config
+  {:timed {:runner/views [{:id :splits :label "Splits"}
+                          {:id :laps :label "Laps"}
+                          {:id :pace :label "Pace"}
+                          {:id :projection :label "Projection"}
+                          {:id :distance :label "Distance"}
+                          {:id :gap :label "Gap"}]}
    :distance default-config
    :byu {:race/views [{:id :ranking :label "Ranking"}
                       {:id :pace :label "Laps"}]

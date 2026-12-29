@@ -61,6 +61,7 @@ component library, accessibility baseline, interaction model, i18n.
 | 0027 | Runner splits view                            | visual      | proposed |
 | 0028 | No rolling window on the runner Pace and Time views for backyard ultras | interaction | accepted |
 | 0029 | Backyard ultra runner Pace and Time views | visual | accepted |
+| 0030 | Runner laps view | visual | accepted |
 
 ## Template
 
