@@ -21,6 +21,10 @@ decisions are recorded in `docs/`.
 4. The relevant file in `docs/sources/` before integrating an external data
    source.
 
+`accepted` does not mean built. Check the `Built` column and the gaps in
+`docs/adr/README.md` before you rely on something an ADR or the stack list below
+describes.
+
 These are the source of truth for architecture. Do not contradict an accepted
 ADR without superseding it. Keep `REQUIREMENTS.md` status markers current when you
 implement or change a requirement.
@@ -174,6 +178,7 @@ Accessibility:
 - Never edit the substance of an `accepted` ADR. Supersede it with a new ADR and
   update the index table in `docs/adr/README.md`.
 - Update the relevant README index whenever you add an ADR or UX entry.
+- Update `Built` in `docs/adr/README.md` when you implement or change an ADR.
 - External data source: record what you find (endpoints, payload shapes, quirks,
   normalization notes) in `docs/sources/`, one file per source named after it
   (for example `docs/sources/raceresult.md`). These are references, not
