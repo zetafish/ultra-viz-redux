@@ -79,7 +79,7 @@
                                               @slug-ref]))
                               sync-poll-ms)))
                    (when-let [timer @poll-timer]
-                     (.clearInterval timer)
+                     (js/clearInterval timer)
                      (reset! poll-timer nil))))
                timeline-ref (fn [node]
                               (when-let [o @strip-ro]
@@ -164,4 +164,4 @@
         :on-t pin!}))
     (finally
       (when-let [o @strip-ro] (.disconnect o))
-      (when-let [timer @poll-timer] (.clearInterval timer)))))
+      (when-let [timer @poll-timer] (js/clearInterval timer)))))
