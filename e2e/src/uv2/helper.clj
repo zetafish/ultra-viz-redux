@@ -33,6 +33,8 @@
 (defn click-button! [pg name]
   (loc/click (page/get-by-role pg AriaRole/BUTTON {:name name})))
 
-(defn pressed? [pg name]
-  (= "true" (loc/get-attribute (page/get-by-role pg AriaRole/BUTTON {:name name})
-                               "aria-pressed")))
+(defn assert-pressed
+  "Waits for the button to be pressed; re-frame renders after the click returns."
+  [pg name]
+  (a/has-attribute (a/assert-that (page/get-by-role pg AriaRole/BUTTON {:name name}))
+                   "aria-pressed" "true"))

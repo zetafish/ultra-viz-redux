@@ -5,12 +5,13 @@
 
 (def ^:private default-base-url "http://localhost:9631")
 (def ^:private home-path "/")
-(def ^:private race-path "/#/race/24hrs-sittard-2025")
+(def ^:private race-path "/#/race/24hrs-sittard-2025-timed-24")
 (def ^:private race-title "24hrs Sittard 2025: 24 hours")
 
 (def ^:private lap-fills
   #{"rgb(205, 220, 240)" "rgb(159, 192, 226)" "rgb(111, 159, 208)"
-    "rgb(74, 127, 184)" "rgb(42, 93, 156)" "rgb(20, 61, 117)"})
+    "rgb(74, 127, 184)" "rgb(42, 93, 156)" "rgb(20, 61, 117)"
+    "rgb(13, 42, 85)" "rgb(7, 28, 59)"})
 
 (defn- assert-bar-count [bars]
   (let [n (loc/count-elements bars)]
@@ -21,12 +22,12 @@
   (h/with-page [pg url]
     (h/assert-text pg "h1" "UV2")
     (h/wait-visible pg "a:has-text('24hrs Sittard 2025: 24 hours')")
-    (h/assert-text pg "li:has-text('24hrs Sittard 2025: 24 hours')" #"24hrs Sittard 2025: 24 hours")
+    (h/assert-text pg "tr:has-text('24hrs Sittard 2025: 24 hours')" #"24hrs Sittard 2025: 24 hours")
 
     (let [href (loc/get-attribute
                 (page/locator pg "a:has-text('24hrs Sittard 2025: 24 hours')")
                 "href")]
-      (when-not (re-find #"/race/24hrs-sittard-2025$" href)
+      (when-not (re-find #"/race/24hrs-sittard-2025-timed-24$" href)
         (h/fail (str "Unexpected race link: " (pr-str href)))))))
 
 (defn- race-scenario [url]
@@ -35,12 +36,11 @@
     (h/assert-text pg "tbody tr:first-child" #"Moritz Ehm")
     (h/assert-text pg "thead" #"Avg pace")
 
-    (when-not (h/pressed? pg "Ranking")
-      (h/fail "Ranking mode should be the default"))))
+    (h/assert-pressed pg "Ranking")))
 
-(defn- pace-scenario [url]
+(defn- laps-scenario [url]
   (h/with-page [pg url]
-    (h/click-button! pg "Pace")
+    (h/click-button! pg "Laps")
 
     (let [bars (page/locator pg "tbody tr:first-child .lap-bar")]
       (h/wait-visible pg "tbody tr:first-child .lap-bar")
@@ -67,14 +67,12 @@
   (h/with-page [pg url]
     (h/click-button! pg "Night theme")
     (h/assert-attribute pg "html" "data-theme" "dark")
-    (when-not (h/pressed? pg "Night")
-      (h/fail "Night theme should be selected"))
+    (h/assert-pressed pg "Night")
 
     (page/reload pg)
     (h/wait-visible pg "h1")
     (h/assert-attribute pg "html" "data-theme" "dark")
-    (when-not (h/pressed? pg "Night")
-      (h/fail "Night theme should stay selected after a reload"))
+    (h/assert-pressed pg "Night")
 
     (h/click-button! pg "Day theme")
     (h/assert-attribute pg "html" "data-theme" "light")
@@ -86,7 +84,7 @@
   (let [base-url (or (System/getenv "BASE_URL") default-base-url)]
     (doseq [[label path scenario] [["home" home-path home-scenario]
                                    ["race" race-path race-scenario]
-                                   ["pace" race-path pace-scenario]
+                                   ["laps" race-path laps-scenario]
                                    ["time-travel" (str race-path "?t=3600")
                                     time-travel-scenario]
                                    ["theme" home-path theme-scenario]]
