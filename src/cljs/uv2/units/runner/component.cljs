@@ -4,6 +4,7 @@
             ["echarts/core" :as echarts]
             ["echarts/renderers" :as renderers]
             [clojure.string :as str]
+            [goog.string :as gstring]
             [reagent.core :as r]
             [re-frame.core :as rf]
             [reitit.frontend.easy :as rfe]
@@ -149,7 +150,8 @@
                     {:keys [name points time-points projection-paces]} elapsed]
   (let [mode-points (if (= :time mode) time-points points)]
     (when (seq mode-points)
-      (let [idx (nearest-index mode-points elapsed)
+      (let [name (gstring/htmlEscape name) ; from timing sites; ECharts renders this as HTML
+            idx (nearest-index mode-points elapsed)
             [lap-elapsed value] (nth mode-points idx)
             prev (when (pos? idx) (nth mode-points (dec idx)))
             prev-elapsed (if prev (first prev) 0)
