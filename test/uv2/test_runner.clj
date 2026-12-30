@@ -45,5 +45,6 @@
 
 (defn -main [& _]
   (let [{:keys [fail error]} (apply t/run-tests test-namespaces)]
+    (shutdown-agents)
     (when (pos? (+ fail error))
       (System/exit 1))))
