@@ -172,9 +172,9 @@
                        fold (dissoc snapshot :event-over)
                        final (if over? :archived :paused)]
                    (snapshots/put-snapshot! snapshot-store race-id epoch fold)
-                   (store/set-activation-state! race-store race-id final)
+                   (store/mark-fetched! race-store race-id)
                    (result (if over? :archived :fetched)
-                           (store/mark-fetched! race-store race-id)
+                           (store/set-activation-state! race-store race-id final)
                            :runners (count (:runners fold))
                            :passings (count (:passings fold))))
                  (catch Exception e

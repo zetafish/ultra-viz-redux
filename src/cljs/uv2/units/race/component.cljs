@@ -101,11 +101,11 @@
           loading? (or @(rf/subscribe [:uv2.core/races-loading?])
                        @(rf/subscribe [:uv2.core/loading?]))
           race (model/find-race races slug)
-          sync (model/sync-status race)
-          syncing? (boolean (:syncing? sync))
           event (model/page-data races events slug format/date)
           standings @(rf/subscribe [:uv2.core/standings slug])
           raw (:data standings)
+          sync (model/sync-status race (boolean (seq raw)))
+          syncing? (boolean (:syncing? sync))
           event (when event
                   (assoc event :facts (model/race-facts event raw)))
           race-max (model/race-max event raw)

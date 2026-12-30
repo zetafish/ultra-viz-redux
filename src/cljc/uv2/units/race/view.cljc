@@ -763,12 +763,24 @@
      (str "Syncing race data: " completed " of " total " runners fetched")
      "Syncing race data...")])
 
+(defn- incomplete-banner []
+  [:p {:role "status"
+       :style {:margin "0.75rem 0 0"
+               :padding "0.5rem 0.75rem"
+               :border "1px solid var(--border-strong)"
+               :border-radius "4px"
+               :background "var(--surface)"
+               :color "var(--muted)"
+               :font-size "0.9rem"}}
+   "Race data is incomplete: the first sync did not finish, so these standings are partial."])
+
 (defn race-view [{:keys [home-href event loading? standings mode on-mode
                          bucket-mode on-bucket-mode t race-max full-laps on-t
                          strip-width timeline-ref laps-per-block
                          on-laps-per-block sync]}]
   (let [format (:format event)
         syncing? (boolean (:syncing? sync))
+        incomplete? (boolean (:incomplete? sync))
         views (fmt/race-views format)
         mode (fmt/resolve-view views (or mode :ranking))
         pace? (= :pace mode)
@@ -800,6 +812,9 @@
                             :else [:h1 "Event not found"])]
                    (and event syncing?)
                    (conj (sync-banner sync))
+
+                   (and event incomplete?)
+                   (conj (incomplete-banner))
 
                    (and event (some? race-max))
                    (conj (timeline-control race-max t on-t))

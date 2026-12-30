@@ -372,6 +372,28 @@
     (is (= "archived" (:outcome body)))
     (is (= "archived" (get-in body [:race :race/activation-state])))))
 
+(deftest fetched-at-set-before-final-activation-state
+  (doseq [{:keys [over? final]}
+          [{:over? false :final :paused}
+           {:over? true :final :archived}]]
+    (let [{:keys [races handler]}
+          (activation-handler
+           (snapshot-source {:runners [] :passings [] :event-over over?}))
+          seen (atom [])]
+      (post-race handler (future-dto))
+      (add-watch (:state races) ::activation-state-watch
+                 (fn [_ _ _ state]
+                   (when-let [race (get-in state [:races 1])]
+                     (when (#{:paused :archived} (:race/activation-state race))
+                       (swap! seen conj
+                              {:state (:race/activation-state race)
+                               :fetched-at (:race/fetched-at race)})))))
+      (let [body (body (post-action handler 1 "activate"))]
+        (is (= (name final) (get-in body [:race :race/activation-state])))
+        (is (= [final] (mapv :state @seen)))
+        (is (every? #(some? (:fetched-at %)) @seen))
+        (is (some? (get-in body [:race :race/fetched-at])))))))
+
 (deftest concurrent-activation-is-rejected
   (let [started (promise)
         release (promise)

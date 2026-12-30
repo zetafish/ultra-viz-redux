@@ -63,16 +63,28 @@
   (is (nil? (model/page-data [] [] "a" identity))))
 
 (deftest sync-status-test
-  (is (nil? (model/sync-status nil)))
-  (is (nil? (model/sync-status {:race/activation-state "paused"})))
+  (is (nil? (model/sync-status nil false)))
+  (is (nil? (model/sync-status nil true)))
+  (is (nil? (model/sync-status {:race/activation-state "paused"} false)))
   (is (= {:syncing? true}
-         (model/sync-status {:race/activation-state "fetching"})))
+         (model/sync-status {:race/activation-state "fetching"} false)))
   (is (= {:syncing? true :completed 2 :total 37}
          (model/sync-status {:race/activation-state "fetching"
-                             :race/sync {:completed 2 :total 37}})))
+                             :race/sync {:completed 2 :total 37}} false)))
   (is (= {:syncing? true :completed 0 :total 37}
          (model/sync-status {:race/activation-state :fetching
-                             :race/sync {:completed 0 :total 37}}))))
+                             :race/sync {:completed 0 :total 37}} false)))
+  (is (= {:incomplete? true}
+         (model/sync-status {:race/activation-state :error} true)))
+  (is (= {:incomplete? true}
+         (model/sync-status {:race/activation-state :paused
+                             :race/fetched-at nil} true)))
+  (is (nil? (model/sync-status {:race/activation-state :error} false)))
+  (is (nil? (model/sync-status {:race/activation-state :error
+                                :race/fetched-at "2027-05-08T10:00:00Z"} true)))
+  (is (= {:syncing? true}
+         (model/sync-status {:race/activation-state :fetching
+                             :race/fetched-at nil} true))))
 
 (deftest pace-format-test
   (let [row (fn [pace]

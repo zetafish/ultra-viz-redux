@@ -168,7 +168,8 @@ Activation is idempotent. The page lists each race with its race status, an
 While a full fetch is in flight, intermediate snapshots are stored as runners
 are fetched, and the race page shows a syncing indicator with runner progress
 when the source reports it. A partial snapshot from a failed fetch is not
-treated as complete; retrying fetches again.
+treated as complete; retrying fetches again. When standings are present but the
+first sync did not finish, the race page shows an incomplete notice.
 
 The page reports the outcome of each action. Activation can be stopped, and a
 mis-activated race can be reset to `onboarded` and activated again. Starting

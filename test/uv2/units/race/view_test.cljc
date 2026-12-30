@@ -77,6 +77,15 @@
                         (= "status" (get-in % [1 :role])))
                   (render {})))))
 
+(deftest incomplete-indicator-test
+  (let [banner (nth (render {:sync {:incomplete? true}}) 3)]
+    (is (= :p (first banner)))
+    (is (= "status" (get-in banner [1 :role])))
+    (is (re-find #"incomplete" (last banner))))
+  (is (nil? (some #(and (vector? %)
+                        (re-find #"incomplete" (str (last %))))
+                  (render {:sync {:incomplete? false}})))))
+
 (deftest syncing-empty-standings-test
   (let [table (last (render {:sync {:syncing? true}
                              :standings {:loading? false
