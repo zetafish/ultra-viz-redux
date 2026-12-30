@@ -73,6 +73,9 @@ docs/sources/ external data source notes, one file per source
 
 - `bb dev` — start the backend and the shadow-cljs watch on the host.
 - `bb test` — run backend tests.
+- `bb e2e` — run the end-to-end smoke test in a headless browser. It needs a
+  running stack with the 24hrs Sittard 2025 race onboarded and activated (slug
+  `24hrs-sittard-2025-timed-24`). Set `BASE_URL` to test another address.
 - `bb db-migrate --migrate` — apply all migrations (default).
 - `bb db-migrate --rollback` — roll back the last migration.
 - `bb release` — build the uberjar and the frontend release.

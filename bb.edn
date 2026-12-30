@@ -8,6 +8,8 @@
                    (p/destroy-tree backend))))}
   test {:doc "Run backend tests"
         :task (shell "clj" "-M:test")}
+  e2e {:doc "Run the end-to-end smoke test against a running stack"
+       :task (shell {:dir "e2e"} "clj" "-M" "-m" "uv2.smoke")}
   db-migrate {:doc "Apply all migrations (--migrate) or roll back one (--rollback)"
               :task (apply shell "clj" "-M:migrate" *command-line-args*)}
   release {:doc "Build uberjar and frontend release"
