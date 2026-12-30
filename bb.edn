@@ -16,8 +16,6 @@
            :depends [test]
            :task (do (shell "clj" "-T:build" "uber")
                      (shell "npm" "run" "release"))}
-  fermion:neutrino-2 {:doc "Runs neutrino-2 model"
-                      :task (shell "fermion serve neutrino-2 --ctx 131k")}
   build:app {:doc "Build the app image"
              :task (shell "docker" "compose" "build" "app")}
   up {:doc "Start the Docker stack"
