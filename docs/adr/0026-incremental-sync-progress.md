@@ -1,6 +1,6 @@
 # 0026. Incremental sync progress and intermediate snapshots
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-25
 - Deciders: <names>
 - Scope: cross-cutting

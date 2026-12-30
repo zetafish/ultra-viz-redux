@@ -1,6 +1,6 @@
 # 0001. Wire format: Transit vs plain JSON
 
-- Status: accepted
+- Status: superseded by 0027
 - Date: 2026-12-03
 - Deciders: <names>
 - Scope: cross-cutting
