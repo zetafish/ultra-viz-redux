@@ -1,6 +1,6 @@
 # 0017. Snapshot storage and fetch engine
 
-- Status: accepted
+- Status: superseded by 0029
 - Date: 2026-12-06
 - Deciders: <names>
 - Scope: backend

@@ -37,16 +37,16 @@ Backend:
 - PostgreSQL via next.jdbc + HoneySQL, Migratus migrations (ADR 0012).
 - Aero for configuration, loaded before donut.system (ADR 0013).
 - Malli for all boundary validation and coercion (ADR 0002).
-- Transit for internal FE/BE traffic; plain JSON at public edges (ADR 0001).
+- JSON for all HTTP traffic and the live feed (ADR 0027).
 - Server-Sent Events for the live feed (ADR 0004).
-- Append-only event log with sequence numbers and idempotent corrections
-  (ADR 0009).
+- One JSONB snapshot per race and epoch, replaced on change. No event log or
+  correction history (ADR 0029, which amends 0009 and 0012).
 
 Frontend:
 - ClojureScript with shadow-cljs (ADR 0014).
 - Reagent + re-frame for the app shell and state (ADR 0005).
 - reitit for client-side routing (ADR 0006).
-- MUI + MUI X Data Grid as a renderer (ADR 0007).
+- Plain hiccup tables and controls, no component library (ADR 0028).
 - ECharts as the charting engine, linked via an ECharts group (ADR 0008).
 
 Shared:
@@ -145,22 +145,22 @@ mapped to 9630; the compiled client bakes that port in.
 
 Data flow:
 - The server is the source of truth. The client holds a full mirror per race.
-- `app-db` owns the time cursor, filters, sort, and selection. Grid and charts
+- `app-db` owns the time cursor, filters, sort, and selection. Tables and charts
   are renderers, not owners of business state.
-- Derived views are pure functions of the event log plus view state.
+- Derived views are pure functions of the snapshot plus view state.
 
 Wire and state:
-- Send snapshots on connect, then deltas. Deltas carry increasing `sequence`.
-- Event ids and occurred-at timestamps are required. Corrections are new events
-  that reference the original id and apply idempotently.
+- The live feed is not designed yet. Read ADR 0029 before building it: the server
+  cannot replay deltas.
+- Every passing needs an occurred-at timestamp. A corrected lap replaces the old
+  value.
 - Finished races may be served as one static blob with `live: false`.
-- Use Transit-JSON over SSE, not MessagePack.
+- Use JSON over SSE. Dates are ISO-8601 strings; keywords are plain strings.
 
 Frontend:
 - Organize features as units: `model.cljc` (pure logic), `view.cljc` (pure
   hiccup), `component.cljs` (Reagent + JS interop + re-frame wiring). ADR 0016.
-- Keep JS interop at the leaf. Define grid column definitions once and pass
-  `getRowId`. Batch incoming deltas; never re-render per event.
+- Keep JS interop at the leaf. Batch incoming updates; never re-render per event.
 - Manage chart instances imperatively (create once, `setOption`, dispose on
   unmount). Never send tick updates through React.
 - Share the cursor across charts through a single ECharts `group` and `connect`.
@@ -189,12 +189,11 @@ Accessibility:
 
 ## Avoid
 
-- Letting the data grid or charts own filters, sort, or the time cursor.
-- Re-creating grid or chart instances on every render.
+- Letting tables or charts own filters, sort, or the time cursor.
+- Re-creating chart instances on every render.
 - Putting I/O or environment-specific code in `.cljc`.
 - Putting database, HTTP, file, or other I/O in `src/clj/uv2/app`; keep `app`
   behind ports and implement the effects in `adapters`.
-- Sending full payloads for live updates instead of deltas.
 - Using WebSocket/Sente unless the SSE revisit trigger in ADR 0004 is met.
 - Defining the same namespace in more than one of `src/clj`, `src/cljs`,
   `src/cljc` (enforced by `test/uv2/source_roots_test.clj`).

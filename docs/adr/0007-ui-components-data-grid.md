@@ -1,6 +1,6 @@
 # 0007. UI components and data grid
 
-- Status: accepted
+- Status: superseded by 0028
 - Date: 2026-12-03
 - Deciders: <names>
 - Scope: frontend
